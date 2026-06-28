@@ -53,6 +53,14 @@ public abstract class BaseHero : NetworkBehaviour, IDamageable
     public float baseAttackDamage = 60f;
     public float abilityPower = 0f;
 
+    // Item-granted flat bonuses (managed by ItemInventory). Kept separate so they
+    // survive per-level stat recomputation in hero kits. Honored by mitigation
+    // and the Effective* getters; % stats route through BuffManager instead.
+    [HideInInspector] public float itemArmor;
+    [HideInInspector] public float itemMagicResist;
+    [HideInInspector] public float itemAD;
+    [HideInInspector] public float itemAP;
+
     [Header("Respawn")]
     public float baseRespawnTime = 6f;
     public Vector3 spawnPoint;
@@ -99,7 +107,12 @@ public abstract class BaseHero : NetworkBehaviour, IDamageable
     }
 
     private float ApplyMitigation(float raw, DamageType type)
-        => DamageCalculator.Mitigate(raw, type, armor, magicResist);
+        => DamageCalculator.Mitigate(raw, type, armor + itemArmor, magicResist + itemMagicResist);
+
+    /// <summary>Attack damage including item bonuses (for auto-attacks / item-aware kits).</summary>
+    public float EffectiveAD => baseAttackDamage + itemAD;
+    /// <summary>Ability power including item bonuses.</summary>
+    public float EffectiveAP => abilityPower + itemAP;
 
     // ─────────────────────────────────────────────────────────────────────────
     // HEALING
