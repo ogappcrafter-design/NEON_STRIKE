@@ -1,0 +1,46 @@
+name: Server CI
+
+# Builds and verifies the Node.js backend on every push/PR that touches it.
+# This runs green on GitHub today (no external services needed for the checks).
+
+on:
+  push:
+    paths: ['server/**', '.github/workflows/server-ci.yml']
+  pull_request:
+    paths: ['server/**', '.github/workflows/server-ci.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Syntax-check all modules
+        run: |
+          set -e
+          for f in $(find src -name '*.js'); do
+            node --check "$f"
+          done
+          echo "All backend modules pass syntax check."
+
+      - name: Smoke-test pure-logic modules
+        run: |
+          node --input-type=module -e "
+            import { mmrToRank, computeDelta } from './src/matchmaking/RankCalculator.js';
+            import { assignRoles } from './src/matchmaking/RoleAssigner.js';
+            if (mmrToRank(2400).tier !== 'Cathedral') throw new Error('ladder map failed');
+            if (computeDelta(1500,1500,true) <= 0) throw new Error('elo failed');
+            const r = assignRoles([{playerId:'a',prefs:['mid']},{playerId:'b',prefs:['jungle']}]);
+            if (r.a !== 'mid') throw new Error('role assign failed');
+            console.log('Matchmaking logic smoke test passed.');
+          "

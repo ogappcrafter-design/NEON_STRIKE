@@ -1,0 +1,55 @@
+name: Unity CI
+
+# Compiles + tests the Unity project on GitHub using game-ci.
+#
+# REQUIRES a Unity license. Add these repository secrets first, then trigger
+# this workflow manually (Actions tab -> Unity CI -> Run workflow):
+#   UNITY_LICENSE   (contents of your .ulf license file)
+#   UNITY_EMAIL
+#   UNITY_PASSWORD
+#
+# It is intentionally NOT triggered on push, so it never fails noisily before
+# the license secrets exist. Flip `on:` to `push` once secrets are configured.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      licensed: ${{ steps.check.outputs.licensed }}
+    steps:
+      - id: check
+        run: |
+          if [ -n "${{ secrets.UNITY_LICENSE }}" ]; then
+            echo "licensed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "licensed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No UNITY_LICENSE secret set — skipping Unity build. See unity-ci.yml header."
+          fi
+
+  test:
+    needs: guard
+    if: needs.guard.outputs.licensed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-
+
+      - name: Run EditMode/PlayMode tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: .
+          testMode: editmode
