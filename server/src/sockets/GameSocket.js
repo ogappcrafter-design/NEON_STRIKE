@@ -1,0 +1,88 @@
+// server/src/sockets/GameSocket.js
+// Socket.io real-time layer: matchmaking queue, champion select, readiness,
+// lobby chat, and the authoritative game server's result submission.
+//
+// Client events:  queue:join, queue:leave, select:pick, select:ready, chat:lobby
+// Server events:  queue:status, match:found, select:update, match:start, chat:lobby
+// Game-server:    result:submit  (trusted dedicated server reports final score)
+import { socketAuth } from '../auth/auth.js';
+import { gameState } from '../game/GameStateManager.js';
+import { setPresence } from '../cache/redis.js';
+
+export function registerGameSocket(io, { queue }) {
+  io.use(socketAuth);
+
+  // When matchmaking forms a lobby, notify every matched player.
+  queue.onMatch = (descriptor) => {
+    const session = gameState.create(descriptor);
+    for (const pid of session.allPlayerIds()) {
+      io.to(`user:${pid}`).emit('match:found', {
+        sessionId: session.id,
+        team: session.teamOf(pid),
+      });
+    }
+  };
+
+  io.on('connection', (socket) => {
+    const { id: playerId } = socket.player;
+    socket.join(`user:${playerId}`);
+    setPresence(playerId, 'online');
+
+    socket.on('queue:join', async ({ mmr, prefs }) => {
+      await queue.enqueue(playerId, mmr ?? 1200, prefs ?? []);
+      socket.emit('queue:status', { state: 'queued' });
+    });
+
+    socket.on('queue:leave', async () => {
+      await queue.dequeue(playerId);
+      socket.emit('queue:status', { state: 'left' });
+    });
+
+    socket.on('select:pick', ({ sessionId, hero }) => {
+      const s = gameState.get(sessionId);
+      if (!s) return;
+      if (s.pickHero(playerId, hero))
+        broadcastSession(io, s, 'select:update', { picks: s.picks });
+    });
+
+    socket.on('select:ready', ({ sessionId }) => {
+      const s = gameState.get(sessionId);
+      if (!s) return;
+      const phase = s.markReady(playerId);
+      broadcastSession(io, s, 'select:update', { ready: [...s.ready], phase });
+      if (phase === 'in_game')
+        broadcastSession(io, s, 'match:start', { sessionId, descriptor: s.descriptor, picks: s.picks });
+    });
+
+    socket.on('chat:lobby', ({ sessionId, text }) => {
+      const s = gameState.get(sessionId);
+      if (!s || !s.allPlayerIds().includes(playerId)) return;
+      broadcastSession(io, s, 'chat:lobby', { from: socket.player.username, text: String(text).slice(0, 300) });
+    });
+
+    // Trusted dedicated-server result submission. In production this socket is
+    // authenticated with a server key; here it shares the auth handshake.
+    socket.on('result:submit', async ({ sessionId, result }, ack) => {
+      const s = gameState.get(sessionId);
+      if (!s) return ack?.({ ok: false, error: 'unknown session' });
+      try {
+        const matchId = await s.recordResult(result);
+        await gameState.end(sessionId);
+        ack?.({ ok: true, matchId });
+      } catch (e) {
+        console.error('[result] reconcile failed', e);
+        ack?.({ ok: false, error: 'reconcile failed' });
+      }
+    });
+
+    socket.on('disconnect', async () => {
+      await queue.dequeue(playerId).catch(() => {});
+      await setPresence(playerId, 'offline', 10);
+    });
+  });
+}
+
+function broadcastSession(io, session, event, payload) {
+  for (const pid of session.allPlayerIds())
+    io.to(`user:${pid}`).emit(event, payload);
+}
