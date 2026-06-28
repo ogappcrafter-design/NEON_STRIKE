@@ -91,6 +91,14 @@ public abstract class BaseHero : NetworkBehaviour, IDamageable
     /// <summary>Hero kits override this to route Q/W/E/R (slots 0-3).</summary>
     public virtual void CastAbility(int slot, Vector3 targetPosition) { }
 
+    // Uniform cooldown surface for the HUD. Each kit already exposes
+    // GetQ/W/E/RCooldownRatio(); kits can override this to feed the ability bar.
+    // Returns 0 (ready) by default so the HUD compiles against any hero.
+    public virtual float GetCooldownRatio(int slot) => 0f;
+
+    /// <summary>Display name for HUD/scoreboard (defaults to the type name).</summary>
+    public virtual string HeroName => GetType().Name.Replace("Hero", "");
+
     // ─────────────────────────────────────────────────────────────────────────
     // DAMAGE
     // ─────────────────────────────────────────────────────────────────────────
