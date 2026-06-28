@@ -1,0 +1,22 @@
+{
+  "name": "NEON STRIKE — backend",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/neon_strike",
+  "forwardPorts": [8080, 5432, 6379],
+  "portsAttributes": {
+    "8080": { "label": "API + Socket.io", "onAutoForward": "notify" },
+    "5432": { "label": "Postgres" },
+    "6379": { "label": "Redis" }
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "ms-azuretools.vscode-docker"
+      ]
+    }
+  },
+  "remoteUser": "node"
+}

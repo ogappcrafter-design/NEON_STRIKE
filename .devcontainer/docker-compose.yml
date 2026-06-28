@@ -1,0 +1,34 @@
+# .devcontainer/docker-compose.yml
+# Dev environment for the NEON STRIKE backend: a Node workspace container wired
+# to Postgres + Redis so the server runs in a Codespace with zero local setup.
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/javascript-node:20
+    command: sleep infinity
+    volumes:
+      - ..:/workspaces/neon_strike:cached
+    environment:
+      DATABASE_URL: postgresql://neon:neon@db:5432/neon_strike
+      REDIS_URL: redis://cache:6379
+      JWT_SECRET: dev-codespace-secret-change-in-prod
+      PORT: "8080"
+    depends_on:
+      - db
+      - cache
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: neon
+      POSTGRES_PASSWORD: neon
+      POSTGRES_DB: neon_strike
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  cache:
+    image: redis:7
+    restart: unless-stopped
+
+volumes:
+  pgdata:
