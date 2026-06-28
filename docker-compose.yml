@@ -1,0 +1,59 @@
+# docker-compose.yml — run the entire NEON STRIKE backend stack with one command:
+#
+#   docker compose up --build
+#
+# Brings up Postgres + Redis + the API/Socket.io server (built from the
+# production Dockerfile). The server waits for healthy datastores, applies
+# migrations, then starts. API is exposed on http://localhost:8080.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: neon
+      POSTGRES_PASSWORD: neon
+      POSTGRES_DB: neon_strike
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neon -d neon_strike"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build:
+      context: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      DATABASE_URL: postgresql://neon:neon@db:5432/neon_strike
+      REDIS_URL: redis://cache:6379
+      JWT_SECRET: ${JWT_SECRET:-please-change-me-to-a-long-random-string}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+    ports:
+      - "8080:8080"
+    # Apply migrations, then launch.
+    command: sh -c "npm run migrate && node src/index.js"
+
+volumes:
+  pgdata:
