@@ -1,0 +1,28 @@
+{
+  "_comment": "Maps each Season 1 hero to its art assets. splash paths are relative to Assets/Art/Heroes. 'pending' heroes will receive 3D-rendered art in a later pass. Champion-select / HUD load splash by convention: Splash/<hero>.png",
+  "splashSize": { "width": 1280, "height": 818, "ratio": 1.565 },
+  "season": 1,
+  "heroes": {
+    "Lullaby":      { "lane": "Wildcards",     "splash": "Splash/Lullaby.png" },
+    "NanaBlessed":  { "lane": "Wildcards",     "splash": "Splash/NanaBlessed.png" },
+    "ChefKuro":     { "lane": "Wildcards",     "splash": "Splash/ChefKuro.png" },
+    "Bubbles":      { "lane": "CutieMenaces",  "splash": "Splash/Bubbles.png" },
+    "Lumen":        { "lane": "Angels",        "splash": null },
+    "Prism":        { "lane": "Angels",        "splash": null },
+    "Sunday":       { "lane": "Angels",        "splash": null },
+    "Nine":         { "lane": "Babies",        "splash": null },
+    "Static":       { "lane": "Babies",        "splash": null },
+    "Siren":        { "lane": "Corrupted",     "splash": null },
+    "Chompy":       { "lane": "CutieMenaces",  "splash": null },
+    "Pockets":      { "lane": "CutieMenaces",  "splash": null },
+    "Widget":       { "lane": "CutieMenaces",  "splash": null },
+    "Naught":       { "lane": "DarkMysteries", "splash": null },
+    "Void":         { "lane": "DarkMysteries", "splash": null },
+    "DrRot":        { "lane": "MadScientists", "splash": null },
+    "Splice":       { "lane": "MadScientists", "splash": null },
+    "BaddieBratty": { "lane": "Temptresses",   "splash": null },
+    "Oracle":       { "lane": "Temptresses",   "splash": null },
+    "WidowEight":   { "lane": "Temptresses",   "splash": null },
+    "Non":          { "lane": "Wildcards",     "splash": null }
+  }
+}
