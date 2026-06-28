@@ -20,7 +20,7 @@ using System.Collections;
 
 [RequireComponent(typeof(BuffManager))]
 [RequireComponent(typeof(StatusEffectSystem))]
-public abstract class BaseHero : NetworkBehaviour
+public abstract class BaseHero : NetworkBehaviour, IDamageable
 {
     // ── Networked vital stats ────────────────────────────────────────────────
     public NetworkVariable<float> currentHP = new NetworkVariable<float>(
@@ -99,17 +99,7 @@ public abstract class BaseHero : NetworkBehaviour
     }
 
     private float ApplyMitigation(float raw, DamageType type)
-    {
-        switch (type)
-        {
-            case DamageType.Physical:
-                return raw * (100f / (100f + Mathf.Max(0f, armor)));
-            case DamageType.Magic:
-                return raw * (100f / (100f + Mathf.Max(0f, magicResist)));
-            default: // True
-                return raw;
-        }
-    }
+        => DamageCalculator.Mitigate(raw, type, armor, magicResist);
 
     // ─────────────────────────────────────────────────────────────────────────
     // HEALING
@@ -130,6 +120,7 @@ public abstract class BaseHero : NetworkBehaviour
         if (!IsServer) return;
         isDead.Value = true;
         currentHP.Value = 0f;
+        GameManager.Instance?.OnHeroKilled(this, lastDamageSource);
         DieClientRpc();
         StartCoroutine(RespawnAfter(GetRespawnTime()));
     }
@@ -185,6 +176,16 @@ public abstract class BaseHero : NetworkBehaviour
     // FRIEND-OR-FOE  (used by every ability's overlap queries)
     // ─────────────────────────────────────────────────────────────────────────
     public NeonTeam Team => (NeonTeam)teamId.Value;
+
+    // ── IDamageable (lets towers/minions target heroes uniformly) ────────────
+    public bool IsAlive => !isDead.Value;
+    public Transform Transform => transform;
+    private ulong lastDamageSource;
+    public void ApplyDamage(float amount, DamageType type, ulong sourceClientId)
+    {
+        lastDamageSource = sourceClientId;   // attribute the kill (towers, minions, structures)
+        TakeDamageServerRpc(amount, type);
+    }
 
     public bool IsEnemy(BaseHero other)
     {
