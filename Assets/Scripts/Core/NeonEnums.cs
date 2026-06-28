@@ -31,7 +31,8 @@ public enum BuffType
     HealingBonus,       // +/- % healing dealt/received
     MoveSpeedBonus,     // +/- % movement speed
     ArmorBonus,         // +/- % armor (also doubles as generic shield / flag channel)
-    CooldownReduction   // +/- % ability cooldown
+    CooldownReduction,  // +/- % ability cooldown
+    NeonGenerationBonus // +/- % in-match Neon (gold) income
 }
 
 /// <summary>The two competing sides on THE STRIP.</summary>

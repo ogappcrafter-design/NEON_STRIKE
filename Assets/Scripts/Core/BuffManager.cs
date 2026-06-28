@@ -111,4 +111,7 @@ public class BuffManager : NetworkBehaviour
 
     /// <summary>Cooldown reduction fraction, clamped to a sane 0-0.6 window.</summary>
     public float GetCooldownReduction() => Mathf.Clamp(SumChannel(BuffType.CooldownReduction), -1f, 0.6f);
+
+    /// <summary>In-match Neon (gold) income multiplier. 1.0 baseline.</summary>
+    public float GetNeonGenerationMultiplier() => Mathf.Max(0f, 1f + SumChannel(BuffType.NeonGenerationBonus));
 }

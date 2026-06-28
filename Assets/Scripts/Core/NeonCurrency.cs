@@ -21,6 +21,9 @@ public class NeonCurrency : NetworkBehaviour
     public float passiveTrickle = 2.5f;   // per second
 
     private float trickleAccumulator;
+    private BuffManager buffs;
+
+    void Awake() => buffs = GetComponent<BuffManager>();
 
     void Update()
     {
@@ -37,7 +40,8 @@ public class NeonCurrency : NetworkBehaviour
     public void AwardNeon(float amount)
     {
         if (!IsServer || amount <= 0f) return;
-        int a = Mathf.RoundToInt(amount);
+        float mult = buffs != null ? buffs.GetNeonGenerationMultiplier() : 1f;
+        int a = Mathf.RoundToInt(amount * mult);
         neon.Value += a;
         totalEarned.Value += a;
     }
