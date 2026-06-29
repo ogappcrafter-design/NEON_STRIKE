@@ -275,3 +275,32 @@ sweep, override it per kit to return that kit's existing
   StatusEffectSystem, CorruptionSystem, NeonCurrency, TeamManager, IDamageable).
 - **Backend**: `server/` — matchmaking, accounts, sessions, result reconciliation
   (`server/README.md`).
+
+---
+
+## 11. Player control (movement, attack, camera)
+
+Heroes are now fully controllable. Add these to the **hero prefab** (alongside
+the components in §2):
+
+| Component | Notes |
+|-----------|-------|
+| `MovementController` | ✅ RequireComponent(CharacterController). Server-authoritative NavMesh steering. |
+| `AutoAttackController` | ✅ RequireComponent(MovementController). Set `ranged` + optional `projectilePrefab` (an `AutoAttackProjectile` prefab) per hero. |
+| `HeroInput` | owner-only input. Set `cam`, `groundMask` = Ground, `targetableMask` = all targetable layers. |
+
+**Important:** use a **server-authoritative `NetworkTransform`** on heroes (not
+`ClientNetworkTransform`) — the server owns position now.
+
+Controls: **right-click** ground = move, **right-click** enemy = attack,
+**A + click** = attack-move, **S** = stop, **Q/W/E/R** = abilities.
+
+**Camera:** put `MobaCamera` on the Main Camera — it follows the local hero with
+scroll-zoom (and optional WASD/edge pan when `lockedToHero` is off).
+
+**Ability-bar cooldowns** now light up automatically: `BaseHero.GetCooldownRatio`
+resolves each kit's `GetQ/W/E/RCooldownRatio()`/`...Percent()` via reflection — no
+per-hero wiring needed.
+
+> A baked **NavMesh** is required for pathing; without one, movement falls back to
+> straight-line steering (fine for an open greybox).

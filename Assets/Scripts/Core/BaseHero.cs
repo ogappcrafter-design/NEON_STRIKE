@@ -52,6 +52,8 @@ public abstract class BaseHero : NetworkBehaviour, IDamageable
     public float magicResist = 20f;
     public float baseAttackDamage = 60f;
     public float abilityPower = 0f;
+    [Tooltip("Auto-attacks per second.")]
+    public float attackSpeed = 0.8f;
 
     // Item-granted flat bonuses (managed by ItemInventory). Kept separate so they
     // survive per-level stat recomputation in hero kits. Honored by mitigation
@@ -91,10 +93,29 @@ public abstract class BaseHero : NetworkBehaviour, IDamageable
     /// <summary>Hero kits override this to route Q/W/E/R (slots 0-3).</summary>
     public virtual void CastAbility(int slot, Vector3 targetPosition) { }
 
-    // Uniform cooldown surface for the HUD. Each kit already exposes
-    // GetQ/W/E/RCooldownRatio(); kits can override this to feed the ability bar.
-    // Returns 0 (ready) by default so the HUD compiles against any hero.
-    public virtual float GetCooldownRatio(int slot) => 0f;
+    // Uniform cooldown surface for the HUD. Resolves each kit's existing
+    // GetQ/W/E/RCooldownRatio() (or ...Percent()) once via reflection and caches
+    // the delegates, so the ability bar shows real cooldowns for every hero
+    // without editing the 21 kits. Missing slots (fewer abilities) read 0.
+    private System.Func<float>[] _cdGetters;
+    public virtual float GetCooldownRatio(int slot)
+    {
+        if (_cdGetters == null) BuildCooldownGetters();
+        return (slot >= 0 && slot < 4 && _cdGetters[slot] != null)
+            ? Mathf.Clamp01(_cdGetters[slot]()) : 0f;
+    }
+    private void BuildCooldownGetters()
+    {
+        _cdGetters = new System.Func<float>[4];
+        string[] s = { "Q", "W", "E", "R" };
+        var t = GetType();
+        for (int i = 0; i < 4; i++)
+        {
+            var m = t.GetMethod($"Get{s[i]}CooldownRatio") ?? t.GetMethod($"Get{s[i]}CooldownPercent");
+            if (m != null && m.ReturnType == typeof(float) && m.GetParameters().Length == 0)
+                _cdGetters[i] = (System.Func<float>)System.Delegate.CreateDelegate(typeof(System.Func<float>), this, m);
+        }
+    }
 
     /// <summary>Display name for HUD/scoreboard (defaults to the type name).</summary>
     public virtual string HeroName => GetType().Name.Replace("Hero", "");
