@@ -52,10 +52,7 @@ public class MainMenuController : MonoBehaviour
 
     void OnQuit()
     {
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-        Application.Quit();
-#endif
+        Application.Quit();   // no-ops in the Editor; exits a built player
+        Debug.Log("[MainMenu] Quit requested.");
     }
 }

@@ -336,3 +336,43 @@ Play:
 **Bots** (`Assets/Scripts/AI/HeroBotController.cs`) run server-side: push the
 lane, engage the nearest enemy (chase + auto-attack + abilities), and retreat
 home when low. They're added to bot heroes automatically by the harness.
+
+---
+
+## 13. Champion select (in-client, no backend)
+
+`ChampionSelectManager` (`Assets/Scripts/Game/`) runs a host-authoritative pick
+phase over Netcode — no backend socket needed.
+
+1. Put it on a **NetworkObject** in the champion-select (or game) scene.
+2. Fill **`roster`** (heroName + prefab), **`stripSpawns`/`architectureSpawns`**,
+   `teamSize`, `selectDuration`.
+3. Start networking elsewhere (menu Play / a launcher). On spawn it seats every
+   connected player, fills the rest with **bots that auto-pick + lock**, and when
+   all are locked (or the timer ends) it spawns everyone and calls
+   `GameManager.StartMatch()`.
+
+A built-in IMGUI picker means it works with **zero UI wiring**; bind the polished
+`ChampionSelectController` later. Use **either** this **or** `TestMatchHarness`
+(harness = instant bot match; this = with a pick phase).
+
+---
+
+## 14. Tests & assembly definitions
+
+The project now uses assembly definitions so Unity tests can reference game code:
+- `Assets/Scripts/NeonStrike.asmdef` — runtime game assembly
+- `Assets/Scripts/Editor/NeonStrike.Editor.asmdef` — editor tools (ItemSeeder)
+- `Assets/Tests/EditMode/NeonStrike.EditModeTests.asmdef` — EditMode tests
+
+> **Verify on first open (one-time):** the runtime asmdef references
+> `Unity.Netcode.Runtime`, `Unity.Networking.Transport`, `Unity.TextMeshPro`,
+> `UnityEngine.UI`. If Unity flags a missing reference (package assembly names can
+> vary by version), open `NeonStrike.asmdef` in the Inspector and re-add it from
+> the list — the code itself is unchanged.
+
+Run **EditMode tests** via Window ▸ General ▸ Test Runner. `DamageCalculatorTests`
+covers the core mitigation/heal math.
+
+**Backend tests** run automatically in CI (`server/tests/*.test.js`, `npm test`)
+and cover the rank ladder, Elo, and role assignment.

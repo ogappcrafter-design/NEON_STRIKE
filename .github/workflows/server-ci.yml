@@ -45,6 +45,9 @@ jobs:
             console.log('Matchmaking logic smoke test passed.');
           "
 
+      - name: Unit tests
+        run: npm test
+
   docker:
     runs-on: ubuntu-latest
     needs: build
