@@ -40,6 +40,10 @@ public class AutoAttackController : NetworkBehaviour
 
     [ServerRpc] public void StopAttackServerRpc() { if (IsServer) target = null; }
 
+    // Server-side entry points for AI bots (no RPC/ownership needed).
+    public void ServerSetTarget(IDamageable d) { if (IsServer && IsHostile(d)) target = d; }
+    public void StopServerAttack() { if (IsServer) target = null; }
+
     private bool IsHostile(IDamageable d)
         => d != null && d.IsAlive && d.Team != hero.Team && d.Team != NeonTeam.None;
 

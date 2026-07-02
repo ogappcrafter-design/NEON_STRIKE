@@ -304,3 +304,35 @@ per-hero wiring needed.
 
 > A baked **NavMesh** is required for pathing; without one, movement falls back to
 > straight-line steering (fine for an open greybox).
+
+---
+
+## 12. Local playtest — bots, no backend (fastest way to press Play)
+
+For quick iteration you don't need the matchmaking backend or champion select.
+Use **`TestMatchHarness`** (`Assets/Scripts/Testing/`) — an on-screen IMGUI menu
+that hosts a solo match filled with AI bots.
+
+Setup (once):
+1. Add an empty GameObject `TestHarness` in the game scene → add `TestMatchHarness`.
+2. Fill **`heroes[]`** (name + hero prefab) — at least one; add several for bot variety.
+3. Assign **`stripSpawns[]`** / **`architectureSpawns[]`** (your fountains). If left
+   empty it falls back to opposite corners of a flat greybox.
+4. Make sure the scene has the manager singletons (§5) and a `NetworkManager`
+   with all hero prefabs registered (§1).
+
+> Use **either** `TestMatchHarness` **or** `NeonNetworkManager` in a scene, not
+> both — they each spawn player objects. Harness = local testing; NeonNetwork
+> Manager = the real backend/lobby flow.
+
+Play:
+- Press **Play** → pick a hero with ◀▶, set bots-per-team, choose your side →
+  **HOST**. You spawn as your hero; both teams fill with `HeroBotController` bots;
+  the match starts. Move with right-click, fight the enemy team, push to their
+  Nexus.
+- A second machine/editor can **Join as Client** (enter the host IP) — the host
+  auto-spawns them a hero on the smaller team.
+
+**Bots** (`Assets/Scripts/AI/HeroBotController.cs`) run server-side: push the
+lane, engage the nearest enemy (chase + auto-attack + abilities), and retreat
+home when low. They're added to bot heroes automatically by the harness.
