@@ -25,11 +25,11 @@
     },
     "Lumen": {
       "lane": "Angels",
-      "splash": null
+      "splash": "Splash/Lumen.png"
     },
     "Prism": {
       "lane": "Angels",
-      "splash": null
+      "splash": "Splash/Prism.png"
     },
     "Sunday": {
       "lane": "Angels",
@@ -37,7 +37,7 @@
     },
     "Nine": {
       "lane": "Babies",
-      "splash": null
+      "splash": "Splash/Nine.png"
     },
     "Static": {
       "lane": "Babies",
@@ -53,7 +53,7 @@
     },
     "Pockets": {
       "lane": "CutieMenaces",
-      "splash": null
+      "splash": "Splash/Pockets.png"
     },
     "Widget": {
       "lane": "CutieMenaces",
@@ -65,7 +65,7 @@
     },
     "Void": {
       "lane": "DarkMysteries",
-      "splash": null
+      "splash": "Splash/Void.png"
     },
     "DrRot": {
       "lane": "MadScientists",
@@ -73,7 +73,7 @@
     },
     "Splice": {
       "lane": "MadScientists",
-      "splash": null
+      "splash": "Splash/Splice.png"
     },
     "BaddieBratty": {
       "lane": "Temptresses",
@@ -85,11 +85,20 @@
     },
     "WidowEight": {
       "lane": "Temptresses",
-      "splash": null
+      "splash": "Splash/WidowEight.png"
     },
     "Non": {
       "lane": "Wildcards",
       "splash": null
+    }
+  },
+  "_futureHeroes": {
+    "_comment": "Art received but NOT in the Season 1 playable roster — no code kit yet. Held for a later release.",
+    "ColtRaines": {
+      "lane": "Wildcards",
+      "role": "Field Commander / The Remnant",
+      "splash": "Splash/ColtRaines.png",
+      "kit": "designed (Tactical Advance Q, Suppressing Fire W, Dead Reckoning E, Last Man R) — not implemented"
     }
   }
 }
