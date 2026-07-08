@@ -98,7 +98,8 @@
       "lane": "Wildcards",
       "role": "Field Commander / The Remnant",
       "splash": "Splash/ColtRaines.png",
-      "kit": "designed (Tactical Advance Q, Suppressing Fire W, Dead Reckoning E, Last Man R) — not implemented"
+      "script": "Assets/Scripts/Heroes/Wildcards/ColtRainesHero.cs",
+      "kit": "implemented — Passive Field Promotion, Q Tactical Advance, W Suppressing Fire, E Dead Reckoning, R Last Man. Held for a later release; wire a prefab into NeonNetworkManager.heroPrefabs when his model ships."
     }
   }
 }
