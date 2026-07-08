@@ -1,0 +1,55 @@
+# NEON STRIKE — Git attributes
+# Large binary assets are stored via Git LFS (git-lfs.com) so the repo stays
+# small and pushes don't hit GitHub's 100 MB/file limit.
+#
+# Setup once per machine:   git lfs install
+# Then add assets normally: git add <file> && git commit && git push
+# (the patterns below route matching files to LFS automatically)
+
+# ── 3D models / meshes ──────────────────────────────────────────────
+*.fbx   filter=lfs diff=lfs merge=lfs -text
+*.FBX   filter=lfs diff=lfs merge=lfs -text
+*.obj   filter=lfs diff=lfs merge=lfs -text
+*.blend filter=lfs diff=lfs merge=lfs -text
+*.glb   filter=lfs diff=lfs merge=lfs -text
+*.gltf  filter=lfs diff=lfs merge=lfs -text
+*.dae   filter=lfs diff=lfs merge=lfs -text
+*.3ds   filter=lfs diff=lfs merge=lfs -text
+*.max   filter=lfs diff=lfs merge=lfs -text
+*.ma    filter=lfs diff=lfs merge=lfs -text
+*.mb    filter=lfs diff=lfs merge=lfs -text
+
+# ── Textures / large images ─────────────────────────────────────────
+*.psd   filter=lfs diff=lfs merge=lfs -text
+*.tga   filter=lfs diff=lfs merge=lfs -text
+*.tif   filter=lfs diff=lfs merge=lfs -text
+*.tiff  filter=lfs diff=lfs merge=lfs -text
+*.exr   filter=lfs diff=lfs merge=lfs -text
+*.hdr   filter=lfs diff=lfs merge=lfs -text
+# NOTE: the small (~1 MB) hero splash PNGs under Assets/Art/Heroes/Splash
+# stay as normal Git blobs. If you later add large source PNGs elsewhere,
+# move them to LFS or convert them. Uncomment to send ALL png to LFS:
+# *.png filter=lfs diff=lfs merge=lfs -text
+
+# ── Audio ───────────────────────────────────────────────────────────
+*.wav   filter=lfs diff=lfs merge=lfs -text
+*.mp3   filter=lfs diff=lfs merge=lfs -text
+*.ogg   filter=lfs diff=lfs merge=lfs -text
+*.aif   filter=lfs diff=lfs merge=lfs -text
+*.aiff  filter=lfs diff=lfs merge=lfs -text
+
+# ── Video ───────────────────────────────────────────────────────────
+*.mp4   filter=lfs diff=lfs merge=lfs -text
+*.mov   filter=lfs diff=lfs merge=lfs -text
+*.webm  filter=lfs diff=lfs merge=lfs -text
+
+# ── Unity: force text merge / normalize so YAML assets diff cleanly ──
+*.cs        text diff=csharp
+*.shader    text
+*.cginc     text
+*.unity     merge=unityyamlmerge eol=lf
+*.prefab    merge=unityyamlmerge eol=lf
+*.asset     merge=unityyamlmerge eol=lf
+*.mat       merge=unityyamlmerge eol=lf
+*.meta      text eol=lf
+*.controller merge=unityyamlmerge eol=lf
