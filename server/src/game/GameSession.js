@@ -87,16 +87,18 @@ export class GameSession {
 
         // Per-hero mastery
         const masteryGain = 100 + p.kills * 8 + p.assists * 4 + (won ? 50 : 0);
+        // mastery_lvl must derive from the CUMULATIVE total, not this match's gain.
+        // masteryLevel(pts) = max(1, floor(sqrt(pts/100)) + 1), mirrored in SQL so
+        // the level recomputes correctly against the post-update points.
         await client.query(
           `INSERT INTO champion_mastery (player_id, hero, mastery_pts, mastery_lvl, games, wins)
            VALUES ($1,$2,$3,$4,1,$5)
            ON CONFLICT (player_id, hero) DO UPDATE
              SET mastery_pts = champion_mastery.mastery_pts + $3,
-                 mastery_lvl = $6,
+                 mastery_lvl = GREATEST(1, FLOOR(SQRT((champion_mastery.mastery_pts + $3) / 100.0)) + 1),
                  games = champion_mastery.games + 1,
                  wins = champion_mastery.wins + $5`,
-          [p.playerId, p.hero, masteryGain, masteryLevel(masteryGain), won ? 1 : 0,
-           masteryLevel(masteryGain)]
+          [p.playerId, p.hero, masteryGain, masteryLevel(masteryGain), won ? 1 : 0]
         );
 
         // Battle-pass XP (cosmetic progression)

@@ -8,6 +8,8 @@
 import { socketAuth } from '../auth/auth.js';
 import { gameState } from '../game/GameStateManager.js';
 import { setPresence } from '../cache/redis.js';
+import { one } from '../database/db.js';
+import { config } from '../config.js';
 
 export function registerGameSocket(io, { queue }) {
   io.use(socketAuth);
@@ -28,9 +30,14 @@ export function registerGameSocket(io, { queue }) {
     socket.join(`user:${playerId}`);
     setPresence(playerId, 'online');
 
-    socket.on('queue:join', async ({ mmr, prefs }) => {
-      await queue.enqueue(playerId, mmr ?? 1200, prefs ?? []);
-      socket.emit('queue:status', { state: 'queued' });
+    socket.on('queue:join', async ({ prefs } = {}) => {
+      // MMR is authoritative — read it from the DB, never trust the client.
+      const stats = await one('SELECT mmr FROM player_stats WHERE player_id=$1', [playerId])
+        .catch(() => null);
+      const mmr = stats?.mmr ?? config.mmrStart;
+      const safePrefs = Array.isArray(prefs) ? prefs.slice(0, 5) : [];
+      await queue.enqueue(playerId, mmr, safePrefs);
+      socket.emit('queue:status', { state: 'queued', mmr });
     });
 
     socket.on('queue:leave', async () => {

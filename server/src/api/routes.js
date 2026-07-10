@@ -11,6 +11,11 @@ import { config } from '../config.js';
 
 export const router = Router();
 
+// Express 4 does not forward rejected promises from async handlers to the error
+// middleware — an unhandled rejection would hang the request. Wrap every async
+// handler so DB/validation errors flow to the centralized error handler in index.js.
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
 const credentials = z.object({
   username: z.string().min(3).max(24),
   email: z.string().email(),
@@ -18,7 +23,7 @@ const credentials = z.object({
 });
 
 // ── Auth ────────────────────────────────────────────────────────────────────
-router.post('/auth/register', async (req, res) => {
+router.post('/auth/register', wrap(async (req, res) => {
   const parsed = credentials.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'invalid', details: parsed.error.flatten() });
   const { username, email, password } = parsed.data;
@@ -35,9 +40,9 @@ router.post('/auth/register', async (req, res) => {
   await query('INSERT INTO player_stats (player_id, mmr) VALUES ($1,$2)', [player.id, config.mmrStart]);
 
   res.status(201).json({ token: signToken(player), player });
-});
+}));
 
-router.post('/auth/login', async (req, res) => {
+router.post('/auth/login', wrap(async (req, res) => {
   const { username, password } = req.body || {};
   const player = await one('SELECT * FROM players WHERE username=$1', [username]);
   if (!player || !(await verifyPassword(password || '', player.password_hash)))
@@ -46,20 +51,20 @@ router.post('/auth/login', async (req, res) => {
 
   await query('UPDATE players SET last_login_at=now() WHERE id=$1', [player.id]);
   res.json({ token: signToken(player), player: { id: player.id, username: player.username } });
-});
+}));
 
 // ── Profile ─────────────────────────────────────────────────────────────────
-router.get('/me', requireAuth, async (req, res) => {
+router.get('/me', requireAuth, wrap(async (req, res) => {
   const profile = await buildProfile(req.player.id);
   if (!profile) return res.status(404).json({ error: 'not found' });
   res.json(profile);
-});
+}));
 
-router.get('/players/:id/profile', async (req, res) => {
+router.get('/players/:id/profile', wrap(async (req, res) => {
   const profile = await buildProfile(req.params.id);
   if (!profile) return res.status(404).json({ error: 'not found' });
   res.json(profile);
-});
+}));
 
 async function buildProfile(playerId) {
   const player = await one('SELECT id, username, display_name, created_at FROM players WHERE id=$1', [playerId]);
@@ -78,7 +83,7 @@ async function buildProfile(playerId) {
 }
 
 // ── Leaderboard ─────────────────────────────────────────────────────────────
-router.get('/leaderboard', async (req, res) => {
+router.get('/leaderboard', wrap(async (req, res) => {
   const limit = Math.min(100, parseInt(req.query.limit, 10) || 50);
   const { rows } = await query(
     `SELECT p.username, s.mmr, s.wins, s.losses
@@ -87,10 +92,10 @@ router.get('/leaderboard', async (req, res) => {
     [limit]
   );
   res.json(rows.map((r, i) => ({ rank: i + 1, ...r, ...mmrToRank(r.mmr) })));
-});
+}));
 
 // ── Match history ───────────────────────────────────────────────────────────
-router.get('/me/matches', requireAuth, async (req, res) => {
+router.get('/me/matches', requireAuth, wrap(async (req, res) => {
   const { rows } = await query(
     `SELECT m.id, m.ended_at, m.duration_sec, m.winning_team,
             mp.team, mp.hero, mp.kills, mp.deaths, mp.assists, mp.won, mp.mmr_delta
@@ -99,10 +104,10 @@ router.get('/me/matches', requireAuth, async (req, res) => {
     [req.player.id]
   );
   res.json(rows);
-});
+}));
 
 // ── Friends ─────────────────────────────────────────────────────────────────
-router.get('/me/friends', requireAuth, async (req, res) => {
+router.get('/me/friends', requireAuth, wrap(async (req, res) => {
   const { rows } = await query(
     `SELECT p.id, p.username, f.status
        FROM friends f JOIN players p ON p.id = f.friend_id
@@ -110,9 +115,9 @@ router.get('/me/friends', requireAuth, async (req, res) => {
     [req.player.id]
   );
   res.json(rows);
-});
+}));
 
-router.post('/me/friends/:friendId', requireAuth, async (req, res) => {
+router.post('/me/friends/:friendId', requireAuth, wrap(async (req, res) => {
   const { friendId } = req.params;
   if (friendId === req.player.id) return res.status(400).json({ error: 'cannot friend yourself' });
   await query(
@@ -121,4 +126,4 @@ router.post('/me/friends/:friendId', requireAuth, async (req, res) => {
     [req.player.id, friendId]
   );
   res.status(201).json({ ok: true });
-});
+}));
