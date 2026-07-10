@@ -30,7 +30,9 @@ public enum BuffType
     DamageBonus,        // +/- % outgoing damage
     HealingBonus,       // +/- % healing dealt/received
     MoveSpeedBonus,     // +/- % movement speed
-    ArmorBonus,         // +/- % armor (also doubles as generic shield / flag channel)
+    ArmorBonus,         // +/- fractional damage reduction (0.25 = take 25% less);
+                        //   negative = armor shred; 0-magnitude = presence flag
+                        //   (consumed via BuffManager.GetDamageReduction in BaseHero)
     CooldownReduction,  // +/- % ability cooldown
     NeonGenerationBonus // +/- % in-match Neon (gold) income
 }

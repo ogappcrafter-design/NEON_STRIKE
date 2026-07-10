@@ -9,7 +9,9 @@
 //
 // Channels (BuffType):
 //   DamageBonus / HealingBonus / MoveSpeedBonus  → returned as (1 + sum)
-//   ArmorBonus                                   → returned as flat sum (also shields/flags)
+//   ArmorBonus                                   → clamped fractional damage
+//                                                  reduction (see GetDamageReduction);
+//                                                  0-magnitude entries act as flags
 //   CooldownReduction                            → returned as clamped sum
 using UnityEngine;
 using Unity.Netcode;
@@ -106,8 +108,17 @@ public class BuffManager : NetworkBehaviour
     /// <summary>Movement speed multiplier. 1.0 baseline.</summary>
     public float GetMoveSpeedMultiplier() => Mathf.Max(0.1f, 1f + SumChannel(BuffType.MoveSpeedBonus));
 
-    /// <summary>Flat armor delta from buffs (also used as generic shield/flag channel).</summary>
+    /// <summary>Raw sum of the ArmorBonus channel (also used as flag channel via HasBuff).</summary>
     public float GetArmorBonus() => SumChannel(BuffType.ArmorBonus);
+
+    /// <summary>
+    /// Incoming-damage reduction fraction from the ArmorBonus channel, applied by
+    /// BaseHero after armor/MR mitigation. The roster uses this channel as a flat
+    /// % reduction on all damage (0.25 == take 25% less), negative values as
+    /// armor-shred (target takes more), and large sentinel values (e.g. 999) for
+    /// phase/invuln — all handled by the clamp. 0 == no change.
+    /// </summary>
+    public float GetDamageReduction() => Mathf.Clamp(SumChannel(BuffType.ArmorBonus), -0.75f, 0.9f);
 
     /// <summary>Cooldown reduction fraction, clamped to a sane 0-0.6 window.</summary>
     public float GetCooldownReduction() => Mathf.Clamp(SumChannel(BuffType.CooldownReduction), -1f, 0.6f);

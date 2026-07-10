@@ -136,7 +136,15 @@ public abstract class BaseHero : NetworkBehaviour, IDamageable
     }
 
     private float ApplyMitigation(float raw, DamageType type)
-        => DamageCalculator.Mitigate(raw, type, armor + itemArmor, magicResist + itemMagicResist);
+    {
+        // 1) Armor / magic-resist mitigation (physical vs magic; true damage passes through).
+        float afterResist = DamageCalculator.Mitigate(
+            raw, type, armor + itemArmor, magicResist + itemMagicResist);
+        // 2) Flat % damage-reduction / shred layer from buffs (DR ults, shields, armor
+        //    shred, phase-invuln). Applies to ALL damage types by design.
+        float dr = buffManager != null ? buffManager.GetDamageReduction() : 0f;
+        return afterResist * (1f - dr);
+    }
 
     /// <summary>Attack damage including item bonuses (for auto-attacks / item-aware kits).</summary>
     public float EffectiveAD => baseAttackDamage + itemAD;
