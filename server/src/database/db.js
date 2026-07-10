@@ -2,6 +2,7 @@
 // PostgreSQL connection pool + thin query helpers.
 import pg from 'pg';
 import { config } from '../config.js';
+import { logger } from '../logger.js';
 
 const { Pool } = pg;
 
@@ -11,7 +12,7 @@ export const pool = new Pool({
   idleTimeoutMillis: 30000,
 });
 
-pool.on('error', (err) => console.error('[db] unexpected pool error', err));
+pool.on('error', (err) => logger.error({ err }, 'db: unexpected pool error'));
 
 /** Run a parameterized query. */
 export const query = (text, params) => pool.query(text, params);

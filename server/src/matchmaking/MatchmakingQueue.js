@@ -6,6 +6,7 @@
 import { redis, K, setPresence } from '../cache/redis.js';
 import { createLobby } from './LobbyCreator.js';
 import { config } from '../config.js';
+import { logger } from '../logger.js';
 
 export class MatchmakingQueue {
   constructor({ name = 'ranked', onMatch } = {}) {
@@ -28,7 +29,7 @@ export class MatchmakingQueue {
 
   start() {
     if (this.timer) return;
-    this.timer = setInterval(() => this.tick().catch((e) => console.error('[mm] tick', e)), config.queueTickMs);
+    this.timer = setInterval(() => this.tick().catch((e) => logger.error({ err: e }, 'mm: tick failed')), config.queueTickMs);
   }
 
   stop() { clearInterval(this.timer); this.timer = null; }

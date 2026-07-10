@@ -10,6 +10,7 @@ import { gameState } from '../game/GameStateManager.js';
 import { setPresence } from '../cache/redis.js';
 import { one } from '../database/db.js';
 import { config } from '../config.js';
+import { logger } from '../logger.js';
 
 export function registerGameSocket(io, { queue }) {
   io.use(socketAuth);
@@ -77,7 +78,7 @@ export function registerGameSocket(io, { queue }) {
         await gameState.end(sessionId);
         ack?.({ ok: true, matchId });
       } catch (e) {
-        console.error('[result] reconcile failed', e);
+        logger.error({ err: e }, 'result: reconcile failed');
         ack?.({ ok: false, error: 'reconcile failed' });
       }
     });

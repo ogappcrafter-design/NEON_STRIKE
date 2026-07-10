@@ -3,11 +3,12 @@
 // matchmaking queues, and presence. Anything that should vanish on restart.
 import Redis from 'ioredis';
 import { config } from '../config.js';
+import { logger } from '../logger.js';
 
 export const redis = new Redis(config.redisUrl, { maxRetriesPerRequest: 3, lazyConnect: false });
 
-redis.on('error', (e) => console.error('[redis] error', e.message));
-redis.on('connect', () => console.log('[redis] connected'));
+redis.on('error', (e) => logger.error({ err: e.message }, 'redis: error'));
+redis.on('connect', () => logger.info('redis: connected'));
 
 // ── Keys ──────────────────────────────────────────────────────────────────
 export const K = {
