@@ -32,7 +32,7 @@
 //   Widget's fear of STRIKE is the source of their best weapon.
 //
 // [E] ARM GRAPPLE — Hook, 16s CD, 750 range
-//   Terrain hit: Widget pulls herself to it at high speed.
+//   Terrain hit: Widget pulls themselves to it at high speed.
 //   Enemy hit: pulls them toward Widget + 70 (+50% AP) magic + 0.6s stun.
 //
 // [R] REVERSAL ENGINE — AOE, 140s CD, 700 range
@@ -40,7 +40,7 @@
 //   60 (+40% AP) DPS as STRIKE energy drains from them.
 //   Drained energy →  200 HP shield for Widget + nearby allies.
 //   DR. ROT RIVALRY: deals +40% damage to Dr. Rot specifically.
-//   Narrative: This is the machine she is building for her mother.
+//   Narrative: This is the machine they are building for their mother.
 using UnityEngine;
 using Unity.Netcode;
 using System.Collections;
@@ -369,7 +369,7 @@ public class WidgetHero : BaseHero
                 if (enemy == drRotEnemy)
                 {
                     dps *= (1f + drRotDamageBonus);
-                    // He created what she's trying to undo.
+                    // He created what they're trying to undo.
                 }
                 if (hasStage)
                 {
@@ -409,14 +409,14 @@ public class WidgetHero : BaseHero
         // It drains STRIKE energy from corrupted enemies.
         // It converts that energy into protection for allies.
         // It is not finished. It is getting closer.
-        // Her mother is Stage 5. She is not giving up.
+        // Their mother is Stage 5. They are not giving up.
     }
     [ClientRpc]
     private void ReversalEngineEndClientRpc(float shieldAmount)
     {
         // The shields pulse outward from the center.
         // The machine powered down. Widget made notes.
-        // She will make it stronger.
+        // They will make it stronger.
         // Dr. Rot thinks it's impossible.
         // Widget is beginning to make him uncertain.
     }
@@ -426,7 +426,7 @@ public class WidgetHero : BaseHero
         if (NetworkManager.Singleton.LocalClientId != OwnerClientId) return;
         HUDManager hud = FindObjectOfType<HUDManager>();
         // No announcement. Just quiet acknowledgment.
-        // He created what she's trying to undo.
+        // He created what they're trying to undo.
         hud?.ShowSystemMessage("He's here.");
     }
     // ─────────────────────────────────────────────────────────────────────────
