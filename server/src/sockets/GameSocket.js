@@ -83,9 +83,31 @@ export function registerGameSocket(io, { queue }) {
       }
     });
 
+    // ── Reconnect ─────────────────────────────────────────────────────────
+    // Mobile clients drop constantly. On reconnect the client asks to be put
+    // back into whatever match it belongs to; the session held the slot.
+    socket.on('session:rejoin', ({ sessionId } = {}, ack) => {
+      const s = sessionId ? gameState.get(sessionId) : gameState.findByPlayer(playerId);
+      if (!s) return ack?.({ ok: false, error: 'no active session' });
+      const payload = s.rejoin(playerId);
+      if (!payload) return ack?.({ ok: false, error: 'not in this session' });
+
+      setPresence(playerId, 'in_game');
+      ack?.({ ok: true, ...payload });
+      // Tell the rest of the lobby the player is back.
+      broadcastSession(io, s, 'session:player_returned', { playerId });
+    });
+
     socket.on('disconnect', async () => {
       await queue.dequeue(playerId).catch(() => {});
-      await setPresence(playerId, 'offline', 10);
+      // Preserve an in-progress match slot instead of dropping the player.
+      const s = gameState.findByPlayer(playerId);
+      if (s && s.markDisconnected(playerId)) {
+        broadcastSession(io, s, 'session:player_dropped', { playerId });
+        await setPresence(playerId, 'reconnecting', 180);
+      } else {
+        await setPresence(playerId, 'offline', 10);
+      }
     });
   });
 }

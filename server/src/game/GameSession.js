@@ -13,6 +13,45 @@ export class GameSession {
     this.phase = descriptor.phase || 'champion_select';
     this.picks = {};        // playerId -> hero
     this.ready = new Set();
+    // Mobile players drop constantly (calls, app switches, WiFi→cellular). The
+    // match must outlive a disconnect and hold the slot open, so track who is
+    // currently away rather than removing them from the session.
+    this.disconnected = new Map();  // playerId -> { since:number }
+  }
+
+  /**
+   * Mark a player as dropped. The session keeps their slot, hero pick, and team.
+   * @returns {boolean} true if this player belongs to the session.
+   */
+  markDisconnected(playerId) {
+    if (!this.allPlayerIds().includes(playerId)) return false;
+    this.disconnected.set(playerId, { since: Date.now() });
+    return true;
+  }
+
+  /**
+   * Reinstate a returning player.
+   * @returns {null | object} rejoin payload, or null if they aren't in this session.
+   */
+  rejoin(playerId) {
+    if (!this.allPlayerIds().includes(playerId)) return null;
+    this.disconnected.delete(playerId);
+    return {
+      sessionId: this.id,
+      phase: this.phase,
+      team: this.teamOf(playerId),
+      hero: this.picks[playerId] || null,
+      picks: this.picks,
+      descriptor: this.descriptor,
+    };
+  }
+
+  isDisconnected(playerId) { return this.disconnected.has(playerId); }
+
+  /** Seconds a player has been away (0 if connected). */
+  awaySeconds(playerId) {
+    const d = this.disconnected.get(playerId);
+    return d ? Math.floor((Date.now() - d.since) / 1000) : 0;
   }
 
   allPlayerIds() {
@@ -37,7 +76,13 @@ export class GameSession {
 
   markReady(playerId) {
     this.ready.add(playerId);
-    if (this.ready.size === this.allPlayerIds().length) this.phase = 'in_game';
+    // A player who dropped during champion select must not block the lobby
+    // forever — they keep their slot and reconnect into the live match instead.
+    // (Their hero may be null; the game server assigns a default on join.)
+    const blocking = this.allPlayerIds().filter(
+      (id) => !this.ready.has(id) && !this.disconnected.has(id)
+    );
+    if (blocking.length === 0) this.phase = 'in_game';
     return this.phase;
   }
 

@@ -29,11 +29,20 @@ public class HeroInput : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         if (IsOwner && cam == null) cam = Camera.main;
+
+        // On Android/iOS Unity reports touches as mouse clicks, so this desktop
+        // path would fire on every HUD tap and fight TouchHeroInput. Mobile input
+        // is owned by TouchHeroInput; stand down when it's present or on device.
+        if (Application.isMobilePlatform || GetComponent<TouchHeroInput>() != null)
+            enabled = false;
     }
 
     void Update()
     {
         if (!IsOwner || cam == null) return;
+        // Never consume a tap that landed on the HUD (ability buttons, joystick).
+        if (UnityEngine.EventSystems.EventSystem.current != null &&
+            UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()) return;
 
         if (Input.GetKeyDown(KeyCode.A)) attackMoveArmed = true;
         if (Input.GetKeyDown(KeyCode.S)) { move.StopServerRpc(); attack.StopAttackServerRpc(); }

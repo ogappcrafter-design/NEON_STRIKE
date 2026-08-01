@@ -23,6 +23,17 @@ public class MobaCamera : MonoBehaviour
 
     private Transform target;
     private Vector3 panOffset;
+    private bool externalPan;      // set by MobileCameraInput; suppresses mouse/keys
+
+    /// <summary>
+    /// Drive the pan offset from another source (mobile touch peek / minimap tap)
+    /// instead of the desktop edge-scroll + WASD path.
+    /// </summary>
+    public void SetPanOffset(Vector3 offsetFromHero)
+    {
+        panOffset = offsetFromHero;
+        externalPan = true;
+    }
 
     void LateUpdate()
     {
@@ -33,26 +44,33 @@ public class MobaCamera : MonoBehaviour
             target = h.transform;
         }
 
-        // Zoom adjusts offset height/depth proportionally.
-        float scroll = Input.mouseScrollDelta.y;
-        if (Mathf.Abs(scroll) > 0.01f)
-        {
-            float h = Mathf.Clamp(offset.y - scroll * zoomSpeed, minHeight, maxHeight);
-            float ratio = h / Mathf.Max(0.01f, offset.y);
-            offset = new Vector3(offset.x, h, offset.z * ratio);
-        }
+        // Desktop-only pointer input; on touch devices MobileCameraInput drives
+        // zoom (pinch) and pan (drag), so reading the mouse here would fight it.
+        bool pointerInput = !externalPan && !Application.isMobilePlatform;
 
-        if (!lockedToHero)
+        if (pointerInput)
         {
-            Vector3 p = Vector3.zero;
-            if (Input.GetKey(KeyCode.W) || Input.mousePosition.y >= Screen.height - edgePixels) p.z += 1;
-            if (Input.GetKey(KeyCode.S) || Input.mousePosition.y <= edgePixels) p.z -= 1;
-            if (Input.GetKey(KeyCode.D) || Input.mousePosition.x >= Screen.width - edgePixels) p.x += 1;
-            if (Input.GetKey(KeyCode.A) || Input.mousePosition.x <= edgePixels) p.x -= 1;
-            panOffset += p.normalized * panSpeed * Time.deltaTime;
-            if (Input.GetKeyDown(recenterKey)) panOffset = Vector3.zero;
+            // Zoom adjusts offset height/depth proportionally.
+            float scroll = Input.mouseScrollDelta.y;
+            if (Mathf.Abs(scroll) > 0.01f)
+            {
+                float h = Mathf.Clamp(offset.y - scroll * zoomSpeed, minHeight, maxHeight);
+                float ratio = h / Mathf.Max(0.01f, offset.y);
+                offset = new Vector3(offset.x, h, offset.z * ratio);
+            }
+
+            if (!lockedToHero)
+            {
+                Vector3 p = Vector3.zero;
+                if (Input.GetKey(KeyCode.W) || Input.mousePosition.y >= Screen.height - edgePixels) p.z += 1;
+                if (Input.GetKey(KeyCode.S) || Input.mousePosition.y <= edgePixels) p.z -= 1;
+                if (Input.GetKey(KeyCode.D) || Input.mousePosition.x >= Screen.width - edgePixels) p.x += 1;
+                if (Input.GetKey(KeyCode.A) || Input.mousePosition.x <= edgePixels) p.x -= 1;
+                panOffset += p.normalized * panSpeed * Time.deltaTime;
+                if (Input.GetKeyDown(recenterKey)) panOffset = Vector3.zero;
+            }
+            else panOffset = Vector3.zero;
         }
-        else panOffset = Vector3.zero;
 
         Vector3 desired = target.position + panOffset + offset;
         transform.position = Vector3.Lerp(transform.position, desired, followLerp * Time.deltaTime);
