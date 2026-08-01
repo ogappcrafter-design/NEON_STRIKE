@@ -41,7 +41,7 @@
     },
     "Static": {
       "lane": "Babies",
-      "splash": null
+      "splash": "Splash/Static.png"
     },
     "Siren": {
       "lane": "Corrupted",
@@ -81,7 +81,7 @@
     },
     "Oracle": {
       "lane": "Temptresses",
-      "splash": null
+      "splash": "Splash/Oracle.png"
     },
     "WidowEight": {
       "lane": "Temptresses",
@@ -100,6 +100,15 @@
       "splash": "Splash/ColtRaines.png",
       "script": "Assets/Scripts/Heroes/Wildcards/ColtRainesHero.cs",
       "kit": "implemented — Passive Field Promotion, Q Tactical Advance, W Suppressing Fire, E Dead Reckoning, R Last Man. Held for a later release; wire a prefab into NeonNetworkManager.heroPrefabs when his model ships."
+    }
+  },
+  "objectives": {
+    "_comment": "Neutral map objectives (see ObjectiveManager.ObjectiveKind). Paths are relative to Assets/Art.",
+    "FullCathedral": {
+      "kind": "FullCathedral",
+      "tier": "Juggernaut / Boss",
+      "splash": "Objectives/FullCathedral.png",
+      "note": "Game-ending power objective (spawns ~20:00). Stage 5 realization; relocates on a Cathedral Migration map event."
     }
   }
 }

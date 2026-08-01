@@ -13,6 +13,7 @@ as concept/splash art now, with 3D-rendered models layered in over time.
 | `Structures/` | Towers / inhibitors / nexus |
 | `Minions/` | Lane minion variants |
 | `VFX/` | Ability / hit / death effects |
+| `Objectives/` | Neutral map objectives (Full Cathedral boss, etc.) |
 
 Each folder has its own README with naming rules. Large binaries (`.fbx`, `.glb`,
 `.blend`, `.psd`, audio, video) route to **Git LFS** automatically via the repo
@@ -31,20 +32,20 @@ All splash crops are produced at the **same size and shape** so the roster grid
 and loading screens stay visually consistent — drop a new `<Hero>.png` at
 1280×818 and flip its manifest entry from `null` to the path.
 
-## Season-1 splash coverage — 15/21
+## Season-1 splash coverage — 17/21
 
 | Lane | Have art | Pending |
 |------|----------|---------|
 | Angels | Lumen, Prism, Sunday | — |
-| Babies | Nine | Static |
+| Babies | Nine, Static | — |
 | Corrupted | — | Siren |
 | CutieMenaces | Bubbles, Pockets | Chompy, Widget |
 | DarkMysteries | Naught, Void | — |
 | MadScientists | DrRot, Splice | — |
-| Temptresses | BaddieBratty, WidowEight | Oracle |
+| Temptresses | BaddieBratty, Oracle, WidowEight | — |
 | Wildcards | ChefKuro, Lullaby, NanaBlessed | Non |
 
-**Pending (6):** Chompy, Non, Oracle, Siren, Static, Widget.
+**Pending (4):** Chompy, Non, Siren, Widget.
 
 > Some pieces are annotated concept sheets (gadget callouts, e.g. Prism,
 > Pockets); others are clean splashes. All are cropped to the identical
