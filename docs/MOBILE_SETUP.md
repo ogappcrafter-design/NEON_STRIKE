@@ -140,9 +140,11 @@ Wiring notes:
 | **Split Application Binary** | ON (if not using Play Asset Delivery) | |
 
 > ⚠️ `BaseHero.GetCooldownRatio` resolves per-hero cooldown accessors via
-> **reflection**. If you raise Managed Stripping to High, add a `link.xml`
-> preserving the hero assembly or those methods get stripped and every ability
-> reads a 0 cooldown.
+> **reflection**, which the IL2CPP stripper cannot see. `Assets/link.xml` is
+> committed and preserves the `NeonStrike` and `Unity.Netcode.Runtime`
+> assemblies to prevent this. **Do not delete it** — without it a release build
+> silently drops those methods and every ability renders as permanently off
+> cooldown, a bug that appears only on device, never in the editor.
 
 ### 3.2 Render pipeline
 

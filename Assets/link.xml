@@ -1,0 +1,29 @@
+<!--
+  Assets/link.xml — IL2CPP managed-code stripping guard.
+
+  Android release builds use IL2CPP with managed stripping enabled. The stripper
+  removes code it cannot see referenced, and it cannot see reflection.
+
+  NEON STRIKE resolves each hero's cooldown accessors by reflection:
+    BaseHero.BuildCooldownGetters() looks up "GetQCooldownRatio" /
+    "GetQCooldownPercent" (and W/E/R) on the concrete hero type.
+
+  Without this file, a High-stripping build silently drops those methods, the
+  lookup returns null, and EVERY ability renders as permanently off cooldown —
+  a bug that only appears in release builds on device, never in the editor.
+
+  Netcode for GameObjects also generates and reflects over RPC plumbing, so the
+  runtime assembly is preserved wholesale rather than method-by-method.
+
+  See docs/MOBILE_SETUP.md §3.1.
+-->
+<linker>
+  <!-- All game code (hero kits, RPCs, reflection targets). -->
+  <assembly fullname="NeonStrike" preserve="all" />
+
+  <!-- Netcode for GameObjects: RPC codegen + serialization use reflection. -->
+  <assembly fullname="Unity.Netcode.Runtime" preserve="all" />
+
+  <!-- If any gameplay code ends up in the default assembly, keep it too. -->
+  <assembly fullname="Assembly-CSharp" preserve="all" />
+</linker>

@@ -53,3 +53,25 @@ yarn-error.log*
 .env.local
 dist/
 coverage/
+
+# ── Android signing (NEVER commit these) ─────────────────────────────────────
+# A leaked upload/signing key cannot be rotated for an existing Play listing.
+# Keep keystores in a password manager / CI secret, not in the repo.
+*.keystore
+*.jks
+keystore.properties
+key.properties
+/[Aa]ssets/**/*.keystore
+
+# Android build output
+*.apk
+*.aab
+*.aar
+*.idsig
+/[Bb]uild[Oo]utput/
+
+# ── Local env / secrets ──────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+server/.env
