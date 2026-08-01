@@ -43,7 +43,12 @@ public class CorruptionSystem : NetworkBehaviour
     /// <summary>Award corruption (kills, objectives, time-in-Channel). May advance a stage.</summary>
     public void AddCorruption(float amount)
     {
-        if (!IsServer || currentStage.Value >= MAX_STAGE) return;
+        if (!IsServer || currentStage.Value >= MAX_STAGE || amount <= 0f) return;
+        // A Strike Surge amplifies EVERY corruption source. Applied here, at the
+        // single choke point, so kills/objectives/Channel-time all scale together
+        // and no caller can forget it.
+        amount *= MapEventManager.Instance != null
+            ? MapEventManager.Instance.CorruptionGainMultiplier : 1f;
         corruptionPoints.Value += amount;
         while (corruptionPoints.Value >= pointsPerStage && currentStage.Value < MAX_STAGE)
         {

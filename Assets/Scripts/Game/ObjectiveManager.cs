@@ -33,6 +33,13 @@ public class ObjectiveManager : NetworkBehaviour
 
     public ObjectiveDef[] objectives;
 
+    [Header("Cathedral Migration")]
+    [Tooltip("Alternate spawn points the Full Cathedral relocates between when a " +
+             "Cathedral Migration event fires. Leave empty to disable migration.")]
+    public Transform[] fullCathedralMigrationPoints;
+
+    private int migrationIndex = -1;
+
     void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
@@ -75,6 +82,39 @@ public class ObjectiveManager : NetworkBehaviour
         o.spawnedOnce = true;
         AnnounceClientRpc((int)o.kind, true);
     }
+
+    /// <summary>
+    /// Cathedral Migration event: the Full Cathedral moves to its next site.
+    /// If it is currently alive it is physically relocated (teams must re-path
+    /// to it mid-contest); if it has not spawned yet, the next spawn simply
+    /// happens at the new site. Health/damage state is preserved either way —
+    /// migration repositions the fight, it does not reset it.
+    /// </summary>
+    public void RelocateFullCathedral()
+    {
+        if (!IsServer) return;
+        if (fullCathedralMigrationPoints == null || fullCathedralMigrationPoints.Length == 0) return;
+
+        var def = Array.Find(objectives, x => x.kind == ObjectiveKind.FullCathedral);
+        if (def == null) return;
+
+        // Advance to the next site, skipping any unassigned slots.
+        for (int i = 0; i < fullCathedralMigrationPoints.Length; i++)
+        {
+            migrationIndex = (migrationIndex + 1) % fullCathedralMigrationPoints.Length;
+            if (fullCathedralMigrationPoints[migrationIndex] != null) break;
+        }
+        var site = fullCathedralMigrationPoints[migrationIndex];
+        if (site == null) return;
+
+        def.spawnPoint = site;                       // future spawns use the new site
+        if (def.live != null)                        // and move it now if it's up
+            def.live.transform.SetPositionAndRotation(site.position, site.rotation);
+
+        MigrationClientRpc(site.position);
+    }
+
+    [ClientRpc] private void MigrationClientRpc(Vector3 newSite) { /* minimap ping + banner */ }
 
     /// <summary>Called by a NeutralObjective when it dies.</summary>
     public void OnObjectiveClaimed(ObjectiveKind kind, NeonTeam claimingTeam)

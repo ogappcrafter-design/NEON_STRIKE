@@ -31,7 +31,11 @@ Legend: ✅ done & verified · 🟡 done, needs Unity-editor verification · ⬜
   damage-reduction layer), BuffManager, StatusEffectSystem, CorruptionSystem,
   NeonCurrency, TeamManager.
 - Map (THE CHANNEL), minions + spawner, towers/inhibitors/nexus, vision +
-  wards, neutral objectives, map events.
+  wards, neutral objectives.
+- **Live map events** — the Strike Surge (recurring mid-match flood: map-wide
+  true damage to Stage-0 heroes, amplified corruption gains for everyone,
+  telegraphed with a warning + HUD countdown), plus Neon Blackout (vision),
+  Corporate Lockdown (lane gates), Cathedral Migration (objective relocates).
 - Movement/attack/camera (playable), bots, champion select, items + shop,
   full HUD, menus, audio, networking, test harness.
 - CI: Server CI (build + tests + docker image) green; Unity CI gated on
@@ -122,7 +126,18 @@ Android Player Settings (IL2CPP, ARM64, API 36, AAB, landscape) are in §3.
 > accessors by reflection, and stripping them makes every ability read as
 > permanently off cooldown.
 
-### 2.5 Client integration — ⬜
+### 2.5 Map-event scene wiring — 🟡
+The Strike Surge, Blackout and corruption amplification are fully code-driven
+and need no scene work. Two events need objects assigned in the editor:
+- **Cathedral Migration** — fill `ObjectiveManager.fullCathedralMigrationPoints`
+  with the alternate Full Cathedral sites (empty = migration disabled).
+- **Corporate Lockdown** — author the lane gate objects and have them poll
+  `MapEventManager.Instance.IsLockdownActive()` to open/close.
+- Add the `StrikeSurgeHUD` widget to the match HUD (label + background) so the
+  surge countdown is visible; a telegraphed event the player can't see is just
+  unexplained damage.
+
+### 2.6 Client integration — ⬜
 - Point the client shell at the backend (`/api` + socket) and run the
   register → login → queue → champion-select → match flow end-to-end.
 - Wire the dedicated-server `result:submit` with a server key (today it shares
