@@ -75,7 +75,7 @@ public class BotBrain : MonoBehaviour
         {
             nextCast = Time.time + castInterval * Random.Range(0.8f, 1.3f);
             int slot = PickSlot();
-            if (slot >= 0) hero.CastAbility(slot, enemy.transform.position);
+            if (slot >= 0) hero.ServerCast(slot, enemy.transform.position);
         }
         if (dist > hero.attackRange) MoveToward(enemy.transform.position);
         else { hero.SetMoveInputLocal(Vector2.zero); hero.TryBasicAttack(); }

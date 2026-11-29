@@ -210,7 +210,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         return true;
     }
 
-    [ClientRpc] private void BasicAttackClientRpc(Vector3 targetPos) { /* hook: attack animation + hit spark */ }
+    [ClientRpc] private void BasicAttackClientRpc(Vector3 targetPos) => VisualAction?.Invoke(-1, targetPos);
 
     // ── ITargetable ──────────────────────────────────────────────────────────
     public NeonTeam   TargetTeam      => Team;
@@ -363,17 +363,33 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
 
     /// <summary>Owner → server. The only RPC an ability button press needs.</summary>
     [ServerRpc]
-    public void CastAbilityServerRpc(int slot, Vector3 targetPosition)
+    public void CastAbilityServerRpc(int slot, Vector3 targetPosition) => ServerCast(slot, targetPosition);
+
+    /// <summary>
+    /// Server-side cast with every rule applied (dead, crowd control, range clamp).
+    /// Players (via RPC or as host) and bots all come through here, so nobody skips the checks.
+    /// </summary>
+    public void ServerCast(int slot, Vector3 targetPosition)
     {
-        if (IsDead || slot < 0 || slot > 3) return;
+        if (!IsServer || IsDead || slot < 0 || slot > 3) return;
         if (statusEffects != null && !statusEffects.CanCastAbilities()) return;
 
         // Anti-cheat: clamp the target to a sane distance from the caster
         Vector3 offset = targetPosition - transform.position;
         if (offset.magnitude > 30f) targetPosition = transform.position + offset.normalized * 30f;
 
+        float before = GetCooldownRatio(slot);
         CastAbility(slot, targetPosition);
+        float after = GetCooldownRatio(slot);
+        // Heroes report cooldowns; a cooldown that just started means the cast went off
+        if ((before < 0.05f && after > 0.05f) || (before == 0f && after == 0f))
+            CastVisualClientRpc(slot, targetPosition);
     }
+
+    /// <summary>Fires on every client when this hero attacks or casts, for animation and effects.</summary>
+    public event System.Action<int, Vector3> VisualAction;   // slot -1 = basic attack
+
+    [ClientRpc] private void CastVisualClientRpc(int slot, Vector3 target) => VisualAction?.Invoke(slot, target);
 
     /// <summary>Remaining cooldown fraction 0..1 for the HUD. Heroes override to expose their timers.</summary>
     public virtual float GetCooldownRatio(int slot) => 0f;

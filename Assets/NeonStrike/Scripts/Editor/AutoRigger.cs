@@ -1,0 +1,281 @@
+#if UNITY_EDITOR
+// ─────────────────────────────────────────────────────────────────────────────
+//  AutoRigger — turns a static T-pose character model into an animated one.
+//
+//  Drop an AI-generated model (OBJ/FBX, T-pose, facing the camera) plus its
+//  texture into  Assets/NeonStrike/Models/Heroes/<HeroName>/  and run
+//  NEON STRIKE ▸ Build Everything. This finds the joints from the body's
+//  proportions, builds a 17-bone skeleton, paints skin weights, and swaps the
+//  hero's capsule for the skinned model driven by ProceduralRigAnimator.
+//  No Mixamo, no Blender. When a properly rigged model arrives later, it can
+//  replace this without touching gameplay code.
+// ─────────────────────────────────────────────────────────────────────────────
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+public static class AutoRigger
+{
+    public const string ModelRoot = "Assets/NeonStrike/Models/Heroes";
+    const float TargetHeight = 2.0f;   // matches the hero CharacterController (height 2, centered)
+
+    // Bone order is the skinning index order.
+    public static readonly string[] BoneNames =
+    {
+        "Hips", "Spine", "Chest", "Neck", "Head",
+        "UpperArm.R", "Forearm.R", "Hand.R", "UpperArm.L", "Forearm.L", "Hand.L",
+        "Thigh.R", "Shin.R", "Foot.R", "Thigh.L", "Shin.L", "Foot.L",
+    };
+    static readonly int[] Parent = { -1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15 };
+
+    /// <summary>Finds a model for this hero, if one has been dropped in.</summary>
+    public static bool TryFindModel(string heroName, out Mesh mesh, out Texture2D texture)
+    {
+        mesh = null; texture = null;
+        string dir = $"{ModelRoot}/{heroName}";
+        if (!AssetDatabase.IsValidFolder(dir)) return false;
+
+        foreach (var guid in AssetDatabase.FindAssets("t:Mesh", new[] { dir }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (path.EndsWith(".asset")) continue;   // our own rigged output
+            if (AssetImporter.GetAtPath(path) is ModelImporter mi && !mi.isReadable)
+            {
+                mi.isReadable = true;            // we need the vertices to rig it
+                mi.SaveAndReimport();
+            }
+            var meshes = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().ToList();
+            mesh = meshes.OrderByDescending(m => m.vertexCount).FirstOrDefault();
+            if (mesh != null) break;
+        }
+        foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { dir }))
+        {
+            texture = AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(guid));
+            if (texture != null) break;
+        }
+        return mesh != null;
+    }
+
+    /// <summary>
+    /// Builds the rigged model under <paramref name="hero"/> and hides the capsule.
+    /// Returns false if the model doesn't look like a T-pose humanoid.
+    /// </summary>
+    public static bool Attach(GameObject hero, Mesh source, Texture2D texture, Material fallback, string assetDir)
+    {
+        // ── Normalize: feet on the floor, centered, facing +Z, 2 m tall ──
+        var src = source.vertices;
+        if (src.Length < 100) return false;
+        var bounds = new Bounds(src[0], Vector3.zero);
+        foreach (var v in src) bounds.Encapsulate(v);
+        float scale = TargetHeight / Mathf.Max(0.01f, bounds.size.y);
+        var verts = new Vector3[src.Length];
+        for (int i = 0; i < src.Length; i++)
+        {
+            var v = src[i] - new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            verts[i] = v * scale;
+        }
+        // Toes stick out in front: if the lowest slice leans to -Z, the model faces backwards.
+        float footZ = 0; int footN = 0;
+        foreach (var v in verts) if (v.y < 0.04f * TargetHeight) { footZ += v.z; footN++; }
+        bool flip = footN > 0 && footZ / footN < -0.01f;
+        var normals = source.normals;
+        if (flip)
+        {
+            for (int i = 0; i < verts.Length; i++) verts[i] = new Vector3(-verts[i].x, verts[i].y, -verts[i].z);
+            if (normals != null && normals.Length == verts.Length)
+                for (int i = 0; i < normals.Length; i++) normals[i] = new Vector3(-normals[i].x, normals[i].y, -normals[i].z);
+        }
+
+        // ── Joints from proportions ──
+        float H = TargetHeight;
+        var torsoXs = new List<float>(); var armXs = new List<float>(); var armYs = new List<float>();
+        foreach (var v in verts) if (v.y > 0.55f * H && v.y < 0.65f * H) torsoXs.Add(Mathf.Abs(v.x));
+        if (torsoXs.Count < 20) return false;
+        float torsoHalf = Percentile(torsoXs, 0.95f);
+        foreach (var v in verts) if (Mathf.Abs(v.x) > torsoHalf * 1.6f) { armXs.Add(Mathf.Abs(v.x)); armYs.Add(v.y); }
+        bool tPose = armXs.Count > 50;
+        float armY = tPose ? Percentile(armYs, 0.5f) : 0.8f * H;
+        float handTip = tPose ? Percentile(armXs, 0.995f) : torsoHalf * 2.5f;
+        float shoulderX = torsoHalf * 0.85f;
+        if (!tPose) Debug.LogWarning($"[AutoRigger] {hero.name}: arms not found out to the sides; is the model in a T-pose? Rigging anyway.");
+
+        float LegX(float lo, float hi, int side)
+        {
+            var xs = new List<float>();
+            foreach (var v in verts) if (v.y > lo * H && v.y < hi * H && Mathf.Sign(v.x) == side) xs.Add(v.x);
+            return xs.Count > 0 ? Percentile(xs, 0.5f) : side * 0.1f * H;
+        }
+
+        var J = new Dictionary<string, Vector3>
+        {
+            ["Hips"]  = new Vector3(0, 0.52f * H, 0),
+            ["Spine"] = new Vector3(0, 0.62f * H, 0),
+            ["Chest"] = new Vector3(0, 0.72f * H, 0),
+            ["Neck"]  = new Vector3(0, armY + 0.05f * H, 0),
+            ["Head"]  = new Vector3(0, armY + 0.12f * H, 0),
+        };
+        J["HeadTop"] = J["Head"] + new Vector3(0, 0.15f * H, 0);
+        foreach (var (side, s) in new[] { ("R", 1), ("L", -1) })
+        {
+            J["UpperArm." + side] = new Vector3(s * shoulderX, armY, 0);
+            J["Forearm." + side]  = new Vector3(s * (shoulderX + (handTip - shoulderX) * 0.45f), armY, 0);
+            J["Hand." + side]     = new Vector3(s * (shoulderX + (handTip - shoulderX) * 0.82f), armY, 0);
+            J["HandTip." + side]  = new Vector3(s * handTip, armY, 0);
+            J["Thigh." + side]    = new Vector3(LegX(0.40f, 0.46f, s), 0.48f * H, 0);
+            J["Shin." + side]     = new Vector3(LegX(0.24f, 0.30f, s), 0.27f * H, 0);
+            J["Foot." + side]     = new Vector3(LegX(0.04f, 0.08f, s), 0.06f * H, 0);
+            J["Toe." + side]      = J["Foot." + side] + new Vector3(0, -0.05f * H * 0.5f, 0.08f * H);
+        }
+
+        // ── Skin weights: distance to bone segments, gated so limbs don't bleed ──
+        // segment (from, to, bone index, side, kind)
+        var segs = new List<(Vector3 a, Vector3 b, int bone, int side, int kind)>
+        {
+            (J["Hips"], J["Spine"], 0, 0, 0), (J["Spine"], J["Chest"], 1, 0, 0), (J["Chest"], J["Neck"], 2, 0, 0),
+            (J["Neck"], J["Head"], 3, 0, 0), (J["Head"], J["HeadTop"], 4, 0, 0),
+        };
+        foreach (var (side, s, b0, l0) in new[] { ("R", 1, 5, 11), ("L", -1, 8, 14) })
+        {
+            segs.Add((J["Chest"], J["UpperArm." + side], 2, s, 1));                 // collarbone → chest
+            segs.Add((J["UpperArm." + side], J["Forearm." + side], b0, s, 2));
+            segs.Add((J["Forearm." + side], J["Hand." + side], b0 + 1, s, 2));
+            segs.Add((J["Hand." + side], J["HandTip." + side], b0 + 2, s, 2));
+            segs.Add((J["Thigh." + side], J["Shin." + side], l0, s, 3));
+            segs.Add((J["Shin." + side], J["Foot." + side], l0 + 1, s, 3));
+            segs.Add((J["Foot." + side], J["Toe." + side], l0 + 2, s, 3));
+        }
+
+        var weights = new BoneWeight[verts.Length];
+        var boneScore = new float[BoneNames.Length];
+        for (int i = 0; i < verts.Length; i++)
+        {
+            var p = verts[i];
+            int vSide = p.x > 0.02f ? 1 : p.x < -0.02f ? -1 : 0;
+            System.Array.Clear(boneScore, 0, boneScore.Length);
+            foreach (var sg in segs)
+            {
+                if (sg.side != 0 && vSide != 0 && sg.side != vSide) continue;
+                if (sg.kind == 2 && Mathf.Abs(p.x) < torsoHalf * 0.7f) continue;
+                if (sg.kind == 3 && p.y > J["Hips"].y) continue;
+                float d = SegDist(p, sg.a, sg.b) + 0.01f;
+                float w = 1f / (d * d * d * d);
+                if (w > boneScore[sg.bone]) boneScore[sg.bone] = w;
+            }
+            weights[i] = Top4(boneScore);
+        }
+
+        // ── Mesh asset ──
+        var mesh = new Mesh { name = hero.name + "_Rigged" };
+        mesh.indexFormat = verts.Length > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+        mesh.vertices = verts;
+        if (normals != null && normals.Length == verts.Length) mesh.normals = normals;
+        var uv = source.uv; if (uv != null && uv.Length == verts.Length) mesh.uv = uv;
+        mesh.subMeshCount = source.subMeshCount;
+        for (int sm = 0; sm < source.subMeshCount; sm++) mesh.SetTriangles(source.GetTriangles(sm), sm);
+        if (normals == null || normals.Length != verts.Length) mesh.RecalculateNormals();
+        mesh.boneWeights = weights;
+
+        // ── Skeleton ──
+        var modelRoot = new GameObject("Model").transform;
+        modelRoot.SetParent(hero.transform, false);
+        modelRoot.localPosition = new Vector3(0, -TargetHeight * 0.5f, 0);   // controller is centered on the hero
+
+        var bones = new Transform[BoneNames.Length];
+        for (int b = 0; b < BoneNames.Length; b++)
+        {
+            bones[b] = new GameObject(BoneNames[b]).transform;
+            bones[b].SetParent(Parent[b] < 0 ? modelRoot : bones[Parent[b]], false);
+            bones[b].position = modelRoot.TransformPoint(J[BoneNames[b]]);
+        }
+        var skinGo = new GameObject("Skin");
+        skinGo.transform.SetParent(modelRoot, false);
+        var smr = skinGo.AddComponent<SkinnedMeshRenderer>();
+        var bind = new Matrix4x4[bones.Length];
+        for (int b = 0; b < bones.Length; b++) bind[b] = bones[b].worldToLocalMatrix * skinGo.transform.localToWorldMatrix;
+        mesh.bindposes = bind;
+        mesh.RecalculateBounds();
+
+        EnsureFolder(assetDir);
+        string meshPath = $"{assetDir}/{hero.name}_Rigged.asset";
+        AssetDatabase.DeleteAsset(meshPath);
+        AssetDatabase.CreateAsset(mesh, meshPath);
+
+        smr.sharedMesh = mesh;
+        smr.bones = bones;
+        smr.rootBone = bones[0];
+        smr.updateWhenOffscreen = false;
+        smr.localBounds = new Bounds(new Vector3(0, TargetHeight * 0.5f, 0), new Vector3(2.2f, TargetHeight * 1.2f, 2.2f));
+
+        // ── Material: the texture if we have it, otherwise the hero's neon color ──
+        Material mat;
+        if (texture != null)
+        {
+            mat = new Material(Shader.Find("Standard")) { name = hero.name + "_Skin", mainTexture = texture };
+            mat.SetFloat("_Glossiness", 0.25f);
+            string matPath = $"{assetDir}/{hero.name}_Skin.mat";
+            AssetDatabase.DeleteAsset(matPath);
+            AssetDatabase.CreateAsset(mat, matPath);
+        }
+        else mat = fallback;
+        smr.sharedMaterial = mat;
+
+        // ── Hide the capsule, keep the collider/controller ──
+        var capsuleRenderer = hero.GetComponent<MeshRenderer>();
+        if (capsuleRenderer != null) capsuleRenderer.enabled = false;
+        var facing = hero.transform.Find("Facing");
+        if (facing != null) Object.DestroyImmediate(facing.gameObject);
+
+        var anim = hero.AddComponent<ProceduralRigAnimator>();
+        anim.Setup(bones, modelRoot);
+        Debug.Log($"[AutoRigger] {hero.name}: rigged {verts.Length} verts, {bones.Length} bones, texture={(texture != null)}, flipped={flip}");
+        return true;
+    }
+
+    static void EnsureFolder(string path)
+    {
+        if (AssetDatabase.IsValidFolder(path)) return;
+        string parent = Path.GetDirectoryName(path).Replace('\\', '/');
+        EnsureFolder(parent);
+        AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+    }
+
+    static float Percentile(List<float> xs, float p)
+    {
+        xs.Sort();
+        int i = Mathf.Clamp(Mathf.RoundToInt(p * (xs.Count - 1)), 0, xs.Count - 1);
+        return xs[i];
+    }
+
+    static float SegDist(Vector3 p, Vector3 a, Vector3 b)
+    {
+        var ab = b - a;
+        float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / Mathf.Max(1e-6f, ab.sqrMagnitude));
+        return Vector3.Distance(p, a + ab * t);
+    }
+
+    static BoneWeight Top4(float[] score)
+    {
+        int i0 = -1, i1 = -1, i2 = -1, i3 = -1;
+        for (int i = 0; i < score.Length; i++)
+        {
+            if (score[i] <= 0) continue;
+            if (i0 < 0 || score[i] > score[i0]) { i3 = i2; i2 = i1; i1 = i0; i0 = i; }
+            else if (i1 < 0 || score[i] > score[i1]) { i3 = i2; i2 = i1; i1 = i; }
+            else if (i2 < 0 || score[i] > score[i2]) { i3 = i2; i2 = i; }
+            else if (i3 < 0 || score[i] > score[i3]) { i3 = i; }
+        }
+        float w0 = i0 >= 0 ? score[i0] : 0, w1 = i1 >= 0 ? score[i1] : 0, w2 = i2 >= 0 ? score[i2] : 0, w3 = i3 >= 0 ? score[i3] : 0;
+        float sum = w0 + w1 + w2 + w3;
+        if (sum <= 0) return new BoneWeight { boneIndex0 = 0, weight0 = 1 };
+        return new BoneWeight
+        {
+            boneIndex0 = Mathf.Max(0, i0), weight0 = w0 / sum,
+            boneIndex1 = Mathf.Max(0, i1), weight1 = w1 / sum,
+            boneIndex2 = Mathf.Max(0, i2), weight2 = w2 / sum,
+            boneIndex3 = Mathf.Max(0, i3), weight3 = w3 / sum,
+        };
+    }
+}
+#endif

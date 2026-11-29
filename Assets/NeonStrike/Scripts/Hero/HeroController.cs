@@ -105,7 +105,7 @@ public class HeroController : NetworkBehaviour
         if (!IsOwner || hero == null || IsDead()) return;
         if (hero.statusEffects != null && !hero.statusEffects.CanCastAbilities()) return;
 
-        if (IsServer) hero.CastAbility(slot, worldTarget);   // host: no round trip
+        if (IsServer) hero.ServerCast(slot, worldTarget);   // host: no round trip
         else          hero.CastAbilityServerRpc(slot, worldTarget);
     }
 
