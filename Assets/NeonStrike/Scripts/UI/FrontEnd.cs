@@ -2,7 +2,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  NEON STRIKE FRONT END
 //  Title (animated key art, pulsing ENTER THE SYSTEM)
-//    → Main menu (LoL-style client: PLAY, HOME / HEROES tabs, featured hero)
+//    → Main menu (client: PLAY · OPERATIVES · ARSENAL · STORE · EVENTS, WHO ARE YOU? fit test,
+//      featured operative, patch notes)
+//    → Fit Test (15 questions → your operative)
 //    → Game type (VS BOTS · PVP SAME WI-FI · PVP ONLINE)
 //    → Hero select (grid of every hero, LOCK IN)
 //    → Match (hands off to MatchSpawner + HUD)
@@ -35,7 +37,7 @@ public class FrontEnd : MonoBehaviour
     static readonly Color Ink    = Hex("080810");
     static readonly Color Panel  = new Color(0.03f, 0.03f, 0.07f, 0.82f);
 
-    enum Page { Title, Menu, Mode, Heroes }
+    enum Page { Title, Menu, Mode, Heroes, FitTest }
     enum MatchMode { Bots, LanHost, LanJoin }
 
     RectTransform root;
@@ -55,7 +57,7 @@ public class FrontEnd : MonoBehaviour
     float nextLightning;
 
     // Menu
-    TMP_Text featuredName, featuredTag;
+    TMP_Text featuredName, featuredTag, whoResult, whoButtonText;
     Image playGlow;
     int featuredIndex;
 
@@ -92,6 +94,7 @@ public class FrontEnd : MonoBehaviour
         BuildMenu();
         BuildMode();
         BuildHeroes();
+        BuildFitTest();
         BuildOverlays();
 
         foreach (var kv in pages) Show(kv.Value, false);
@@ -237,63 +240,104 @@ public class FrontEnd : MonoBehaviour
         Fill(page, bgSprite, new Color(0.7f, 0.7f, 0.8f, 1));
         Img(R("Vignette", page, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), gradSprite, new Color(0, 0, 0, 0.55f)).raycastTarget = false;
 
-        // Top bar
-        var bar = R("TopBar", page, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -70), new Vector2(0, 140));
-        Img(bar, whiteSprite, new Color(0.02f, 0.02f, 0.05f, 0.88f));
-        var barLine = R("Line", bar, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(0, 2));
-        Img(barLine, whiteSprite, new Color(Cyan.r, Cyan.g, Cyan.b, 0.6f));
+        // ── Top bar: PLAY · OPERATIVES · ARSENAL · STORE · EVENTS ──
+        var bar = R("TopBar", page, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -62), new Vector2(-40, 108));
+        Img(bar, whiteSprite, new Color(0.02f, 0.02f, 0.06f, 0.9f));
+        Frame(bar, new Color(Cyan.r, Cyan.g, Cyan.b, 0.45f), 2);
 
-        // PLAY — LoL puts it top-left; it's the one thing you're here to press
-        var play = R("Play", bar, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(190, 0), new Vector2(300, 96));
-        playGlow = Img(R("Glow", play, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(26, 26)), whiteSprite, new Color(Gold.r, Gold.g, Gold.b, 0.25f));
+        var play = R("Play", bar, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(150, 0), new Vector2(250, 84));
+        playGlow = Img(R("Glow", play, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(22, 22)), whiteSprite, new Color(Pink.r, Pink.g, Pink.b, 0.25f));
         playGlow.raycastTarget = false;
-        Frame(play, Gold, 4);
-        Img(R("Fill", play, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-8, -8)), whiteSprite, new Color(0.12f, 0.09f, 0.02f, 0.95f)).raycastTarget = false;
-        Txt(play, "PLAY", 54, Gold, true).characterSpacing = 10;
+        Img(R("Fill", play, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), whiteSprite, new Color(0.1f, 0.03f, 0.12f, 0.96f)).raycastTarget = false;
+        Frame(play, Pink, 3);
+        Txt(play, "PLAY", 50, Color.white, true).characterSpacing = 8;
         MakeButton(play, () => Go(Page.Mode));
 
-        // Logo
-        var logo = R("Logo", bar, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(560, 0), new Vector2(250, 140));
-        var li = Img(logo, logoSprite, Color.white); li.preserveAspect = true; li.raycastTarget = false;
+        NavTab(bar, "OPERATIVES", "Characters", 430, () => { browseOnly = true; Go(Page.Heroes); });
+        NavTab(bar, "ARSENAL", "Loadout", 690, () => ShowToast("ARSENAL opens with the item & loadout update."));
+        NavTab(bar, "STORE", "", 950, () => ShowToast("STORE opens closer to launch."));
+        NavTab(bar, "EVENTS", "", 1210, () => ShowToast("EVENTS start with online play."));
 
-        // Tabs
-        Tab(bar, "HOME", 820, true, null);
-        Tab(bar, "HEROES", 1010, false, () => { browseOnly = true; Go(Page.Heroes); });
+        var logo = R("Logo", bar, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-150, 0), new Vector2(240, 100));
+        var li = Img(logo, logoSprite, Color.white); li.preserveAspect = true;
+        MakeButton(logo, () => Go(Page.Title));
 
-        // Back to title (top-right)
-        var back = R("Title", bar, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-110, 0), new Vector2(160, 70));
-        Txt(back, "TITLE", 26, new Color(1, 1, 1, 0.6f), true);
-        MakeButton(back, () => Go(Page.Title));
+        // ── Left: WHO ARE YOU? (fit test) ──
+        var who = R("WhoAreYou", page, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -390), new Vector2(520, 380));
+        Img(who, whiteSprite, Panel);
+        Frame(who, new Color(Pink.r, Pink.g, Pink.b, 0.85f), 3);
+        Img(R("Shade", who, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), gradSprite, new Color(Purple.r, Purple.g, Purple.b, 0.25f)).raycastTarget = false;
+        Txt(R("Title", who, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -70), new Vector2(-30, 90)), "WHO ARE YOU?", 62, Cyan, true);
+        Txt(R("Sub", who, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -140), new Vector2(-30, 50)), "TAKE THE FIT TEST", 32, Color.white, true).characterSpacing = 6;
+        whoResult = Txt(R("Result", who, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -195), new Vector2(-40, 60)), "Discover your operative", 26, new Color(1, 1, 1, 0.65f), false);
+        var start = R("Start", who, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 75), new Vector2(330, 88));
+        Img(start, whiteSprite, new Color(0, 0.2f, 0.25f, 0.95f));
+        Frame(start, Cyan, 3);
+        whoButtonText = Txt(start, "START TEST", 36, Color.white, true);
+        MakeButton(start, () => { BeginFitTest(); Go(Page.FitTest); });
+        RefreshWhoAreYou();
 
-        // Featured hero banner
-        var feat = R("Featured", page, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, -60), new Vector2(-160, -340));
-        Img(feat, whiteSprite, Panel);
-        Frame(feat, new Color(Purple.r, Purple.g, Purple.b, 0.7f), 2);
-        var label = Txt(R("Label", feat, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -60), new Vector2(500, 50)), "FEATURED HERO", 28, Cyan, true);
-        label.alignment = TextAlignmentOptions.Left; label.characterSpacing = 14;
-        featuredName = Txt(R("Name", feat, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 40), new Vector2(-120, 200)), "", 150, Pink, true);
-        featuredName.enableAutoSizing = true; featuredName.fontSizeMin = 60; featuredName.fontSizeMax = 160;
-        featuredTag = Txt(R("Tag", feat, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -110), new Vector2(-120, 60)),
-                          "WE WILL NOT DIE IN THE FIRE", 34, new Color(1, 1, 1, 0.75f), true);
-        featuredTag.characterSpacing = 12;
+        // ── Left lower: quick play ──
+        var quick = R("QuickPlay", page, new Vector2(0, 0), new Vector2(0, 0), new Vector2(300, 190), new Vector2(520, 300));
+        Img(quick, whiteSprite, Panel);
+        Frame(quick, new Color(Cyan.r, Cyan.g, Cyan.b, 0.5f), 2);
+        var ql = Txt(R("Label", quick, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -35), new Vector2(-40, 40)), "PLAY", 28, Cyan, true);
+        ql.alignment = TextAlignmentOptions.Left; ql.characterSpacing = 10;
+        var find = R("FindMatch", quick, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -115), new Vector2(460, 90));
+        Img(find, whiteSprite, new Color(0.1f, 0.03f, 0.12f, 0.96f));
+        Frame(find, Pink, 3);
+        Txt(find, "FIND MATCH", 44, Color.white, true).characterSpacing = 6;
+        MakeButton(find, () => Go(Page.Mode));
+        var training = R("Training", quick, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 55), new Vector2(460, 66));
+        Img(training, whiteSprite, new Color(1, 1, 1, 0.06f));
+        Txt(training, "TRAINING  (VS BOTS)", 30, new Color(1, 1, 1, 0.85f), true);
+        MakeButton(training, () => { mode = MatchMode.Bots; browseOnly = false; Go(Page.Heroes); });
 
-        var cta = R("CTA", feat, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 90), new Vector2(560, 100));
+        // ── Center: featured operative ──
+        var feat = R("Featured", page, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(60, -60), new Vector2(700, -320));
+        Img(feat, whiteSprite, new Color(0, 0, 0, 0.35f));
+        Frame(feat, new Color(Purple.r, Purple.g, Purple.b, 0.6f), 2);
+        var label = Txt(R("Label", feat, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -45), new Vector2(-40, 40)), "FEATURED OPERATIVE", 28, Cyan, true);
+        label.characterSpacing = 12;
+        featuredName = Txt(R("Name", feat, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 60), new Vector2(-60, 180)), "", 120, Pink, true);
+        featuredName.enableAutoSizing = true; featuredName.fontSizeMin = 50; featuredName.fontSizeMax = 130;
+        featuredTag = Txt(R("Tag", feat, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -60), new Vector2(-80, 90)), "", 28, new Color(1, 1, 1, 0.75f), false);
+        var cta = R("CTA", feat, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 80), new Vector2(460, 90));
+        Img(cta, whiteSprite, new Color(0, 0.2f, 0.25f, 0.95f));
         Frame(cta, Cyan, 3);
-        Img(R("Fill", cta, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-6, -6)), whiteSprite, new Color(0, 0.25f, 0.3f, 0.9f)).raycastTarget = false;
-        Txt(cta, "PLAY AS THIS HERO", 36, Color.white, true);
+        Txt(cta, "PLAY THIS OPERATIVE", 34, Color.white, true);
         MakeButton(cta, () => { heroIndex = featuredIndex; Go(Page.Mode); });
+
+        // ── Right: patch notes & news (real, not filler) ──
+        var news = R("News", page, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-280, -60), new Vector2(480, -320));
+        Img(news, whiteSprite, Panel);
+        Frame(news, new Color(Purple.r, Purple.g, Purple.b, 0.6f), 2);
+        var nl = Txt(R("Label", news, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -45), new Vector2(-40, 40)), "PATCH NOTES & NEWS", 28, Purple, true);
+        nl.characterSpacing = 6;
+        var body = Txt(R("Body", news, Vector2.zero, Vector2.one, new Vector2(0, -40), new Vector2(-60, -130)),
+            "<color=#00F0FF><b>BUILD 0.1</b></color>  First playable\n\n" +
+            "• 50 operatives, every kit live\n" +
+            "• 5v5 vs bots on The Strip\n" +
+            "• PvP on the same Wi-Fi\n" +
+            "• Corruption stages + Black Market\n\n" +
+            "<color=#FF2D78><b>NEXT</b></color>\n" +
+            "• Online PvP\n• 3D operatives + VFX\n• Ranked", 26, new Color(1, 1, 1, 0.8f), false);
+        body.alignment = TextAlignmentOptions.TopLeft;
 
         featuredIndex = HeroCount() > 0 ? UnityEngine.Random.Range(0, HeroCount()) : 0;
         RefreshFeatured();
         StartCoroutine(RotateFeatured());
     }
 
-    void Tab(RectTransform bar, string text, float x, bool active, Action onClick)
+    void NavTab(RectTransform bar, string text, string sub, float x, Action onClick)
     {
-        var rt = R(text, bar, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x, 0), new Vector2(180, 90));
-        Txt(rt, text, 32, active ? Color.white : new Color(1, 1, 1, 0.55f), true).characterSpacing = 6;
-        if (active) Img(R("Underline", rt, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(120, 4)), whiteSprite, Cyan).raycastTarget = false;
-        if (onClick != null) MakeButton(rt, onClick);
+        var rt = R(text, bar, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x, 0), new Vector2(240, 84));
+        Img(rt, whiteSprite, new Color(1, 1, 1, 0.04f));
+        Frame(rt, new Color(Cyan.r, Cyan.g, Cyan.b, 0.35f), 1);
+        Txt(R("T", rt, Vector2.zero, Vector2.one, new Vector2(0, string.IsNullOrEmpty(sub) ? 0 : 10), Vector2.zero), text, 32, Cyan, true).characterSpacing = 4;
+        if (!string.IsNullOrEmpty(sub))
+            Txt(R("S", rt, Vector2.zero, Vector2.one, new Vector2(0, -24), Vector2.zero), "(" + sub + ")", 18, new Color(1, 1, 1, 0.5f), false);
+        MakeButton(rt, onClick);
     }
 
     IEnumerator RotateFeatured()
@@ -313,7 +357,15 @@ public class FrontEnd : MonoBehaviour
         }
     }
 
-    void RefreshFeatured() { if (featuredName != null) featuredName.text = HeroName(featuredIndex); }
+    void RefreshFeatured()
+    {
+        if (featuredName == null) return;
+        string n = HeroName(featuredIndex);
+        featuredName.text = n;
+        featuredName.color = HeroColor(n);
+        var op = FindOperative(n);
+        featuredTag.text = op != null ? op.tagline : "";
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     //  GAME TYPE
@@ -365,7 +417,7 @@ public class FrontEnd : MonoBehaviour
     {
         var page = NewPage(Page.Heroes);
         Fill(page, bgSprite, new Color(0.5f, 0.5f, 0.6f, 1));
-        Header(page, "CHOOSE YOUR HERO", () => Go(browseOnly ? Page.Menu : Page.Mode));
+        Header(page, "CHOOSE YOUR OPERATIVE", () => Go(browseOnly ? Page.Menu : Page.Mode));
 
         heroModeLabel = Txt(R("Mode", page, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-260, -70), new Vector2(460, 50)), "", 28, Cyan, true);
         heroModeLabel.alignment = TextAlignmentOptions.Right;
@@ -376,7 +428,8 @@ public class FrontEnd : MonoBehaviour
         Frame(card, Pink, 3);
         heroBigName = Txt(R("Name", card, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 120), new Vector2(-40, 200)), "", 90, Pink, true);
         heroBigName.enableAutoSizing = true; heroBigName.fontSizeMin = 40; heroBigName.fontSizeMax = 100;
-        heroBlurb = Txt(R("Blurb", card, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -20), new Vector2(-60, 120)), "", 28, new Color(1, 1, 1, 0.7f), false);
+        heroBlurb = Txt(R("Blurb", card, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -60), new Vector2(-60, 260)), "", 28, new Color(1, 1, 1, 0.75f), false);
+        heroBlurb.enableAutoSizing = true; heroBlurb.fontSizeMin = 16; heroBlurb.fontSizeMax = 28;
 
         lockInButton = MakeButton(R("LockIn", card, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 90), new Vector2(440, 110)), () => LockIn());
         var lockRt = lockInButton.GetComponent<RectTransform>();
@@ -429,7 +482,8 @@ public class FrontEnd : MonoBehaviour
         string name = HeroName(i);
         heroBigName.text = name;
         heroBigName.color = HeroColor(name);
-        heroBlurb.text = HeroBlurb(i);
+        var op = FindOperative(name);
+        heroBlurb.text = (op != null ? "<b>" + op.tagline + "</b>\n<size=80%>" + op.role + " · " + op.faction + "</size>\n\n" : "") + HeroBlurb(i);
         StartCoroutine(Punch(heroBigName.rectTransform, 1.12f, 0.18f));
     }
 
@@ -473,6 +527,191 @@ public class FrontEnd : MonoBehaviour
         if (hudRoot != null) hudRoot.SetActive(true);
         yield return FadeFromBlack(0.6f);
         gameObject.SetActive(false);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  WHO ARE YOU? — THE FIT TEST
+    // ─────────────────────────────────────────────────────────────────────────
+    RectTransform fitQuestionPanel, fitResultPanel;
+    TMP_Text fitCounter, fitQuestion, fitSub, fitResName, fitResTag, fitResMeta, fitResDesc, fitResSecond, fitPlayText;
+    Image fitProgress, fitResAccent;
+    readonly TMP_Text[] fitOptionText = new TMP_Text[4];
+    readonly RectTransform[] fitOptionRt = new RectTransform[4];
+    readonly Dictionary<string, int> fitScores = new Dictionary<string, int>();
+    int fitIndex;
+    FitTestData.Operative fitBest;
+
+    void BuildFitTest()
+    {
+        var page = NewPage(Page.FitTest);
+        Fill(page, bgSprite, new Color(0.55f, 0.5f, 0.65f, 1));
+        Header(page, "WHO ARE YOU?", () => Go(Page.Menu));
+
+        // Questions
+        fitQuestionPanel = R("Questions", page, Vector2.zero, Vector2.one, new Vector2(0, -70), new Vector2(-200, -220));
+        fitCounter = Txt(R("Counter", fitQuestionPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -25), new Vector2(0, 40)), "", 28, Cyan, true);
+        fitCounter.characterSpacing = 10;
+        var track = R("Track", fitQuestionPanel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(900, 8));
+        Img(track, whiteSprite, new Color(1, 1, 1, 0.12f));
+        fitProgress = Img(R("Fill", track, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), whiteSprite, Pink);
+        fitProgress.type = Image.Type.Filled; fitProgress.fillMethod = Image.FillMethod.Horizontal; fitProgress.raycastTarget = false;
+
+        fitQuestion = Txt(R("Q", fitQuestionPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -160), new Vector2(-100, 150)), "", 52, Color.white, true);
+        fitQuestion.enableAutoSizing = true; fitQuestion.fontSizeMin = 30; fitQuestion.fontSizeMax = 54;
+        fitSub = Txt(R("Sub", fitQuestionPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -255), new Vector2(-100, 44)), "", 26, new Color(1, 1, 1, 0.55f), false);
+
+        for (int i = 0; i < 4; i++)
+        {
+            int idx = i;
+            var opt = R("Option" + i, fitQuestionPanel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 390 - i * 112), new Vector2(1300, 96));
+            Img(opt, whiteSprite, new Color(0.03f, 0.03f, 0.08f, 0.88f));
+            Frame(opt, new Color(Cyan.r, Cyan.g, Cyan.b, 0.55f), 2);
+            Img(R("Bar", opt, new Vector2(0, 0), new Vector2(0, 1), new Vector2(4, 0), new Vector2(8, 0)), whiteSprite, i % 2 == 0 ? Cyan : Pink).raycastTarget = false;
+            var t = Txt(R("T", opt, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-80, -10)), "", 30, Color.white, false);
+            t.alignment = TextAlignmentOptions.Left; t.enableAutoSizing = true; t.fontSizeMin = 18; t.fontSizeMax = 30;
+            fitOptionText[i] = t; fitOptionRt[i] = opt;
+            MakeButton(opt, () => AnswerFit(idx));
+        }
+
+        // Result
+        fitResultPanel = R("Result", page, Vector2.zero, Vector2.one, new Vector2(0, -70), new Vector2(-200, -200));
+        Img(fitResultPanel, whiteSprite, Panel);
+        fitResAccent = Img(R("Accent", fitResultPanel, new Vector2(0, 0), new Vector2(0, 1), new Vector2(5, 0), new Vector2(10, 0)), whiteSprite, Pink);
+        fitResAccent.raycastTarget = false;
+        Txt(R("You", fitResultPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -45), new Vector2(0, 40)), "YOUR OPERATIVE", 28, Cyan, true).characterSpacing = 14;
+        fitResName = Txt(R("Name", fitResultPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -130), new Vector2(-80, 130)), "", 110, Pink, true);
+        fitResName.enableAutoSizing = true; fitResName.fontSizeMin = 50; fitResName.fontSizeMax = 120;
+        fitResTag = Txt(R("Tag", fitResultPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -215), new Vector2(-80, 50)), "", 34, Color.white, true);
+        fitResMeta = Txt(R("Meta", fitResultPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -265), new Vector2(-80, 40)), "", 24, new Color(1, 1, 1, 0.6f), false);
+        fitResDesc = Txt(R("Desc", fitResultPanel, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -20), new Vector2(-220, 240)), "", 30, new Color(1, 1, 1, 0.85f), false);
+        fitResDesc.enableAutoSizing = true; fitResDesc.fontSizeMin = 18; fitResDesc.fontSizeMax = 30;
+        fitResSecond = Txt(R("Second", fitResultPanel, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 175), new Vector2(-80, 40)), "", 24, new Color(1, 1, 1, 0.55f), false);
+
+        var playAs = R("PlayAs", fitResultPanel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-230, 85), new Vector2(520, 96));
+        Img(playAs, whiteSprite, new Color(0.1f, 0.03f, 0.12f, 0.96f));
+        Frame(playAs, Pink, 3);
+        fitPlayText = Txt(playAs, "PLAY AS", 34, Color.white, true);
+        MakeButton(playAs, () =>
+        {
+            int idx = fitBest != null ? FindHeroIndex(fitBest.name) : -1;
+            if (idx < 0) { ShowToast("That operative's kit isn't in this build yet."); return; }
+            heroIndex = idx; Go(Page.Mode);
+        });
+        var retake = R("Retake", fitResultPanel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(230, 85), new Vector2(360, 96));
+        Img(retake, whiteSprite, new Color(1, 1, 1, 0.06f));
+        Frame(retake, new Color(1, 1, 1, 0.4f), 2);
+        Txt(retake, "RETAKE", 34, Color.white, true);
+        MakeButton(retake, () => { BeginFitTest(); });
+    }
+
+    void BeginFitTest()
+    {
+        fitScores.Clear(); fitIndex = 0; fitBest = null;
+        if (fitQuestionPanel == null) return;
+        fitQuestionPanel.gameObject.SetActive(true);
+        fitResultPanel.gameObject.SetActive(false);
+        ShowFitQuestion();
+    }
+
+    void ShowFitQuestion()
+    {
+        var qs = FitTestData.Questions;
+        var q = qs[fitIndex];
+        fitCounter.text = $"QUESTION {fitIndex + 1} / {qs.Length}";
+        fitProgress.fillAmount = (float)fitIndex / qs.Length;
+        fitQuestion.text = q.q;
+        fitSub.text = q.sub;
+        for (int i = 0; i < 4; i++)
+        {
+            bool has = i < q.options.Length;
+            fitOptionRt[i].gameObject.SetActive(has);
+            if (has) fitOptionText[i].text = q.options[i].text;
+        }
+        StartCoroutine(Punch(fitQuestion.rectTransform, 1.06f, 0.2f));
+    }
+
+    void AnswerFit(int option)
+    {
+        var q = FitTestData.Questions[fitIndex];
+        if (option >= q.options.Length) return;
+        foreach (var t in q.options[option].tags)
+            fitScores[t.key] = (fitScores.TryGetValue(t.key, out var v) ? v : 0) + t.weight;
+        StartCoroutine(Punch(fitOptionRt[option], 0.95f, 0.15f));
+
+        fitIndex++;
+        if (fitIndex < FitTestData.Questions.Length) { ShowFitQuestion(); return; }
+        StartCoroutine(RevealFit());
+    }
+
+    IEnumerator RevealFit()
+    {
+        var ranked = FitTestData.Rank(fitScores);
+        fitBest = ranked[0].Key;
+        var second = ranked.Count > 1 ? ranked[1].Key : null;
+        PlayerPrefs.SetString("ns_operative", fitBest.name);
+        RefreshWhoAreYou();
+
+        fitProgress.fillAmount = 1;
+        yield return Flash(0.5f, 0.3f);
+        fitQuestionPanel.gameObject.SetActive(false);
+        fitResultPanel.gameObject.SetActive(true);
+
+        Color c = Hex(fitBest.color.TrimStart('#'));
+        fitResAccent.color = c;
+        fitResName.color = c;
+        fitResTag.text = fitBest.tagline.ToUpperInvariant();
+        fitResMeta.text = $"{fitBest.role}   ·   {fitBest.faction}   ·   {fitBest.stage}";
+        fitResDesc.text = fitBest.desc;
+        fitResSecond.text = second != null ? "Close second: <b>" + second.name + "</b>" : "";
+        fitPlayText.text = "PLAY AS " + fitBest.name;
+
+        // Name decodes in, letter by letter
+        string full = fitBest.name;
+        const string glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#%&*";
+        for (int step = 0; step <= full.Length; step++)
+        {
+            var chars = new char[full.Length];
+            for (int k = 0; k < full.Length; k++)
+                chars[k] = k < step || full[k] == ' ' ? full[k] : glyphs[UnityEngine.Random.Range(0, glyphs.Length)];
+            fitResName.text = new string(chars);
+            yield return new WaitForSecondsRealtime(0.045f);
+        }
+        fitResName.text = full;
+        StartCoroutine(Punch(fitResName.rectTransform, 1.15f, 0.3f));
+    }
+
+    void RefreshWhoAreYou()
+    {
+        if (whoResult == null) return;
+        string saved = PlayerPrefs.GetString("ns_operative", "");
+        if (string.IsNullOrEmpty(saved)) { whoResult.text = "Discover your operative"; whoButtonText.text = "START TEST"; }
+        else { whoResult.text = "You are <color=#FF2D78><b>" + saved + "</b></color>"; whoButtonText.text = "RETAKE TEST"; }
+    }
+
+    static FitTestData.Operative FindOperative(string heroName)
+    {
+        string key = Norm(heroName);
+        foreach (var op in FitTestData.Operatives) if (Norm(op.name) == key) return op;
+        return null;
+    }
+
+    int FindHeroIndex(string operativeName)
+    {
+        string key = Norm(operativeName);
+        for (int i = 0; i < HeroCount(); i++) if (Norm(HeroName(i)) == key) return i;
+        return -1;
+    }
+
+    /// <summary>"RUIN (THE WILDCARD)", "The Shepherd", "Dr. Rot" → comparable keys.</summary>
+    static string Norm(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        s = s.ToUpperInvariant();
+        int paren = s.IndexOf('('); if (paren > 0) s = s.Substring(0, paren);
+        if (s.StartsWith("THE ")) s = s.Substring(4);
+        var sb = new System.Text.StringBuilder();
+        foreach (char c in s) if (char.IsLetterOrDigit(c)) sb.Append(c);
+        return sb.ToString();
     }
 
     // ─────────────────────────────────────────────────────────────────────────
