@@ -206,11 +206,11 @@ public override void CastAbility(int slot, Vector3 targetPos)
 {
 switch (slot)
 {
-case 0: CastSignalServerRpc(); break;
+case 0: CastSignalServer(); break;
 
-case 1: CastArchitectureServerRpc(targetPos); break;
-case 2: CastSomethingTryingServerRpc(); break;
-case 3: CastFullCathedralServerRpc(); break;
+case 1: CastArchitectureServer(targetPos); break;
+case 2: CastSomethingTryingServer(); break;
+case 3: CastFullCathedralServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -223,7 +223,7 @@ case 3: CastFullCathedralServerRpc(); break;
 // 8-10 stacks: maximum radius, brief stun added, camera shake for all players
 // After cast: resonance drops by 3 (the signal was expended).
 // ─────────────────────────────────────────────────────────────────────────
-public void CastSignalServerRpc()
+public void CastSignalServer()
 {
 float mpCost = data != null ? data.signalMPCost : 80f;
 if (qTimer > 0 || currentMP.Value < mpCost) return;
@@ -273,7 +273,7 @@ void SignalMaxClientRpc()
 // If the target is already pulled by THE SIGNAL: bonus damage.
 // The stun duration scales with current Signal Resonance.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastArchitectureServerRpc(Vector3 target)
+public void CastArchitectureServer(Vector3 target)
 {
 float mpCost = data != null ? data.architectureMPCost : 100f;
 if (wTimer > 0 || currentMP.Value < mpCost) return;
@@ -320,7 +320,7 @@ return;
 // Cooldown is longer than other abilities intentionally.
 // It costs Cathedral something to do this.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastSomethingTryingServerRpc()
+public void CastSomethingTryingServer()
 {
 float mpCost = data != null ? data.somethingTryingMPCost : 120f;
 if (eTimer > 0 || currentMP.Value < mpCost) return;
@@ -382,7 +382,7 @@ GetComponent<Animator>()?.SetTrigger("SomethingTrying");
 // AUDIO NOTE: When this activates, the CATHEDRAL ACTIVE music
 // state triggers. This is the moment. Make it a moment.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastFullCathedralServerRpc()
+public void CastFullCathedralServer()
 {
 float mpCost = data != null ? data.fullCathedralMPCost : 500f;
 if (fullCathedralUsed.Value) return;

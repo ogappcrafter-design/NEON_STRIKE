@@ -152,16 +152,16 @@ public override void CastAbility(int slot, Vector3 targetPosition)
 {
 switch (slot)
 {
-case 0: CastQServerRpc(targetPosition); break;
-case 1: CastWServerRpc(targetPosition); break;
-case 2: CastEServerRpc(targetPosition); break;
-case 3: CastRServerRpc(); break;
+case 0: CastQServer(targetPosition); break;
+case 1: CastWServer(targetPosition); break;
+case 2: CastEServer(targetPosition); break;
+case 3: CastRServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
 // Q — CARTWHEEL
 // ─────────────────────────────────────────────────────────────────────────
-public void CastQServerRpc(Vector3 targetPos)
+public void CastQServer(Vector3 targetPos)
 {
 if (qTimer > 0f || currentMP.Value < 38f) return;
 qTimer = qCooldown;
@@ -216,7 +216,7 @@ private void CartWheelVFXClientRpc(Vector3 origin, Vector3 direction)
 // ─────────────────────────────────────────────────────────────────────────
 // W — THE SHOW
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWServerRpc(Vector3 targetPos)
+public void CastWServer(Vector3 targetPos)
 {
 if (wTimer > 0f || currentMP.Value < 65f) return;
 wTimer = wCooldown;
@@ -271,7 +271,7 @@ ShowExpireClientRpc(center);
 // ─────────────────────────────────────────────────────────────────────────
 // E — AERIAL
 // ─────────────────────────────────────────────────────────────────────────
-public void CastEServerRpc(Vector3 targetPos)
+public void CastEServer(Vector3 targetPos)
 {
 if (eTimer > 0f || currentMP.Value < 50f) return;
 eTimer = eCooldown;
@@ -325,7 +325,7 @@ LandingImpactClientRpc(transform.position, fromCeiling);
 // ─────────────────────────────────────────────────────────────────────────
 // R — NIGHTLY
 // ─────────────────────────────────────────────────────────────────────────
-public void CastRServerRpc()
+public void CastRServer()
 {
 if (rTimer > 0f || currentMP.Value < 110f || isChannelingNightly) return;
 rTimer = rCooldown;

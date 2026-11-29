@@ -150,10 +150,10 @@ return;
 }
 switch (slot)
 {
-case 0: CastQServerRpc(targetPosition); break;
-case 1: CastWServerRpc(targetPosition); break;
-case 2: CastEServerRpc(targetPosition); break;
-case 3: CastRServerRpc(); break;
+case 0: CastQServer(targetPosition); break;
+case 1: CastWServer(targetPosition); break;
+case 2: CastEServer(targetPosition); break;
+case 3: CastRServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -195,7 +195,7 @@ miseReady.Value = true;
 // ─────────────────────────────────────────────────────────────────────────
 // Q — KNIFE WORK
 // ─────────────────────────────────────────────────────────────────────────
-public void CastQServerRpc(Vector3 targetPos)
+public void CastQServer(Vector3 targetPos)
 {
 if (qTimer > 0f || currentMP.Value < 35f) return;
 qTimer = qCooldown;
@@ -233,7 +233,7 @@ enemy.buffManager?.AddBuff("KuroArmorShred", BuffType.ArmorBonus,
 // ─────────────────────────────────────────────────────────────────────────
 // W — CONTAMINATED SUPPLY
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWServerRpc(Vector3 targetPos)
+public void CastWServer(Vector3 targetPos)
 {
 if (wTimer > 0f || currentMP.Value < 50f) return;
 wTimer = wCooldown;
@@ -304,7 +304,7 @@ PoisonKillBonusClientRpc();
 // ─────────────────────────────────────────────────────────────────────────
 // E — RESTAURANT RULES
 // ─────────────────────────────────────────────────────────────────────────
-public void CastEServerRpc(Vector3 targetPos)
+public void CastEServer(Vector3 targetPos)
 {
 if (eTimer > 0f || currentMP.Value < 65f) return;
 eTimer = eCooldown;
@@ -352,7 +352,7 @@ RestaurantExpireClientRpc(center);
 // ─────────────────────────────────────────────────────────────────────────
 // R — SERVICE
 // ─────────────────────────────────────────────────────────────────────────
-public void CastRServerRpc()
+public void CastRServer()
 {
 if (rTimer > 0f || currentMP.Value < 100f || inServiceMode) return;
 rTimer = rCooldown;

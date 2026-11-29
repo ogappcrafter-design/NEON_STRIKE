@@ -117,16 +117,16 @@ public override void CastAbility(int slot, Vector3 targetPosition)
 {
 switch (slot)
 {
-case 0: CastQServerRpc(targetPosition); break;
-case 1: CastWServerRpc(targetPosition); break;
-case 2: CastEServerRpc(); break;
-case 3: CastRServerRpc(); break;
+case 0: CastQServer(targetPosition); break;
+case 1: CastWServer(targetPosition); break;
+case 2: CastEServer(); break;
+case 3: CastRServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
 // Q — TANTRUM SHOT
 // ─────────────────────────────────────────────────────────────────────────
-public void CastQServerRpc(Vector3 targetPos)
+public void CastQServer(Vector3 targetPos)
 {
 if (qTimer > 0f || currentMP.Value < 50f) return;
 qTimer = qCooldown;
@@ -187,7 +187,7 @@ ExplosionVFXClientRpc(center, radius);
 // ─────────────────────────────────────────────────────────────────────────
 // W — BRAT STOMP
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWServerRpc(Vector3 targetPos)
+public void CastWServer(Vector3 targetPos)
 {
 if (wTimer > 0f || currentMP.Value < 60f) return;
 wTimer = wCooldown;
@@ -234,7 +234,7 @@ yield return new WaitForSeconds(0.25f);
 // ─────────────────────────────────────────────────────────────────────────
 // E — PINK STATIC
 // ─────────────────────────────────────────────────────────────────────────
-public void CastEServerRpc()
+public void CastEServer()
 {
 if (eTimer > 0f || currentMP.Value < 55f) return;
 eTimer = eCooldown;
@@ -293,7 +293,7 @@ private void PinkStaticVFXClientRpc(bool activating)
 // ─────────────────────────────────────────────────────────────────────────
 // R — PROMISED HIM
 // ─────────────────────────────────────────────────────────────────────────
-public void CastRServerRpc()
+public void CastRServer()
 
 {
 if (rTimer > 0f || currentMP.Value < 120f) return;

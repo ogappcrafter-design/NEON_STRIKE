@@ -202,11 +202,11 @@ public override void CastAbility(int slot, Vector3 targetPos)
 {
 switch (slot)
 {
-case 0: CastSilverGazeServerRpc(targetPos); break;
+case 0: CastSilverGazeServer(targetPos); break;
 
-case 1: CastAncestralServerRpc(targetPos); break;
-case 2: CastAlreadyWrittenServerRpc(targetPos); break;
-case 3: CastTheKnowingServerRpc(); break;
+case 1: CastAncestralServer(targetPos); break;
+case 2: CastAlreadyWrittenServer(targetPos); break;
+case 3: CastTheKnowingServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -217,7 +217,7 @@ case 3: CastTheKnowingServerRpc(); break;
 // If they moved unexpectedly: 75% damage, no slow.
 // She doesn't miss. She just occasionally overestimates their intelligence.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastSilverGazeServerRpc(Vector3 target)
+public void CastSilverGazeServer(Vector3 target)
 {
 float mpCost = data != null ? data.gazeMPCost : 50f;
 if (qTimer > 0 || currentMP.Value < mpCost) return;
@@ -272,7 +272,7 @@ void GazeResultClientRpc(ulong targetId, bool accurate)
 // The trap follows the predicted path for 0.5 seconds before anchoring.
 // "She doesn't lay traps. She places appointments."
 // ─────────────────────────────────────────────────────────────────────────
-public void CastAncestralServerRpc(Vector3 target)
+public void CastAncestralServer(Vector3 target)
 {
 float mpCost = data != null ? data.ancestralMPCost : 65f;
 if (wTimer > 0 || currentMP.Value < mpCost) return;
@@ -333,7 +333,7 @@ void AncestralRevealClientRpc(ulong targetId)
 // The most disorienting ability in the game — suddenly Oracle is
 // standing where you were trying to go.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastAlreadyWrittenServerRpc(Vector3 target)
+public void CastAlreadyWrittenServer(Vector3 target)
 {
 float mpCost = data != null ? data.writtenMPCost : 60f;
 if (eTimer > 0 || currentMP.Value < mpCost) return;
@@ -398,7 +398,7 @@ GetComponent<Animator>()?.SetTrigger("AlreadyWrittenPerfect");
 // There is a difference. Prediction is a guess.
 // Reading is knowledge that already existed."
 // ─────────────────────────────────────────────────────────────────────────
-public void CastTheKnowingServerRpc()
+public void CastTheKnowingServer()
 {
 float mpCost = data != null ? data.knowingMPCost : 120f;
 

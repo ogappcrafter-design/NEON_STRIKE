@@ -174,16 +174,16 @@ public override void CastAbility(int slot, Vector3 targetPosition)
 {
 switch (slot)
 {
-case 0: CastQServerRpc(targetPosition); break;
-case 1: CastWServerRpc(targetPosition); break;
-case 2: CastEServerRpc(); break;
-case 3: CastRServerRpc(targetPosition); break;
+case 0: CastQServer(targetPosition); break;
+case 1: CastWServer(targetPosition); break;
+case 2: CastEServer(); break;
+case 3: CastRServer(targetPosition); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
 // Q — YOU SIT DOWN NOW
 // ─────────────────────────────────────────────────────────────────────────
-public void CastQServerRpc(Vector3 targetPos)
+public void CastQServer(Vector3 targetPos)
 {
 if (qTimer > 0f || currentMP.Value < 40f) return;
 qTimer = qCooldown;
@@ -216,7 +216,7 @@ private void YouSitDownClientRpc(ulong targetNetId, float rootDuration)
 // ─────────────────────────────────────────────────────────────────────────
 // W — CHURCH HAT
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWServerRpc(Vector3 targetPos)
+public void CastWServer(Vector3 targetPos)
 {
 if (wTimer > 0f || currentMP.Value < 55f) return;
 wTimer = wCooldown;
@@ -253,7 +253,7 @@ private void ChurchHatClientRpc(ulong targetNetId)
 // ─────────────────────────────────────────────────────────────────────────
 // E — I'VE SEEN WORSE
 // ─────────────────────────────────────────────────────────────────────────
-public void CastEServerRpc()
+public void CastEServer()
 {
 if (eTimer > 0f || currentMP.Value < 60f) return;
 eTimer = eCooldown;
@@ -313,7 +313,7 @@ private void IveSeenWorseClientRpc()
 // ─────────────────────────────────────────────────────────────────────────
 // R — MY TWO BLOCKS
 // ─────────────────────────────────────────────────────────────────────────
-public void CastRServerRpc(Vector3 targetPos)
+public void CastRServer(Vector3 targetPos)
 {
 if (rTimer > 0f || currentMP.Value < 110f) return;
 rTimer = rCooldown;

@@ -127,16 +127,16 @@ public override void CastAbility(int slot, Vector3 targetPosition)
 {
 switch (slot)
 {
-case 0: CastQServerRpc(targetPosition); break;
-case 1: CastWServerRpc(targetPosition); break;
-case 2: CastEServerRpc(targetPosition); break;
-case 3: CastRServerRpc(); break;
+case 0: CastQServer(targetPosition); break;
+case 1: CastWServer(targetPosition); break;
+case 2: CastEServer(targetPosition); break;
+case 3: CastRServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
 // Q — STATIC SHOCK
 // ─────────────────────────────────────────────────────────────────────────
-public void CastQServerRpc(Vector3 targetPos)
+public void CastQServer(Vector3 targetPos)
 {
 float manaCost = prenatal.ApplyManaCostReduction(50f);
 if (qTimer > 0f || currentMP.Value < manaCost) return;
@@ -196,7 +196,7 @@ return bestEnemy ?? bestAlly;
 // W — FIELD MEDIC
 // ─────────────────────────────────────────────────────────────────────────
 
-public void CastWServerRpc(Vector3 targetPos)
+public void CastWServer(Vector3 targetPos)
 {
 float manaCost = prenatal.ApplyManaCostReduction(55f);
 if (wTimer > 0f || currentMP.Value < manaCost) return;
@@ -227,7 +227,7 @@ private void FieldMedicVFXClientRpc(ulong targetNetId, bool wasCrit)
 // ─────────────────────────────────────────────────────────────────────────
 // E — BACKPACK BATTERY
 // ─────────────────────────────────────────────────────────────────────────
-public void CastEServerRpc(Vector3 targetPos)
+public void CastEServer(Vector3 targetPos)
 {
 float manaCost = prenatal.ApplyManaCostReduction(65f);
 if (eTimer > 0f || currentMP.Value < manaCost) return;
@@ -272,7 +272,7 @@ BatteryExpireClientRpc(center);
 // ─────────────────────────────────────────────────────────────────────────
 // R — FULL DISCHARGE
 // ─────────────────────────────────────────────────────────────────────────
-public void CastRServerRpc()
+public void CastRServer()
 {
 float manaCost = prenatal.ApplyManaCostReduction(120f);
 if (rTimer > 0f || currentMP.Value < manaCost) return;

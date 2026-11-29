@@ -49,21 +49,21 @@ public class BiscuitHero : BaseHero
     {
         switch (slot)
         {
-            case 0: CastQServerRpc(); break;
-            case 1: CastWServerRpc(targetPos); break;
-            case 2: CastEServerRpc(targetPos); break;
-            case 3: CastRServerRpc(); break;
+            case 0: CastQServer(); break;
+            case 1: CastWServer(targetPos); break;
+            case 2: CastEServer(targetPos); break;
+            case 3: CastRServer(); break;
         }
     }
 
-    public void CastQServerRpc()
+    public void CastQServer()
     {
         if (qTimer > 0 || currentMP.Value < 40f) return;
         qTimer = qCooldown; currentMP.Value -= 40f;
         StartCoroutine(SugarRush());
     }
 
-    public void CastWServerRpc(Vector3 center)
+    public void CastWServer(Vector3 center)
     {
         if (wTimer > 0 || currentMP.Value < 60f) return;
         wTimer = wCooldown; currentMP.Value -= 60f;
@@ -81,14 +81,14 @@ public class BiscuitHero : BaseHero
     }
 
     // FIX: was checking eCooldown (constant) instead of eTimer
-    public void CastEServerRpc(Vector3 targetPos)
+    public void CastEServer(Vector3 targetPos)
     {
         if (eTimer > 0 || currentMP.Value < 50f) return;
         eTimer = eCooldown; currentMP.Value -= 50f;
         StartCoroutine(CookieTrail(targetPos));
     }
 
-    public void CastRServerRpc()
+    public void CastRServer()
     {
         if (rTimer > 0 || currentMP.Value < 100f) return;
         rTimer = rCooldown; currentMP.Value -= 100f;

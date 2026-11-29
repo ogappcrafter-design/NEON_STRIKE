@@ -156,16 +156,16 @@ public override void CastAbility(int slot, Vector3 targetPosition)
 {
 switch (slot)
 {
-case 0: CastQServerRpc(targetPosition); break;
-case 1: CastWServerRpc(targetPosition); break;
-case 2: CastEServerRpc(targetPosition); break;
-case 3: CastRServerRpc(targetPosition); break;
+case 0: CastQServer(targetPosition); break;
+case 1: CastWServer(targetPosition); break;
+case 2: CastEServer(targetPosition); break;
+case 3: CastRServer(targetPosition); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
 // Q — GADGET TOSS
 // ─────────────────────────────────────────────────────────────────────────
-public void CastQServerRpc(Vector3 targetPos)
+public void CastQServer(Vector3 targetPos)
 {
 if (qTimer > 0f || currentMP.Value < 45f) return;
 qTimer = qCooldown;
@@ -245,7 +245,7 @@ GadgetDetonateVFXClientRpc(center, walledFirst);
 // ─────────────────────────────────────────────────────────────────────────
 // W — TRIPWIRE
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWServerRpc(Vector3 targetPos)
+public void CastWServer(Vector3 targetPos)
 {
 if (wTimer > 0f || currentMP.Value < 40f) return;
 if (activeTripwires.Count >= maxTripwires)
@@ -338,7 +338,7 @@ visible to Pockets' team */ }
 // ─────────────────────────────────────────────────────────────────────────
 // E — GHOST RUN
 // ─────────────────────────────────────────────────────────────────────────
-public void CastEServerRpc(Vector3 targetPos)
+public void CastEServer(Vector3 targetPos)
 {
 if (eTimer > 0f || currentMP.Value < 55f) return;
 eTimer = eCooldown;
@@ -401,7 +401,7 @@ if (stealthTimer <= 0f) BreakStealth();
 // ─────────────────────────────────────────────────────────────────────────
 // R — WINDBREAKER BOMB (BunBun)
 // ─────────────────────────────────────────────────────────────────────────
-public void CastRServerRpc(Vector3 targetPos)
+public void CastRServer(Vector3 targetPos)
 {
 if (rTimer > 0f || currentMP.Value < 100f) return;
 rTimer = rCooldown;

@@ -266,10 +266,10 @@ public override void CastAbility(int slot, Vector3 targetPos)
 {
 switch (slot)
 {
-case 0: CastVoidStepServerRpc(targetPos); break;
-case 1: CastContractMarkServerRpc(targetPos); break;
-case 2: CastSilentApproachServerRpc(targetPos); break;
-case 3: CastWhichSideServerRpc(targetPos); break;
+case 0: CastVoidStepServer(targetPos); break;
+case 1: CastContractMarkServer(targetPos); break;
+case 2: CastSilentApproachServer(targetPos); break;
+case 3: CastWhichSideServer(targetPos); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -283,7 +283,7 @@ case 3: CastWhichSideServerRpc(targetPos); break;
 // ─────────────────────────────────────────────────────────────────────────
 private Vector3 preStepPosition;
 private bool canDoubleBlink;
-public void CastVoidStepServerRpc(Vector3 target)
+public void CastVoidStepServer(Vector3 target)
 {
 float mpCost = data != null ? data.voidStepMPCost : 50f;
 if (qTimer > 0 || currentMP.Value < mpCost) return;
@@ -334,7 +334,7 @@ GetComponent<Animator>()?.SetTrigger(returning ? "VoidReturn" : "VoidStep");
 // Void gains a small shield when mark is applied.
 // On marked target death: all nearby allies gain a brief move speed boost.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastContractMarkServerRpc(Vector3 target)
+public void CastContractMarkServer(Vector3 target)
 {
 float mpCost = data != null ? data.markMPCost : 60f;
 if (wTimer > 0 || currentMP.Value < mpCost) return;
@@ -447,7 +447,7 @@ void ClearMark() { markedTarget.Value = ulong.MaxValue; }
 // Contract 2 — heals Void for a portion of damage dealt
 // Breaking stealth with this ability triggers the break-stealth bonus.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastSilentApproachServerRpc(Vector3 target)
+public void CastSilentApproachServer(Vector3 target)
 {
 float mpCost = data != null ? data.approachMPCost : 45f;
 if (eTimer > 0 || currentMP.Value < mpCost) return;
@@ -528,7 +528,7 @@ break;
 // The message: he doesn't know which side he's on.
 // Or he knows exactly which side, and it's neither.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWhichSideServerRpc(Vector3 target)
+public void CastWhichSideServer(Vector3 target)
 {
 float mpCost = data != null ? data.whichSideMPCost : 130f;
 if (rTimer > 0 || currentMP.Value < mpCost || ultimateActive.Value) return;

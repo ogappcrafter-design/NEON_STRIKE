@@ -19,12 +19,12 @@ public class LaceHero : BaseHero
 
     public override void OnNetworkSpawn() { base.OnNetworkSpawn(); if (IsServer) { maxHP.Value = 1020f; currentHP.Value = 1020f; maxMP.Value = 480f; currentMP.Value = 480f; } moveSpeed = 6.1f; }
     void Update() { if (!IsServer) return; TickCooldowns(); }
-    public override void CastAbility(int slot, Vector3 t) { switch (slot) { case 0: CastQServerRpc(t); break; case 1: CastWServerRpc(t); break; case 2: CastEServerRpc(); break; case 3: CastRServerRpc(t); break; } }
+    public override void CastAbility(int slot, Vector3 t) { switch (slot) { case 0: CastQServer(t); break; case 1: CastWServer(t); break; case 2: CastEServer(); break; case 3: CastRServer(t); break; } }
 
-    public void CastQServerRpc(Vector3 target) { if (qTimer > 0 || currentMP.Value < 40f) return; qTimer = qCooldown; currentMP.Value -= 40f; StartCoroutine(SilkCut(target)); }
-    public void CastWServerRpc(Vector3 pos) { if (wTimer > 0 || currentMP.Value < 50f) return; wTimer = wCooldown; currentMP.Value -= 50f; StartCoroutine(WireTrap(pos)); }
-    public void CastEServerRpc() { if (eTimer > 0 || currentMP.Value < 55f) return; eTimer = eCooldown; currentMP.Value -= 55f; buffManager?.AddBuff("CrimsonVeil", BuffType.MoveSpeedBonus, 0.2f, 2f); StartCoroutine(ShieldAndReflect()); }
-    public void CastRServerRpc(Vector3 target) { if (rTimer > 0 || currentMP.Value < 100f) return; rTimer = rCooldown; currentMP.Value -= 100f; StartCoroutine(Eleven(target)); }
+    public void CastQServer(Vector3 target) { if (qTimer > 0 || currentMP.Value < 40f) return; qTimer = qCooldown; currentMP.Value -= 40f; StartCoroutine(SilkCut(target)); }
+    public void CastWServer(Vector3 pos) { if (wTimer > 0 || currentMP.Value < 50f) return; wTimer = wCooldown; currentMP.Value -= 50f; StartCoroutine(WireTrap(pos)); }
+    public void CastEServer() { if (eTimer > 0 || currentMP.Value < 55f) return; eTimer = eCooldown; currentMP.Value -= 55f; buffManager?.AddBuff("CrimsonVeil", BuffType.MoveSpeedBonus, 0.2f, 2f); StartCoroutine(ShieldAndReflect()); }
+    public void CastRServer(Vector3 target) { if (rTimer > 0 || currentMP.Value < 100f) return; rTimer = rCooldown; currentMP.Value -= 100f; StartCoroutine(Eleven(target)); }
 
     private IEnumerator SilkCut(Vector3 target) { Vector3 dir = (target - transform.position).normalized; CharacterController cc = GetComponent<CharacterController>(); float e = 0f; while (e < 0.15f) { cc?.Move(dir * 6f * Time.deltaTime / 0.15f); e += Time.deltaTime; yield return null; } Collider[] hits = Physics.OverlapSphere(transform.position, 2f); foreach (var c in hits) { BaseHero en = c.GetComponent<BaseHero>(); if (en != null && IsEnemy(en)) { en.TakeDamageFrom(this, ApplyBonus(silkCutDamage)); en.GetComponent<StatusEffectSystem>()?.ApplyEffect(StatusEffectType.Burn, 3f, bleedDPS, OwnerClientId); break; } } }
     private IEnumerator WireTrap(Vector3 pos) { yield return new WaitForSeconds(0.1f); Collider[] hits = Physics.OverlapSphere(pos, 1f); foreach (var c in hits) { BaseHero en = c.GetComponent<BaseHero>(); if (en != null && IsEnemy(en)) { en.TakeDamageFrom(this, ApplyBonus(wireDamage)); en.GetComponent<StatusEffectSystem>()?.ApplyEffect(StatusEffectType.Root, 1.5f, 0f, OwnerClientId); if (en.OwnerClientId == targetListEnemy.Value) en.GetComponent<StatusEffectSystem>()?.ApplyEffect(StatusEffectType.Silence, 1f, 0f, OwnerClientId); break; } } }

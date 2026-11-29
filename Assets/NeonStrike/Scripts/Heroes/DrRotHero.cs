@@ -164,16 +164,16 @@ public override void CastAbility(int slot, Vector3 targetPosition)
 {
 switch (slot)
 {
-case 0: CastQServerRpc(targetPosition); break;
-case 1: CastWServerRpc(targetPosition); break;
-case 2: CastEServerRpc(); break;
-case 3: CastRServerRpc(); break;
+case 0: CastQServer(targetPosition); break;
+case 1: CastWServer(targetPosition); break;
+case 2: CastEServer(); break;
+case 3: CastRServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
 // Q — INJECT
 // ─────────────────────────────────────────────────────────────────────────
-public void CastQServerRpc(Vector3 targetPos)
+public void CastQServer(Vector3 targetPos)
 {
 if (qTimer > 0f || currentMP.Value < 30f) return;
 qTimer = qCooldown;
@@ -241,7 +241,7 @@ spread target */ }
 // ─────────────────────────────────────────────────────────────────────────
 // W — CONTAMINATION CLOUD
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWServerRpc(Vector3 targetPos)
+public void CastWServer(Vector3 targetPos)
 {
 
 if (wTimer > 0f || currentMP.Value < 55f) return;
@@ -321,7 +321,7 @@ cloudLingeringTargets.Remove(enemyClientId);
 // ─────────────────────────────────────────────────────────────────────────
 // E — EXPERIMENT
 // ─────────────────────────────────────────────────────────────────────────
-public void CastEServerRpc()
+public void CastEServer()
 {
 if (eTimer > 0f || currentMP.Value < 50f) return;
 eTimer = eCooldown;
@@ -366,7 +366,7 @@ private void ExperimentClientRpc(bool starting)
 // ─────────────────────────────────────────────────────────────────────────
 // R — FULL FORMULA
 // ─────────────────────────────────────────────────────────────────────────
-public void CastRServerRpc()
+public void CastRServer()
 {
 if (rTimer > 0f || currentMP.Value < 110f) return;
 rTimer = rCooldown;

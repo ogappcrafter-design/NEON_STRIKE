@@ -164,10 +164,10 @@ public override void CastAbility(int slot, Vector3 targetPos)
 {
 switch (slot)
 {
-case 0: CastLuckyShotServerRpc(targetPos); break;
-case 1: CastRollDiceServerRpc(targetPos); break;
-case 2: CastScatterDashServerRpc(targetPos); break;
-case 3: CastElevenYearsServerRpc(); break;
+case 0: CastLuckyShotServer(targetPos); break;
+case 1: CastRollDiceServer(targetPos); break;
+case 2: CastScatterDashServer(targetPos); break;
+case 3: CastElevenYearsServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -184,7 +184,7 @@ case 3: CastElevenYearsServerRpc(); break;
 // That's the point.
 // Consuming max stacks: primary hit also briefly stuns.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastLuckyShotServerRpc(Vector3 target)
+public void CastLuckyShotServer(Vector3 target)
 {
 float mpCost = data != null ? data.luckyShotMPCost : 38f;
 if (qTimer > 0 || currentMP.Value < mpCost) return;
@@ -261,7 +261,7 @@ chainCandidates[i].TakeDamageFrom(this, D(chainDmg * dmgMult));
 // itself at them as a last resort).
 // ─────────────────────────────────────────────────────────────────────────
 
-public void CastRollDiceServerRpc(Vector3 target)
+public void CastRollDiceServer(Vector3 target)
 {
 float mpCost = data != null ? data.diceMPCost : 45f;
 if (wTimer > 0 || currentMP.Value < mpCost) return;
@@ -343,7 +343,7 @@ GetComponent<Animator>()?.SetTrigger($"Dice_{outcomes[outcome]}");
 // Deals damage to any enemy he passes through.
 // After the dash: brief speed boost.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastScatterDashServerRpc(Vector3 target)
+public void CastScatterDashServer(Vector3 target)
 {
 float mpCost = data != null ? data.scatterMPCost : 45f;
 if (eTimer > 0 || currentMP.Value < mpCost) return;
@@ -418,7 +418,7 @@ boostDur);
 // That's how old he was when his brother died saving him.
 // He has been trying to deserve it ever since.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastElevenYearsServerRpc()
+public void CastElevenYearsServer()
 {
 float mpCost = data != null ? data.elevenYearsMPCost : 100f;
 if (rTimer > 0 || currentMP.Value < mpCost || elevenYearsActive.Value) return;

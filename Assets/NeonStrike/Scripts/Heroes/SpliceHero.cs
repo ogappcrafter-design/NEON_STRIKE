@@ -155,10 +155,10 @@ public override void CastAbility(int slot, Vector3 targetPos)
 switch (slot)
 {
 
-case 0: CastPrecisionStrikeServerRpc(targetPos); break;
-case 1: CastCyberMineServerRpc(targetPos); break;
-case 2: CastSelfModifyServerRpc(); break;
-case 3: CastWeaponizedServerRpc(); break;
+case 0: CastPrecisionStrikeServer(targetPos); break;
+case 1: CastCyberMineServer(targetPos); break;
+case 2: CastSelfModifyServer(); break;
+case 3: CastWeaponizedServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -170,7 +170,7 @@ case 3: CastWeaponizedServerRpc(); break;
 // At max stacks (5): also silences the target briefly.
 // Cooldown reduces by 0.5s per Optimization stack consumed.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastPrecisionStrikeServerRpc(Vector3 target)
+public void CastPrecisionStrikeServer(Vector3 target)
 {
 float mpCost = data != null ? data.precisionMPCost : 45f;
 if (qTimer > 0 || currentMP.Value < mpCost) return;
@@ -258,7 +258,7 @@ vulnerabilityMarked.Remove(targetClientId);
 
 // larger radius, deals bonus damage, and applies a brief root.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastCyberMineServerRpc(Vector3 pos)
+public void CastCyberMineServer(Vector3 pos)
 {
 float mpCost = data != null ? data.mineMPCost : 60f;
 int maxM = data != null ? data.maxMines : 3;
@@ -351,7 +351,7 @@ void DetonateClientRpc(Vector3 pos, bool upgraded)
 //
 // Splice designed this. She knows exactly what she's doing.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastSelfModifyServerRpc()
+public void CastSelfModifyServer()
 {
 float mpCost = data != null ? data.selfModMPCost : 70f;
 
@@ -399,7 +399,7 @@ GetComponent<Animator>()?.SetTrigger(lowHP ? "SelfModCritical" : "SelfMod");
 // It doesn't look like anything recognizable.
 // She improved the design.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWeaponizedServerRpc()
+public void CastWeaponizedServer()
 {
 float mpCost = data != null ? data.weaponizedMPCost : 120f;
 if (rTimer > 0 || currentMP.Value < mpCost || weaponizedActive.Value) return;

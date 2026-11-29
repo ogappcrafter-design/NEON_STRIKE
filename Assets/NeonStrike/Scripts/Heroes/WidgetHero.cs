@@ -169,16 +169,16 @@ public override void CastAbility(int slot, Vector3 targetPosition)
 {
 switch (slot)
 {
-case 0: CastQServerRpc(targetPosition); break;
-case 1: CastWServerRpc(targetPosition); break;
-case 2: CastEServerRpc(targetPosition); break;
-case 3: CastRServerRpc(targetPosition); break;
+case 0: CastQServer(targetPosition); break;
+case 1: CastWServer(targetPosition); break;
+case 2: CastEServer(targetPosition); break;
+case 3: CastRServer(targetPosition); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
 // Q — DEPLOY SENTRY / RECALL
 // ─────────────────────────────────────────────────────────────────────────
-public void CastQServerRpc(Vector3 targetPos)
+public void CastQServer(Vector3 targetPos)
 {
 // If we have sentries and press Q near one — recall it
 SentryTurret nearest = FindNearestSentry(targetPos, 2f);
@@ -233,7 +233,7 @@ public void OnSentryRecalled(SentryTurret sentry) => activeSentries.Remove(sentr
 // ─────────────────────────────────────────────────────────────────────────
 // W — CONTAINMENT FIELD
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWServerRpc(Vector3 targetPos)
+public void CastWServer(Vector3 targetPos)
 {
 if (wTimer > 0f || currentMP.Value < 70f) return;
 wTimer = wCooldown;
@@ -274,7 +274,7 @@ yield return null;
 // ─────────────────────────────────────────────────────────────────────────
 // E — ARM GRAPPLE
 // ─────────────────────────────────────────────────────────────────────────
-public void CastEServerRpc(Vector3 targetPos)
+public void CastEServer(Vector3 targetPos)
 {
 if (eTimer > 0f || currentMP.Value < 50f) return;
 eTimer = eCooldown;
@@ -344,7 +344,7 @@ ArmGrappleTerrainClientRpc(hookPos);
 // R — REVERSAL ENGINE
 // ─────────────────────────────────────────────────────────────────────────
 
-public void CastRServerRpc(Vector3 targetPos)
+public void CastRServer(Vector3 targetPos)
 {
 if (rTimer > 0f || currentMP.Value < 120f) return;
 rTimer = rCooldown;

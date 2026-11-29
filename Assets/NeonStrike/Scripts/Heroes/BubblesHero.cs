@@ -103,10 +103,10 @@ public override void CastAbility(int slot, Vector3 targetPos)
 {
 switch (slot)
 {
-case 0: CastKickflipServerRpc(targetPos); break;
-case 1: CastGrindServerRpc(targetPos); break;
-case 2: CastFootageServerRpc(targetPos); break;
-case 3: CastViralServerRpc(); break;
+case 0: CastKickflipServer(targetPos); break;
+case 1: CastGrindServer(targetPos); break;
+case 2: CastFootageServer(targetPos); break;
+case 3: CastViralServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ case 3: CastViralServerRpc(); break;
 // At max Carbonated stacks: range doubles, damage +30%, neon shockwave on land.
 // Cooldown resets if Bubbles gets a kill during Viral (R).
 // ─────────────────────────────────────────────────────────────────────────
-public void CastKickflipServerRpc(Vector3 target)
+public void CastKickflipServer(Vector3 target)
 {
 float mpCost = data != null ? data.kickflipMPCost : 40f;
 if (qTimer > 0 || currentMP.Value < mpCost) return;
@@ -174,7 +174,7 @@ carbonatedStacks.Value = 0;
 // Trail lasts 3 seconds. Bubbles is briefly untargetable during the grind.
 // Carbonated stacks add trail width.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastGrindServerRpc(Vector3 target)
+public void CastGrindServer(Vector3 target)
 {
 float mpCost = data != null ? data.grindMPCost : 55f;
 if (wTimer > 0 || currentMP.Value < mpCost || isGrinding) return;
@@ -237,7 +237,7 @@ yield return null;
 // Activate again near a placed node to PUBLISH it — deals burst damage
 // to all currently marked enemies regardless of distance.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastFootageServerRpc(Vector3 targetPos)
+public void CastFootageServer(Vector3 targetPos)
 {
 float mpCost = data != null ? data.footageMPCost : 60f;
 if (eTimer > 0 || currentMP.Value < mpCost) return;
@@ -322,7 +322,7 @@ activeFootageCount.Value--;
 // Killing an enemy during Viral resets Kickflip cooldown.
 // Stage 2 corruption peaks: motion blur effect, she flickers between frames.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastViralServerRpc()
+public void CastViralServer()
 {
 float mpCost = data != null ? data.viralMPCost : 120f;
 if (rTimer > 0 || currentMP.Value < mpCost || isViral) return;

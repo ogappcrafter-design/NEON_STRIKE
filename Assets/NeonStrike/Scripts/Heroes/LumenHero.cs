@@ -151,10 +151,10 @@ public override void CastAbility(int slot, Vector3 targetPos)
 {
 switch (slot)
 {
-case 0: CastWarmthServerRpc(targetPos); break;
-case 1: CastGoldenWallServerRpc(targetPos); break;
-case 2: CastAnchorServerRpc(); break;
-case 3: CastIDecidedServerRpc(); break;
+case 0: CastWarmthServer(targetPos); break;
+case 1: CastGoldenWallServer(targetPos); break;
+case 2: CastAnchorServer(); break;
+case 3: CastIDecidedServer(); break;
 
 }
 }
@@ -167,7 +167,7 @@ case 3: CastIDecidedServerRpc(); break;
 // Builds 1 Warmth stack per cast.
 // Short cooldown — this is his bread and butter.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWarmthServerRpc(Vector3 target)
+public void CastWarmthServer(Vector3 target)
 {
 float mpCost = data != null ? data.warmthMPCost : 50f;
 if (qTimer > 0 || currentMP.Value < mpCost) return;
@@ -219,7 +219,7 @@ GetComponent<Animator>()?.SetTrigger(critical ? "WarmthCritical" : "Warmth");
 // Lumen can cast this on himself — he becomes the wall.
 // While active, Lumen cannot use Q (he's committed to the wall).
 // ─────────────────────────────────────────────────────────────────────────
-public void CastGoldenWallServerRpc(Vector3 pos)
+public void CastGoldenWallServer(Vector3 pos)
 {
 float mpCost = data != null ? data.wallMPCost : 60f;
 if (wTimer > 0 || currentMP.Value < mpCost || wallActive.Value) return;
@@ -273,7 +273,7 @@ wallActive.Value = false;
 // He cannot move but he can still cast Q.
 // This is the ability of someone who plants their feet.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastAnchorServerRpc()
+public void CastAnchorServer()
 {
 float mpCost = data != null ? data.anchorMPCost : 65f;
 if (eTimer > 0 || currentMP.Value < mpCost) return;
@@ -339,7 +339,7 @@ yield return null;
 // When he lost his family and looked around and saw
 // everyone else about to lose theirs.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastIDecidedServerRpc()
+public void CastIDecidedServer()
 {
 float mpCost = data != null ? data.iDecidedMPCost : 130f;
 if (rTimer > 0 || currentMP.Value < mpCost || iDecidedActive.Value) return;

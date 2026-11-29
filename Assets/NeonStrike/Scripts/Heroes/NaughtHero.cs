@@ -181,10 +181,10 @@ public override void CastAbility(int slot, Vector3 targetPos)
 {
 switch (slot)
 {
-case 0: CastStutterServerRpc(targetPos); break;
-case 1: CastRewindServerRpc(); break;
-case 2: CastFragmentZoneServerRpc(targetPos); break;
-case 3: CastSpaceBetweenServerRpc(targetPos); break;
+case 0: CastStutterServer(targetPos); break;
+case 1: CastRewindServer(); break;
+case 2: CastFragmentZoneServer(targetPos); break;
+case 3: CastSpaceBetweenServer(targetPos); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -197,7 +197,7 @@ case 3: CastSpaceBetweenServerRpc(targetPos); break;
 // Charges are consumed on cast (1 per cast).
 // Cooldown is shorter with charges loaded.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastStutterServerRpc(Vector3 target)
+public void CastStutterServer(Vector3 target)
 {
 float mpCost = data != null ? data.stutterMPCost : 45f;
 if (qTimer > 0 || currentMP.Value < mpCost) return;
@@ -270,7 +270,7 @@ return null;
 // Naught heals for a portion of max HP on arrival.
 // This is his only escape tool. Use it right.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastRewindServerRpc()
+public void CastRewindServer()
 {
 float mpCost = data != null ? data.rewindMPCost : 60f;
 if (wTimer > 0 || currentMP.Value < mpCost) return;
@@ -322,7 +322,7 @@ yield return null;
 // Zone lasts 3 seconds. Max 3 active zones simultaneously.
 // Zones from multiple casts can overlap for compounding slow.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastFragmentZoneServerRpc(Vector3 pos)
+public void CastFragmentZoneServer(Vector3 pos)
 {
 float mpCost = data != null ? data.fragmentMPCost : 55f;
 int maxZ = data != null ? data.maxFragmentZones : 3;
@@ -379,7 +379,7 @@ activeFragmentZones.Value--;
 // This is the ability that proves he exists in a different relationship
 // with time than anyone else on The Strip.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastSpaceBetweenServerRpc(Vector3 target)
+public void CastSpaceBetweenServer(Vector3 target)
 {
 float mpCost = data != null ? data.spaceMPCost : 120f;
 if (rTimer > 0 || currentMP.Value < mpCost || spaceActive.Value) return;

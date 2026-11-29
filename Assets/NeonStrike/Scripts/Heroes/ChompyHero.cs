@@ -81,10 +81,10 @@ public override void CastAbility(int slot, Vector3 targetPos)
 {
 switch (slot)
 {
-case 0: CastChompServerRpc(targetPos); break;
-case 1: CastThisIsMineServerRpc(targetPos); break;
-case 2: CastCrunchServerRpc(targetPos); break;
-case 3: CastFeedingFrenzyServerRpc(); break;
+case 0: CastChompServer(targetPos); break;
+case 1: CastThisIsMineServer(targetPos); break;
+case 2: CastCrunchServer(targetPos); break;
+case 3: CastFeedingFrenzyServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -95,7 +95,7 @@ case 3: CastFeedingFrenzyServerRpc(); break;
 // Killing an enemy inside territory grants +2 Territorial Pride stacks.
 // Cooldown is shorter when inside owned territory.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastChompServerRpc(Vector3 target)
+public void CastChompServer(Vector3 target)
 {
 float mpCost = data != null ? data.chompMPCost : 35f;
 
@@ -147,7 +147,7 @@ GetComponent<Animator>()?.SetTrigger("BigChomp");
 // - Allies inside zone gain a small armor bonus
 // Zone lasts 12 seconds. Refreshes if Chompy re-enters it.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastThisIsMineServerRpc(Vector3 target)
+public void CastThisIsMineServer(Vector3 target)
 {
 float mpCost = data != null ? data.thisIsMineMP : 55f;
 int maxZ = data != null ? data.maxZones : 2;
@@ -217,7 +217,7 @@ activeZoneCount.Value--;
 // away from Chompy. If they hit a wall or terrain: bonus damage + stun.
 // Longer charge distance inside owned territory.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastCrunchServerRpc(Vector3 target)
+public void CastCrunchServer(Vector3 target)
 {
 float mpCost = data != null ? data.crunchMPCost : 55f;
 if (eTimer > 0 || currentMP.Value < mpCost) return;
@@ -285,7 +285,7 @@ data != null ? data.crunchWallStunDuration : 1f,
 // On frenzy end: final slam deals bonus damage to all remaining nearby enemies.
 // Stage 2 jaw corruption peaks — teeth are very visible, very wrong.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastFeedingFrenzyServerRpc()
+public void CastFeedingFrenzyServer()
 {
 float mpCost = data != null ? data.frenzyMPCost : 100f;
 if (rTimer > 0 || currentMP.Value < mpCost || inFrenzy) return;

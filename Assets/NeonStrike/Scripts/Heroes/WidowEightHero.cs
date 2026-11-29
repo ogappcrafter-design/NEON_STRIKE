@@ -218,16 +218,16 @@ public override void CastAbility(int slot, Vector3 targetPosition)
 {
 switch (slot)
 {
-case 0: CastQServerRpc(targetPosition); break;
-case 1: CastWServerRpc(targetPosition); break;
-case 2: CastEServerRpc(targetPosition); break;
-case 3: CastRServerRpc(); break;
+case 0: CastQServer(targetPosition); break;
+case 1: CastWServer(targetPosition); break;
+case 2: CastEServer(targetPosition); break;
+case 3: CastRServer(); break;
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
 // Q — EIGHT STRIKE
 // ─────────────────────────────────────────────────────────────────────────
-public void CastQServerRpc(Vector3 targetPos)
+public void CastQServer(Vector3 targetPos)
 {
 if (qTimer > 0f || currentMP.Value < 40f) return;
 qTimer = qCooldown;
@@ -291,7 +291,7 @@ VFX */ }
 // ─────────────────────────────────────────────────────────────────────────
 // W — WEB LINE
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWServerRpc(Vector3 targetPos)
+public void CastWServer(Vector3 targetPos)
 {
 if (wTimer > 0f || currentMP.Value < 55f) return;
 BaseHero target = FindClosestEnemy(targetPos, webRange);
@@ -345,7 +345,7 @@ tether.originPosition);
 // ─────────────────────────────────────────────────────────────────────────
 // E — CRYSTALLIZE
 // ─────────────────────────────────────────────────────────────────────────
-public void CastEServerRpc(Vector3 targetPos)
+public void CastEServer(Vector3 targetPos)
 {
 if (eTimer > 0f || currentMP.Value < 60f) return;
 eTimer = eCooldown;
@@ -390,7 +390,7 @@ ShatterVFXClientRpc(center);
 // R — CHOSE TO STAY
 
 // ─────────────────────────────────────────────────────────────────────────
-public void CastRServerRpc()
+public void CastRServer()
 {
 if (rTimer > 0f || currentMP.Value < 100f || isDeployed.Value) return;
 rTimer = rCooldown;

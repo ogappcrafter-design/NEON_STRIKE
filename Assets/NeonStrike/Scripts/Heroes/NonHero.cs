@@ -234,7 +234,7 @@ void NaughtBondClientRpc()
 /// Returns NON to their oldest recorded position. Once per 30 seconds.
 /// Not an ability slot — activated via the passive system or a UI button.
 /// </summary>
-public void CastBlipServerRpc()
+public void CastBlipServer()
 {
 float cd = data != null ? data.blipCooldown : 30f;
 if (presenceCd > 0 || posHistory.Count == 0) return;
@@ -263,10 +263,10 @@ public override void CastAbility(int slot, Vector3 targetPos)
 switch (slot)
 
 {
-case 0: CastPresenceServerRpc(); break; // Universal
-case 1: CastConfigWServerRpc(targetPos); break; // Config-specific
-case 2: CastConfigEServerRpc(targetPos); break; // Config-specific
-case 3: CastWhatIKnowServerRpc(); break; // Universal ultimate
+case 0: CastPresenceServer(); break; // Universal
+case 1: CastConfigWServer(targetPos); break; // Config-specific
+case 2: CastConfigEServer(targetPos); break; // Config-specific
+case 3: CastWhatIKnowServer(); break; // Universal ultimate
 }
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -285,7 +285,7 @@ case 3: CastWhatIKnowServerRpc(); break; // Universal ultimate
 //
 // Building PRESENCE stacks with this ability empowers the ultimate.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastPresenceServerRpc()
+public void CastPresenceServer()
 {
 float mpCost = data != null ? data.presenceMPCost : 60f;
 float cd = data != null ? data.presenceCooldown : 30f;
@@ -379,7 +379,7 @@ GetComponent<Animator>()?.SetTrigger(trigger);
 // ─────────────────────────────────────────────────────────────────────────
 // W — CONFIGURATION ABILITY (Config-specific)
 // ─────────────────────────────────────────────────────────────────────────
-public void CastConfigWServerRpc(Vector3 target)
+public void CastConfigWServer(Vector3 target)
 {
 float mpCost = data != null ? data.configWMPCost : 60f;
 if (wTimer > 0 || currentMP.Value < mpCost) return;
@@ -582,7 +582,7 @@ yield return null;
 // ─────────────────────────────────────────────────────────────────────────
 // E — CONFIGURATION ABILITY (Config-specific)
 // ─────────────────────────────────────────────────────────────────────────
-public void CastConfigEServerRpc(Vector3 target)
+public void CastConfigEServer(Vector3 target)
 {
 float mpCost = data != null ? data.configEMPCost : 55f;
 if (eTimer > 0 || currentMP.Value < mpCost) return;
@@ -707,7 +707,7 @@ yield return null;
 // FRAGMENT: + NON echoes appear at every position in their history.
 // Enemies can't tell which is real for 5 seconds.
 // ─────────────────────────────────────────────────────────────────────────
-public void CastWhatIKnowServerRpc()
+public void CastWhatIKnowServer()
 {
 float mpCost = data != null ? data.whatIKnowMPCost : 150f;
 float cd = data != null ? data.whatIKnowCooldown : 200f;
