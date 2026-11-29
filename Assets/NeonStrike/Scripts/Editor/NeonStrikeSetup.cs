@@ -1,0 +1,768 @@
+// Assets/NeonStrike/Scripts/Editor/NeonStrikeSetup.cs
+// Neon Strike — ONE-CLICK PROJECT BUILDER
+//
+//   Menu:  NEON STRIKE ▸ Build Everything
+//
+// Creates, from nothing:
+//   • 50 hero prefabs (greybox capsules, one color each) with every component wired
+//   • Melee / ranged / siege minion prefabs
+//   • The Strip greybox: 3 lanes, The Channel, 18 Structural Nodes, 2 Nexus cores,
+//     jungle camps, the Cathedral Signal, Lullaby's Corner, Kuro's, Nana's Two Blocks
+//   • NetworkManager + transport + prefab registration, all match managers
+//   • Mobile HUD (joystick, attack + Q/W/E/R, bars, timer, kill feed) + launcher menu
+//   • Baked NavMesh, camera, lighting, Android/Play Store player settings
+//
+// Safe to run again: it rebuilds the scene and overwrites generated prefabs.
+// Real art replaces the capsules later — scripts don't care what the mesh looks like.
+
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using TMPro;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using Unity.Netcode.Transports.UTP;
+
+public static class NeonStrikeSetup
+{
+    const string Root       = "Assets/NeonStrike";
+    const string PrefabDir  = Root + "/Prefabs";
+    const string HeroDir    = PrefabDir + "/Heroes";
+    const string MatDir     = Root + "/Materials";
+    const string SceneDir   = Root + "/Scenes";
+    const string ScenePath  = SceneDir + "/TheStrip.unity";
+
+    // Design palette (#080810 base, neon accents)
+    static readonly Color Base     = Hex("080810");
+    static readonly Color Cyan     = Hex("00F0FF");
+    static readonly Color Pink     = Hex("FF2D78");
+    static readonly Color Acid     = Hex("39FF14");
+    static readonly Color Gold     = Hex("FFD700");
+    static readonly Color Purple   = Hex("BF00FF");
+    static readonly Color Orange   = Hex("FF6A00");
+    static readonly Color ArchBlue = new Color(0.55f, 0.8f, 1f);
+
+    // Map: Strip base bottom-left, Architecture base top-right, 120 x 120 units
+    static readonly Vector3 StripNexus = new Vector3(-50, 0, -50);
+    static readonly Vector3 ArchNexus  = new Vector3( 50, 0,  50);
+
+    [MenuItem("NEON STRIKE/Build Everything", priority = 0)]
+    public static void BuildEverything()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        try
+        {
+            int heroCount = BuildAll();
+            EditorUtility.DisplayDialog("NEON STRIKE",
+                $"Built {heroCount} heroes, minions, The Strip, HUD and managers.\n\n" +
+                "Press PLAY, pick a hero, tap SOLO VS BOTS.\n\n" +
+                "If text is invisible: Window ▸ TextMeshPro ▸ Import TMP Essential Resources, then run this again.", "Let's go");
+        }
+        catch (Exception e)
+        {
+            EditorUtility.ClearProgressBar();
+            Debug.LogException(e);
+            EditorUtility.DisplayDialog("NEON STRIKE — build failed", e.Message + "\n\nFull details are in the Console.", "OK");
+        }
+    }
+
+    /// <summary>
+    /// Does the whole build with no dialogs, so the cloud build (CIBuild) can call it too.
+    /// Throws on failure. Returns the number of hero prefabs made.
+    /// </summary>
+    public static int BuildAll()
+    {
+        try
+        {
+            Step("Folders", 0.02f);       EnsureFolders();
+            Step("Materials", 0.05f);     var mats = BuildMaterials();
+            Step("Hero prefabs", 0.10f);  var heroes = BuildHeroPrefabs(mats);
+            Step("Minion prefabs", 0.45f);var minions = BuildMinionPrefabs();
+            Step("Projectile", 0.50f);    var projectile = BuildProjectilePrefab(mats);
+            AssignMissingPrefabRefs(heroes, projectile);
+            Step("Scene", 0.55f);         BuildScene(mats, heroes, minions, projectile);
+            Step("Player settings", 0.95f); ConfigurePlayerSettings();
+            return heroes.Count;
+        }
+        finally { EditorUtility.ClearProgressBar(); }
+    }
+
+    static void Step(string what, float p)
+    {
+        if (Application.isBatchMode) Debug.Log("[NEON STRIKE] " + what);
+        else EditorUtility.DisplayProgressBar("NEON STRIKE", what, p);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  FOLDERS + MATERIALS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    static void EnsureFolders()
+    {
+        foreach (var path in new[] { Root, PrefabDir, HeroDir, MatDir, SceneDir })
+        {
+            if (AssetDatabase.IsValidFolder(path)) continue;
+            int slash = path.LastIndexOf('/');
+            AssetDatabase.CreateFolder(path.Substring(0, slash), path.Substring(slash + 1));
+        }
+    }
+
+    class Mats { public Material ground, lane, archSide, stripSide, channel, arch, strip, neutral, wall, glow; }
+
+    static Mats BuildMaterials() => new Mats
+    {
+        ground    = Mat("Ground",    new Color(0.06f, 0.06f, 0.09f)),
+        lane      = Mat("Lane",      new Color(0.16f, 0.15f, 0.20f)),
+        archSide  = Mat("ArchFloor", new Color(0.10f, 0.14f, 0.20f)),
+        stripSide = Mat("StripFloor",new Color(0.18f, 0.06f, 0.14f)),
+        channel   = Mat("Channel",   Acid, emissive: true),
+        arch      = Mat("TeamArchitecture", ArchBlue, emissive: true),
+        strip     = Mat("TeamStrip", Pink, emissive: true),
+        neutral   = Mat("Neutral",   Purple, emissive: true),
+        wall      = Mat("Wall",      new Color(0.12f, 0.12f, 0.16f)),
+        glow      = Mat("Glow",      Gold, emissive: true),
+    };
+
+    static Material Mat(string name, Color c, bool emissive = false)
+    {
+        string path = $"{MatDir}/{name}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null)
+        {
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            m = new Material(sh);
+            AssetDatabase.CreateAsset(m, path);
+        }
+        m.color = c;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (emissive)
+        {
+            m.EnableKeyword("_EMISSION");
+            if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", c * 1.6f);
+        }
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  HERO PREFABS — every non-abstract BaseHero subclass in the project
+    // ─────────────────────────────────────────────────────────────────────────
+
+    static List<GameObject> BuildHeroPrefabs(Mats mats)
+    {
+        var types = TypeCache.GetTypesDerivedFrom<BaseHero>()
+            .Where(t => !t.IsAbstract && t.IsClass)
+            .OrderBy(t => t.Name).ToList();
+
+        var prefabs = new List<GameObject>();
+        for (int i = 0; i < types.Count; i++)
+        {
+            Type t = types[i];
+            EditorUtility.DisplayProgressBar("NEON STRIKE", $"Hero {i + 1}/{types.Count}: {t.Name}", 0.10f + 0.35f * i / types.Count);
+
+            var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            go.name = t.Name.Replace("Hero", "");
+            UnityEngine.Object.DestroyImmediate(go.GetComponent<CapsuleCollider>());
+
+            // Unique neon color per hero so you can tell them apart before real art
+            float hue = (Mathf.Abs(t.Name.GetHashCode()) % 1000) / 1000f;
+            var heroMat = Mat("Hero_" + go.name, Color.HSVToRGB(hue, 0.75f, 1f), emissive: true);
+            go.GetComponent<Renderer>().sharedMaterial = heroMat;
+
+            // Facing indicator
+            var nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            nose.name = "Facing";
+            UnityEngine.Object.DestroyImmediate(nose.GetComponent<BoxCollider>());
+            nose.transform.SetParent(go.transform, false);
+            nose.transform.localPosition = new Vector3(0, 0.4f, 0.45f);
+            nose.transform.localScale    = new Vector3(0.25f, 0.15f, 0.3f);
+            nose.GetComponent<Renderer>().sharedMaterial = mats.glow;
+
+            var cc = go.AddComponent<CharacterController>();
+            cc.height = 2f; cc.radius = 0.45f; cc.center = Vector3.zero; cc.slopeLimit = 50f; cc.stepOffset = 0.4f;
+
+            go.AddComponent<NetworkObject>();
+            go.AddComponent<NetworkTransform>();
+            var hero = (BaseHero)go.AddComponent(t);
+            hero.heroDisplayName = Pretty(go.name);
+            AddIfMissing<StatusEffectSystem>(go);
+            AddIfMissing<BuffManager>(go);
+            AddIfMissing<CorruptionSystem>(go);
+            AddIfMissing<NeonCurrency>(go);
+            AddIfMissing<RespawnSystem>(go);
+            AddIfMissing<AbilitySystem>(go);
+            AddIfMissing<HeroController>(go);
+
+            prefabs.Add(PrefabUtility.SaveAsPrefabAsset(go, $"{HeroDir}/{go.name}.prefab"));
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+        return prefabs;
+    }
+
+    static T AddIfMissing<T>(GameObject go) where T : Component
+        => go.GetComponent<T>() != null ? go.GetComponent<T>() : go.AddComponent<T>();
+
+    static string Pretty(string s)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (i > 0 && char.IsUpper(s[i]) && !char.IsUpper(s[i - 1])) sb.Append(' ');
+            sb.Append(s[i]);
+        }
+        return sb.ToString();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  MINIONS + PROJECTILE
+    // ─────────────────────────────────────────────────────────────────────────
+
+    static GameObject[] BuildMinionPrefabs()
+    {
+        return new[]
+        {
+            Minion("Minion_Melee",  MinionType.Melee,  0.55f, 450f, 14f, 1.8f, 1.2f, 1f),
+            Minion("Minion_Ranged", MinionType.Ranged, 0.45f, 300f, 22f, 5.5f, 1.4f, 1f),
+            Minion("Minion_Siege",  MinionType.Siege,  0.80f, 800f, 40f, 6.5f, 2.0f, 2.5f),
+        };
+    }
+
+    static GameObject Minion(string name, MinionType type, float scale, float hp, float dmg, float range, float cd, float structMult)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        go.name = name;
+        go.transform.localScale = Vector3.one * scale;
+        var agent = go.AddComponent<NavMeshAgent>();
+        agent.speed = 3.3f; agent.radius = 0.4f; agent.angularSpeed = 540f; agent.acceleration = 14f;
+        go.AddComponent<NetworkObject>();
+        go.AddComponent<NetworkTransform>();
+        var m = go.AddComponent<Minion>();
+        m.type = type; m.maxHealth = hp; m.attackDamage = dmg; m.attackRange = range;
+        m.attackCooldown = cd; m.structureDamageMult = structMult;
+        m.teamTintRenderers = new[] { go.GetComponent<Renderer>() };
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{PrefabDir}/{name}.prefab");
+        UnityEngine.Object.DestroyImmediate(go);
+        return prefab;
+    }
+
+    static GameObject BuildProjectilePrefab(Mats mats)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = "Projectile_Generic";
+        go.transform.localScale = Vector3.one * 0.35f;
+        go.GetComponent<SphereCollider>().isTrigger = true;
+        var rb = go.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;
+        go.GetComponent<Renderer>().sharedMaterial = mats.glow;
+        go.AddComponent<NetworkObject>();
+        go.AddComponent<NetworkTransform>();
+        go.AddComponent<ProjectileMover>();
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{PrefabDir}/Projectile_Generic.prefab");
+        UnityEngine.Object.DestroyImmediate(go);
+        return prefab;
+    }
+
+    /// <summary>Heroes with empty GameObject slots (projectiles, traps, turrets) get the generic projectile so nothing silently fails.</summary>
+    static void AssignMissingPrefabRefs(List<GameObject> heroes, GameObject projectile)
+    {
+        foreach (var prefab in heroes)
+        {
+            var hero = prefab.GetComponent<BaseHero>();
+            bool changed = false;
+            foreach (var f in hero.GetType().GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                if (f.FieldType != typeof(GameObject) || f.GetValue(hero) as GameObject != null) continue;
+                f.SetValue(hero, projectile);
+                changed = true;
+            }
+            if (changed) EditorUtility.SetDirty(prefab);
+        }
+        AssetDatabase.SaveAssets();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  THE STRIP — scene
+    // ─────────────────────────────────────────────────────────────────────────
+
+    static void BuildScene(Mats mats, List<GameObject> heroes, GameObject[] minions, GameObject projectile)
+    {
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        // Lighting — dark city, neon does the work
+        RenderSettings.ambientLight = new Color(0.12f, 0.12f, 0.2f);
+        var sun = new GameObject("Moonlight").AddComponent<Light>();
+        sun.type = LightType.Directional; sun.intensity = 0.35f; sun.color = new Color(0.6f, 0.65f, 1f);
+        sun.transform.rotation = Quaternion.Euler(55, -30, 0);
+
+        // Ground + floors
+        var world = new GameObject("WORLD").transform;
+        var ground = Block("Ground", world, new Vector3(0, -0.5f, 0), new Vector3(130, 1, 130), mats.ground, navStatic: true);
+        Block("Architecture Floor", world, new Vector3(30, -0.48f, 30), new Vector3(60, 0.02f, 60), mats.archSide, rotY: 0, navStatic: false, collider: false);
+        Block("Strip Floor",        world, new Vector3(-30, -0.48f, -30), new Vector3(60, 0.02f, 60), mats.stripSide, navStatic: false, collider: false);
+
+        // Lanes (Strip end → Architecture end)
+        var top = new[] { new Vector3(-46, 0, -36), new Vector3(-46, 0, 46), new Vector3(36, 0, 46) };   // The Elevated
+        var mid = new[] { new Vector3(-38, 0, -38), new Vector3(38, 0, 38) };                             // Grid 9
+        var bot = new[] { new Vector3(-36, 0, -46), new Vector3(46, 0, -46), new Vector3(46, 0, 36) };    // The Strip Floor
+        DrawLane("Lane_Top (The Elevated)",    world, top, 9f, mats.lane);
+        DrawLane("Lane_Mid (Grid 9)",          world, mid, 7f, mats.lane);
+        DrawLane("Lane_Bot (The Strip Floor)", world, bot, 10f, mats.lane);
+
+        // Jungle walls — break sightlines between lanes
+        var walls = new GameObject("Jungle Walls").transform; walls.SetParent(world);
+        foreach (var p in new[] { new Vector3(-22,0,10), new Vector3(-10,0,22), new Vector3(10,0,-22), new Vector3(22,0,-10),
+                                  new Vector3(-30,0,28), new Vector3(28,0,-30), new Vector3(16,0,30), new Vector3(30,0,16),
+                                  new Vector3(-16,0,-30), new Vector3(-30,0,-16) })
+            Block("Wall", walls, p + Vector3.up * 1.5f, new Vector3(8, 3, 3), mats.wall, rotY: 45, navStatic: true, carve: true);
+
+        // The Channel — liquid STRIKE river across the anti-diagonal
+        var channelVis = Block("The Channel (visual)", world, new Vector3(0, -0.45f, 0), new Vector3(7, 0.05f, 170), mats.channel, rotY: -45, collider: false);
+        var channel = new GameObject("The Channel");
+        channel.transform.position = new Vector3(0, 1, 0);
+        channel.transform.rotation = Quaternion.Euler(0, -45, 0);
+        var chCol = channel.AddComponent<BoxCollider>(); chCol.isTrigger = true; chCol.size = new Vector3(7, 3, 170);
+        channel.AddComponent<NetworkObject>();
+        var theChannel = channel.AddComponent<TheChannel>();
+
+        // Managers
+        var managers = new GameObject("MANAGERS").transform;
+        var nmGo = new GameObject("NetworkManager");
+        nmGo.transform.SetParent(managers);
+        var nm = nmGo.AddComponent<NetworkManager>();
+        var utp = nmGo.AddComponent<UnityTransport>();
+        if (nm.NetworkConfig == null) nm.NetworkConfig = new NetworkConfig();
+        nm.NetworkConfig.NetworkTransport = utp;
+        nm.NetworkConfig.PlayerPrefab = null;     // MatchSpawner spawns the hero you picked
+        var registrar = nmGo.AddComponent<NetworkPrefabRegistrar>();
+        registrar.prefabs = heroes.Concat(minions).Concat(new[] { projectile }).ToArray();
+
+        var teamGo  = NetObj("TeamManager", managers);  var teams = teamGo.AddComponent<TeamManager>();
+        var gmGo    = NetObj("GameManager", managers);  var gm    = gmGo.AddComponent<GameManager>();
+        gm.channelZones = new[] { theChannel };
+        NetObj("MapEvents", managers).AddComponent<MapEvents>();
+        NetObj("ShopManager", managers).AddComponent<ShopManager>();
+        new GameObject("ItemDatabase").AddComponent<ItemDatabase>().transform.SetParent(managers);
+        var spawnerGo = NetObj("MatchSpawner", managers);
+        var matchSpawner = spawnerGo.AddComponent<MatchSpawner>();
+        matchSpawner.heroPrefabs = heroes;
+
+        // Fountains (spawn points)
+        teams.stripSpawnPoints        = Fountain("Strip Fountain", world, StripNexus + new Vector3(-6, 0, -6), mats.strip);
+        teams.architectureSpawnPoints = Fountain("Architecture Fountain", world, ArchNexus + new Vector3(6, 0, 6), mats.arch);
+
+        // Nexus cores
+        Nexus("THE SIGNAL TOWER (Strip Nexus)", world, StripNexus, NeonTeam.TheStrip, mats.strip);
+        Nexus("THE MAINFRAME (Architecture Nexus)", world, ArchNexus, NeonTeam.Architecture, mats.arch);
+
+        // Structural Nodes: Tier1 / Tier2 / Inhibitor per lane per team
+        var lanes = new Dictionary<LaneID, Vector3[]> { { LaneID.Top, top }, { LaneID.Mid, mid }, { LaneID.Bot, bot } };
+        foreach (var kv in lanes)
+        {
+            Towers(kv.Key, kv.Value, NeonTeam.TheStrip, world, mats.strip);
+            Towers(kv.Key, kv.Value.Reverse().ToArray(), NeonTeam.Architecture, world, mats.arch);
+        }
+
+        // Minion spawners (waypoints from own base to enemy base)
+        MinionSpawnerFor(NeonTeam.TheStrip, lanes, false, managers, world, minions);
+        MinionSpawnerFor(NeonTeam.Architecture, lanes, true, managers, world, minions);
+
+        // Neutral objectives
+        var obj = new GameObject("OBJECTIVES").transform;
+        var cath = NetObjPrim("THE CATHEDRAL SIGNAL", obj, PrimitiveType.Cylinder, new Vector3(-14, 2, 14), new Vector3(4, 2, 4), mats.neutral);
+        cath.AddComponent<CathedralSignalObjective>();
+        int c = 0;
+        foreach (var p in new[] { new Vector3(6,0,30), new Vector3(30,0,6), new Vector3(36,0,20) })
+            Camp($"Maintenance Level Camp {++c}", obj, p, NeonTeam.Architecture, mats.neutral, c == 1 ? CampBuff.ArchitectureBuff : CampBuff.None);
+        c = 0;
+        foreach (var p in new[] { new Vector3(-6,0,-30), new Vector3(-30,0,-6), new Vector3(-36,0,-20) })
+            Camp($"Dead Zone Camp {++c}", obj, p, NeonTeam.TheStrip, mats.neutral, c == 1 ? CampBuff.StripBuff : CampBuff.None);
+
+        Zone<LullabyCorner>("LULLABY'S CORNER", obj, new Vector3(-32, 0, -20), 6f, mats.glow);
+        Zone<ChefKuros>("KURO'S RESTAURANT",   obj, new Vector3(18, 0, -34), 6f, mats.glow);
+        var nanaA = Zone<NanaBlock>("NANA'S BLOCK (west)", obj, new Vector3(-26, 0, 14), 5f, mats.glow);
+        var nanaB = Zone<NanaBlock>("NANA'S BLOCK (east)", obj, new Vector3(-14, 0, 26), 5f, mats.glow);
+        nanaA.siblingBlock = nanaB; nanaB.siblingBlock = nanaA;
+        Zone<SupplyDrop>("SUPPLY DROP", obj, new Vector3(12, 0, -12), 3f, mats.glow);
+
+        // Neon accent lights at each base
+        PointLight("Strip Neon", world, StripNexus + Vector3.up * 6, Pink, 40);
+        PointLight("Architecture Neon", world, ArchNexus + Vector3.up * 6, Cyan, 40);
+        PointLight("Channel Glow", world, new Vector3(0, 4, 0), Acid, 30);
+
+        // Camera
+        var camGo = new GameObject("Main Camera");
+        camGo.tag = "MainCamera";
+        var cam = camGo.AddComponent<Camera>();
+        cam.fieldOfView = 45f; cam.farClipPlane = 300f; cam.backgroundColor = Base;
+        camGo.AddComponent<AudioListener>();
+        var follow = camGo.AddComponent<CameraFollow>();
+        follow.offset = new Vector3(0, 16f, -11f);
+        camGo.transform.position = StripNexus + follow.offset;
+        camGo.transform.rotation = Quaternion.Euler(55, 0, 0);
+
+        // HUD + launcher
+        BuildHud();
+
+        // NavMesh for minions
+        UnityEditor.AI.NavMeshBuilder.BuildNavMesh();
+
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+    }
+
+    // ── scene helpers ────────────────────────────────────────────────────────
+
+    static GameObject Block(string name, Transform parent, Vector3 pos, Vector3 size, Material m,
+                            float rotY = 0, bool navStatic = false, bool collider = true, bool carve = false)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = name;
+        go.transform.SetParent(parent);
+        go.transform.position = pos;
+        go.transform.rotation = Quaternion.Euler(0, rotY, 0);
+        go.transform.localScale = size;
+        go.GetComponent<Renderer>().sharedMaterial = m;
+        if (!collider) UnityEngine.Object.DestroyImmediate(go.GetComponent<BoxCollider>());
+        if (navStatic) GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.NavigationStatic | StaticEditorFlags.BatchingStatic);
+        if (carve) GameObjectUtility.SetNavMeshArea(go, 1);   // Not Walkable
+        return go;
+    }
+
+    static void DrawLane(string name, Transform parent, Vector3[] pts, float width, Material m)
+    {
+        var laneRoot = new GameObject(name).transform; laneRoot.SetParent(parent);
+        for (int i = 0; i < pts.Length - 1; i++)
+        {
+            Vector3 a = pts[i], b = pts[i + 1], mid = (a + b) * 0.5f;
+            float len = Vector3.Distance(a, b) + width;
+            float yaw = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
+            Block("Segment", laneRoot, mid + Vector3.up * -0.47f, new Vector3(width, 0.04f, len), m, rotY: yaw, collider: false);
+        }
+    }
+
+    static GameObject NetObj(string name, Transform parent)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent);
+        go.AddComponent<NetworkObject>();
+        return go;
+    }
+
+    static GameObject NetObjPrim(string name, Transform parent, PrimitiveType prim, Vector3 pos, Vector3 scale, Material m)
+    {
+        var go = GameObject.CreatePrimitive(prim);
+        go.name = name;
+        go.transform.SetParent(parent);
+        go.transform.position = pos;
+        go.transform.localScale = scale;
+        go.GetComponent<Renderer>().sharedMaterial = m;
+        go.AddComponent<NetworkObject>();
+        return go;
+    }
+
+    static Transform[] Fountain(string name, Transform parent, Vector3 pos, Material m)
+    {
+        var root = new GameObject(name).transform; root.SetParent(parent); root.position = pos;
+        var pad = Block("Pad", root, pos + Vector3.up * -0.45f, new Vector3(8, 0.1f, 8), m, collider: false);
+        pad.transform.SetParent(root);
+        var points = new List<Transform>();
+        for (int i = 0; i < 5; i++)
+        {
+            var p = new GameObject("Spawn " + (i + 1)).transform;
+            p.SetParent(root);
+            float a = i * 72f * Mathf.Deg2Rad;
+            p.position = pos + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 2.5f + Vector3.up;
+            points.Add(p);
+        }
+        return points.ToArray();
+    }
+
+    static void Nexus(string name, Transform parent, Vector3 pos, NeonTeam team, Material m)
+    {
+        var go = NetObjPrim(name, parent, PrimitiveType.Cylinder, pos + Vector3.up * 3f, new Vector3(5, 3, 5), m);
+        var n = go.AddComponent<NexusCore>();
+        n.owningTeam = team;
+        n.displayName = team == NeonTeam.TheStrip ? "The Signal Tower" : "The Mainframe";
+    }
+
+    static void Towers(LaneID lane, Vector3[] path, NeonTeam team, Transform parent, Material m)
+    {
+        // Distances measured from this team's base along the lane
+        var tiers = new[] { (NodeType.Inhibitor, 0.10f), (NodeType.Tier2, 0.24f), (NodeType.Tier1, 0.40f) };
+        foreach (var (type, frac) in tiers)
+        {
+            Vector3 p = PointAlong(path, frac);
+            Vector3 side = Vector3.Cross(Vector3.up, Direction(path, frac)).normalized * 3.2f;
+            var go = NetObjPrim($"{team} {lane} {type}", parent, PrimitiveType.Cube, p + side + Vector3.up * 2.5f, new Vector3(2, 5, 2), m);
+            var node = go.AddComponent<StructuralNode>();
+            node.owningTeam = team; node.lane = lane; node.nodeType = type;
+            node.displayName = team == NeonTeam.TheStrip
+                ? (type == NodeType.Tier1 ? "Corner Post" : type == NodeType.Tier2 ? "Block Wall" : "Checkpoint Gate")
+                : (type == NodeType.Tier1 ? "Security Node" : type == NodeType.Tier2 ? "Enforcement Pillar" : "Containment Field");
+            node.range = 9f;
+            node.damage = type == NodeType.Inhibitor ? 140f : type == NodeType.Tier2 ? 120f : 100f;
+        }
+    }
+
+    static void MinionSpawnerFor(NeonTeam team, Dictionary<LaneID, Vector3[]> lanes, bool reverse, Transform managers, Transform world, GameObject[] minions)
+    {
+        var go = NetObj($"MinionSpawner ({team})", managers);
+        var sp = go.AddComponent<MinionSpawner>();
+        sp.team = team;
+        sp.meleePrefab = minions[0]; sp.rangedPrefab = minions[1]; sp.siegePrefab = minions[2];
+        var wpRoot = new GameObject($"Waypoints ({team})").transform; wpRoot.SetParent(world);
+        foreach (var kv in lanes)
+        {
+            var pts = reverse ? kv.Value.Reverse().ToArray() : kv.Value;
+            var list = new List<Transform>();
+            for (int i = 0; i < pts.Length; i++)
+            {
+                var w = new GameObject($"{kv.Key} WP{i}").transform; w.SetParent(wpRoot); w.position = pts[i];
+                list.Add(w);
+            }
+            // Final waypoint: the enemy Nexus
+            var end = new GameObject($"{kv.Key} WP_Nexus").transform; end.SetParent(wpRoot);
+            end.position = team == NeonTeam.TheStrip ? ArchNexus : StripNexus;
+            list.Add(end);
+            var spawn = new GameObject($"{kv.Key} Spawn").transform; spawn.SetParent(wpRoot);
+            spawn.position = Vector3.MoveTowards(team == NeonTeam.TheStrip ? StripNexus : ArchNexus, pts[0], 6f);
+            sp.lanes.Add(new MinionSpawner.Lane { lane = kv.Key, spawnPoint = spawn, waypoints = list.ToArray() });
+        }
+    }
+
+    static void Camp(string name, Transform parent, Vector3 pos, NeonTeam side, Material m, CampBuff buff)
+    {
+        var go = NetObjPrim(name, parent, PrimitiveType.Capsule, pos + Vector3.up, new Vector3(1.4f, 1, 1.4f), m);
+        var camp = go.AddComponent<JungleCamp>();
+        camp.campName = name; camp.associatedTeam = side; camp.respawnTime = buff == CampBuff.None ? 90f : 180f;
+        camp.difficulty = buff == CampBuff.None ? CampDifficulty.Standard : CampDifficulty.Hard;
+        camp.buffOnKill = buff;
+    }
+
+    static T Zone<T>(string name, Transform parent, Vector3 pos, float radius, Material m) where T : Component
+    {
+        var go = NetObjPrim(name, parent, PrimitiveType.Cylinder, pos + Vector3.up * 0.05f, new Vector3(radius * 2, 0.05f, radius * 2), m);
+        UnityEngine.Object.DestroyImmediate(go.GetComponent<CapsuleCollider>());
+        var col = go.AddComponent<SphereCollider>(); col.isTrigger = true; col.radius = 0.5f;
+        return go.AddComponent<T>();
+    }
+
+    static void PointLight(string name, Transform parent, Vector3 pos, Color c, float range)
+    {
+        var l = new GameObject(name).AddComponent<Light>();
+        l.transform.SetParent(parent); l.transform.position = pos;
+        l.type = LightType.Point; l.color = c; l.range = range; l.intensity = 2.2f;
+    }
+
+    static Vector3 PointAlong(Vector3[] path, float frac)
+    {
+        float total = 0; for (int i = 0; i < path.Length - 1; i++) total += Vector3.Distance(path[i], path[i + 1]);
+        float want = total * frac;
+        for (int i = 0; i < path.Length - 1; i++)
+        {
+            float seg = Vector3.Distance(path[i], path[i + 1]);
+            if (want <= seg) return Vector3.Lerp(path[i], path[i + 1], want / seg);
+            want -= seg;
+        }
+        return path[path.Length - 1];
+    }
+
+    static Vector3 Direction(Vector3[] path, float frac)
+    {
+        Vector3 a = PointAlong(path, Mathf.Max(0, frac - 0.01f)), b = PointAlong(path, Mathf.Min(1, frac + 0.01f));
+        return (b - a).normalized;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  HUD + LAUNCHER (built in code so it exists without any art)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    static void BuildHud()
+    {
+        var es = new GameObject("EventSystem");
+        es.AddComponent<EventSystem>();
+        es.AddComponent<StandaloneInputModule>();
+
+        var canvasGo = new GameObject("UI", typeof(RectTransform));
+        var canvas = canvasGo.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        var scaler = canvasGo.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.matchWidthOrHeight = 0.5f;
+        canvasGo.AddComponent<GraphicRaycaster>();
+        var ui = canvasGo.GetComponent<RectTransform>();
+
+        // ── HUD root ──
+        var hud = Rect("HUD", ui, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var hm  = hud.gameObject.AddComponent<HUDManager>();
+
+        // Screen effects overlay (blind / damage flash)
+        var fx = Rect("ScreenEffects", hud, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        fx.gameObject.AddComponent<Image>();
+        fx.gameObject.AddComponent<ScreenEffects>();
+
+        // Joystick (bottom-left)
+        var joyBg = Rect("Joystick", hud, new Vector2(0, 0), new Vector2(0, 0), new Vector2(260, 260), new Vector2(320, 320));
+        Img(joyBg, new Color(1, 1, 1, 0.08f));
+        var handle = Rect("Handle", joyBg, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(130, 130));
+        Img(handle, new Color(Cyan.r, Cyan.g, Cyan.b, 0.55f)).raycastTarget = false;
+        var joy = joyBg.gameObject.AddComponent<VirtualJoystick>();
+        joy.joystickBackground = joyBg; joy.joystickHandle = handle;
+
+        // Attack + abilities (bottom-right cluster)
+        var atk = Rect("Attack", hud, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-230, 220), new Vector2(210, 210));
+        Img(atk, new Color(Pink.r, Pink.g, Pink.b, 0.85f));
+        atk.gameObject.AddComponent<AttackButton>();
+        Label(atk, "ATTACK", 34);
+
+        var abilityPos = new[] { new Vector2(-480, 140), new Vector2(-440, 330), new Vector2(-290, 450), new Vector2(-110, 470) };
+        string[] keys = { "Q", "W", "E", "R" };
+        var icons = new Image[4];
+        var cdTexts = new TMP_Text[4];
+        for (int i = 0; i < 4; i++)
+        {
+            var b = Rect("Ability " + keys[i], hud, new Vector2(1, 0), new Vector2(1, 0), abilityPos[i], new Vector2(i == 3 ? 150 : 130, i == 3 ? 150 : 130));
+            var bg = Img(b, new Color(0.08f, 0.08f, 0.14f, 0.9f));
+            var fill = Rect("Ready", b, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            icons[i] = Img(fill, i == 3 ? Gold : Cyan);
+            icons[i].type = Image.Type.Filled; icons[i].fillMethod = Image.FillMethod.Radial360; icons[i].raycastTarget = false;
+            Label(b, keys[i], 44);
+            cdTexts[i] = Label(b, "", 26, new Vector2(0, -42));
+            var ab = b.gameObject.AddComponent<AbilityButton>();
+            ab.slot = i;
+            ab.maxAimRange = i == 3 ? 12f : 9f;
+        }
+        hm.qIcon = icons[0]; hm.wIcon = icons[1]; hm.eIcon = icons[2]; hm.rIcon = icons[3];
+        hm.qCDText = cdTexts[0]; hm.wCDText = cdTexts[1]; hm.eCDText = cdTexts[2]; hm.rCDText = cdTexts[3];
+
+        // Bars (top-left)
+        hm.hpBar = Bar(hud, "HP", new Vector2(40, -40), Acid, out hm.hpText);
+        hm.mpBar = Bar(hud, "MP", new Vector2(40, -90), Cyan, out hm.mpText);
+        hm.corruptionBar     = Bar(hud, "CORRUPTION", new Vector2(40, -140), Purple, out hm.corruptionStageText);
+        hm.corruptionDebtBar = Bar(hud, "DEBT", new Vector2(40, -190), Orange, out _);
+        hm.neonText = Label(Rect("Neon", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(200, -250), new Vector2(320, 50)), "◈ 0", 36);
+        hm.neonText.color = Gold;
+
+        // Top center: clock + team; top-right: kill feed; center: toast
+        hm.gameTimerText = Label(Rect("Clock", hud, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -45), new Vector2(240, 60)), "00:00", 44);
+        hm.teamNameText  = Label(Rect("Team", hud, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -95), new Vector2(500, 40)), "", 26);
+        hm.killFeedText  = Label(Rect("KillFeed", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-260, -110), new Vector2(480, 200)), "", 24);
+        hm.killFeedText.alignment = TextAlignmentOptions.TopLeft;
+        hm.toastText     = Label(Rect("Toast", hud, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 160), new Vector2(900, 80)), "", 52);
+        hm.toastText.gameObject.SetActive(false);
+        var brk = Rect("BreakIndicator", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(380, -190), new Vector2(120, 40));
+        hm.breakIndicator = Img(brk, Pink); Label(brk, "BREAK", 24);
+        brk.gameObject.SetActive(false);
+
+        // Respawn panel
+        var resp = Rect("RespawnPanel", hud, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Img(resp, new Color(0, 0, 0, 0.55f)).raycastTarget = false;
+        hm.respawnPanel = resp.gameObject;
+        hm.respawnTimerText = Label(resp, "RESPAWNING", 60);
+        resp.gameObject.SetActive(false);
+
+        // ── Launcher ──
+        var launch = Rect("Launcher", ui, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Img(launch, new Color(Base.r, Base.g, Base.b, 0.97f));
+        var title = Label(Rect("Title", launch, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(1400, 180)), "NEON STRIKE", 150);
+        title.color = Cyan; title.fontStyle = FontStyles.Bold;
+        var heroName = Label(Rect("HeroName", launch, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(900, 100)), "HERO", 72);
+        heroName.color = Pink;
+        var prev = Btn(launch, "◀", new Vector2(-560, 120), new Vector2(140, 110));
+        var next = Btn(launch, "▶", new Vector2(560, 120), new Vector2(140, 110));
+        var solo = Btn(launch, "SOLO VS BOTS", new Vector2(0, -60), new Vector2(620, 120));
+        var host = Btn(launch, "HOST", new Vector2(-170, -210), new Vector2(300, 100));
+        var join = Btn(launch, "JOIN", new Vector2(170, -210), new Vector2(300, 100));
+        var ip   = Input(launch, new Vector2(0, -340), new Vector2(620, 90));
+        var status = Label(Rect("Status", launch, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 80), new Vector2(1400, 60)), "", 28);
+
+        var launcher = launch.gameObject.AddComponent<NeonLauncher>();
+        launcher.launcherPanel = launch.gameObject; launcher.hudRoot = hud.gameObject;
+        launcher.heroNameText = heroName; launcher.prevHeroButton = prev; launcher.nextHeroButton = next;
+        launcher.soloButton = solo; launcher.hostButton = host; launcher.joinButton = join;
+        launcher.ipInput = ip; launcher.statusText = status;
+    }
+
+    static RectTransform Rect(string name, RectTransform parent, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        var rt = go.GetComponent<RectTransform>();
+        rt.SetParent(parent, false);
+        rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos; rt.sizeDelta = size;
+        return rt;
+    }
+
+    static Image Img(RectTransform rt, Color c) { var i = rt.gameObject.AddComponent<Image>(); i.color = c; return i; }
+
+    static TMP_Text Label(RectTransform parent, string text, float size, Vector2? offset = null)
+    {
+        var rt = Rect("Label", parent, Vector2.zero, Vector2.one, offset ?? Vector2.zero, Vector2.zero);
+        var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        t.text = text; t.fontSize = size; t.alignment = TextAlignmentOptions.Center; t.color = Color.white; t.raycastTarget = false;
+        return t;
+    }
+
+    static Image Bar(RectTransform parent, string name, Vector2 pos, Color c, out TMP_Text label)
+    {
+        var bg = Rect(name + " Bar", parent, new Vector2(0, 1), new Vector2(0, 1), pos + new Vector2(230, 0), new Vector2(460, 38));
+        Img(bg, new Color(1, 1, 1, 0.08f));
+        var fill = Rect("Fill", bg, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var img = Img(fill, c); img.type = Image.Type.Filled; img.fillMethod = Image.FillMethod.Horizontal; img.raycastTarget = false;
+        label = Label(bg, name, 22);
+        return img;
+    }
+
+    static Button Btn(RectTransform parent, string text, Vector2 pos, Vector2 size)
+    {
+        var rt = Rect(text, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size);
+        Img(rt, new Color(Cyan.r * 0.25f, Cyan.g * 0.25f, Cyan.b * 0.3f, 1f));
+        var b = rt.gameObject.AddComponent<Button>();
+        Label(rt, text, size.y * 0.42f);
+        return b;
+    }
+
+    static TMP_InputField Input(RectTransform parent, Vector2 pos, Vector2 size)
+    {
+        var rt = Rect("Host IP", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size);
+        Img(rt, new Color(1, 1, 1, 0.1f));
+        var textRt = Rect("Text", rt, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-30, 0));
+        var text = textRt.gameObject.AddComponent<TextMeshProUGUI>();
+        text.fontSize = 40; text.alignment = TextAlignmentOptions.Center; text.color = Color.white;
+        var field = rt.gameObject.AddComponent<TMP_InputField>();
+        field.textViewport = rt; field.textComponent = text; field.text = "127.0.0.1";
+        return field;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  ANDROID / GOOGLE PLAY SETTINGS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    static void ConfigurePlayerSettings()
+    {
+        PlayerSettings.companyName = "Outbox Enter";
+        PlayerSettings.productName = "Neon Strike";
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.outboxenter.neonstrike");
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+        PlayerSettings.allowedAutorotateToLandscapeLeft  = true;
+        PlayerSettings.allowedAutorotateToLandscapeRight = true;
+        PlayerSettings.allowedAutorotateToPortrait = false;
+        PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);   // required for ARM64 / Play
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;          // highest installed — Play needs a recent one
+        EditorUserBuildSettings.buildAppBundle = true;                                             // .aab for Play Console
+        EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public;                // symbols zip = crash deobfuscation
+        if (string.IsNullOrEmpty(PlayerSettings.bundleVersion) || PlayerSettings.bundleVersion == "0.1") PlayerSettings.bundleVersion = "0.1.0";
+    }
+
+    static Color Hex(string hex) { ColorUtility.TryParseHtmlString("#" + hex, out var c); return c; }
+}
+#endif

@@ -1,0 +1,514 @@
+// Assets/NeonStrike/Scripts/Hero/BaseHero.cs
+// Neon Strike — Base Hero (CANONICAL — replaces BaseHero.cs, BaseHero_Updated.cs, BaseHero_Patch.cs)
+//
+// Every hero inherits from this. It owns:
+//   • Networked HP / MP (server writes, everyone reads)
+//   • Team awareness — IsEnemy / IsAlly use TeamManager, never OwnerClientId
+//   • Server-side damage pipeline with kill credit (Neon + corruption to the killer)
+//   • Server-side ability dispatch — the owner's button press becomes ONE ServerRpc,
+//     then the hero's CastAbility() runs on the server where it is allowed to
+//     write NetworkVariables, spawn objects and move characters.
+//   • Server-authoritative movement input (HeroController sends joystick input)
+//   • Teleport that actually works with a CharacterController
+//
+// Rules for hero scripts:
+//   1. Override CastAbility(slot, target). It runs ON THE SERVER. Never mark
+//      per-ability methods [ServerRpc] — the dispatch below already crossed the wire.
+//   2. Deal damage with  enemy.TakeDamageFrom(this, amount)
+//   3. Pick targets with IsEnemy(hero) / IsAlly(hero).
+//   4. Apply crowd control with  status.ApplyEffect(type, duration, magnitude, OwnerClientId)
+
+using System;
+using Unity.Netcode;
+using UnityEngine;
+
+/// <summary>Physical is reduced by armor-type effects, Magic by resist-type effects, True ignores both.</summary>
+public enum DamageType { Physical, Magic, True }
+
+public abstract class BaseHero : NetworkBehaviour, ITargetable
+{
+    // ─────────────────────────────────────────────────────────────────────────
+    //  NETWORKED STATS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    [Header("Hero Stats")]
+    public NetworkVariable<float> currentHP = new NetworkVariable<float>(100f,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    public NetworkVariable<float> maxHP = new NetworkVariable<float>(100f,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    public NetworkVariable<float> currentMP = new NetworkVariable<float>(50f,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    public NetworkVariable<float> maxMP = new NetworkVariable<float>(50f,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+    /// <summary>Team as an int so it can sync. 0 = None, 1 = Architecture, 2 = The Strip.</summary>
+    public NetworkVariable<int> teamId = new NetworkVariable<int>(0,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+    [Header("Level & XP")]
+    public NetworkVariable<int>   level = new NetworkVariable<int>(1,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    public NetworkVariable<float> xp = new NetworkVariable<float>(0f,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    public const int MaxLevel = 18;
+    [Tooltip("Max HP gained per level")] public float hpPerLevel = 85f;
+    [Tooltip("Max MP gained per level")] public float mpPerLevel = 30f;
+    [Tooltip("XP for the first level; each level needs 100 more than the last")]
+    public float baseXpToLevel = 280f;
+
+    [Header("Identity")]
+    public string heroDisplayName = "Hero";
+
+    [Header("Movement & Combat")]
+    public float moveSpeed   = 5f;
+    public float attackRange = 2f;
+
+    [Header("Ability Power")]
+    [Tooltip("Base ability power. Heroes scale their ability numbers with this; level-ups and items raise it.")]
+    public float abilityPower = 50f;
+
+    [Header("Item Stats (Black Market purchases add to these)")]
+    [Tooltip("Flat bonus from items. Each point = +1/300 outgoing ability damage")]
+    public float baseAttackDamage   = 0f;
+    [Tooltip("Flat bonus from items. Each point = +1/300 outgoing ability damage")]
+    public float bonusAbilityPower  = 0f;
+    [Tooltip("Reduces Physical damage: taken = dmg * 100 / (100 + armor)")]
+    public float armor              = 0f;
+    [Tooltip("Reduces Magic damage: taken = dmg * 100 / (100 + magicResist)")]
+    public float magicResist        = 0f;
+
+    [Header("Basic Attack")]
+    public float autoAttackDamage = 55f;
+    [Tooltip("Attacks per second")]
+    public float attackSpeed      = 0.9f;
+    [Tooltip("Basic attack damage gained per level")]
+    public float autoAttackPerLevel = 3f;
+
+    [Header("Bots")]
+    [Tooltip("Set by MatchSpawner before Spawn(). Bots ignore local input and camera.")]
+    public bool isBot;
+
+    [Header("Regeneration (per second)")]
+    public float hpRegen = 2f;
+    public float mpRegen = 4f;
+
+    [Header("Kill Credit")]
+    [Tooltip("Seconds an attacker stays credited for an assist after hitting this hero")]
+    public float assistWindow = 10f;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  COMPONENT REFERENCES
+    // ─────────────────────────────────────────────────────────────────────────
+
+    protected CharacterController controller;
+    public    AbilitySystem      abilitySystem    { get; protected set; }
+    public    CorruptionSystem   corruptionSystem { get; protected set; }
+    public    StatusEffectSystem statusEffects    { get; protected set; }
+    protected RespawnSystem      respawnSystem;
+    protected NeonCurrency       neonCurrency;
+    [HideInInspector] public BuffManager buffManager;
+
+    /// <summary>Raised on the server after this hero takes damage (amount after modifiers, attacker or null).</summary>
+    public event Action<float, BaseHero> ServerDamaged;
+    /// <summary>Raised on the server when this hero dies (killer or null).</summary>
+    public event Action<BaseHero> ServerDied;
+
+    // Server-only bookkeeping
+    private BaseHero lastAttacker;
+    private float    lastAttackTime;
+    private readonly System.Collections.Generic.Dictionary<BaseHero, float> recentAttackers =
+        new System.Collections.Generic.Dictionary<BaseHero, float>();
+    private Vector2  serverMoveInput;
+    private float    regenTimer;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  LIFECYCLE
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public override void OnNetworkSpawn()
+    {
+        controller       = GetComponent<CharacterController>();
+        abilitySystem    = GetComponent<AbilitySystem>();
+        corruptionSystem = GetComponent<CorruptionSystem>();
+        statusEffects    = GetComponent<StatusEffectSystem>();
+        respawnSystem    = GetComponent<RespawnSystem>();
+        neonCurrency     = GetComponent<NeonCurrency>();
+        buffManager      = GetComponent<BuffManager>();
+
+        if (IsServer && TeamManager.Instance != null)
+            teamId.Value = (int)TeamManager.Instance.GetTeamForClient(OwnerClientId);
+
+        if (IsOwner && !isBot)
+        {
+            CameraFollow cam = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+            if (cam != null) cam.SetTarget(transform);
+        }
+    }
+
+    /// <summary>
+    /// Server tick shared by every hero. Subclasses that declare their own
+    /// Update() hide this one — that is fine; ServerTick is also called from
+    /// HeroController so movement and regen keep running regardless.
+    /// </summary>
+    public void ServerTick(float dt)
+    {
+        if (!IsServer || IsDead) return;
+
+        // Regen once per second
+        regenTimer += dt;
+        if (regenTimer >= 1f)
+        {
+            regenTimer -= 1f;
+            if (currentHP.Value < maxHP.Value) currentHP.Value = Mathf.Min(maxHP.Value, currentHP.Value + hpRegen);
+            if (currentMP.Value < maxMP.Value) currentMP.Value = Mathf.Min(maxMP.Value, currentMP.Value + mpRegen);
+        }
+
+        ApplyServerMovement(dt);
+        if (attackHeld) TryBasicAttack();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  BASIC ATTACK (server)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private bool  attackHeld;
+    private float nextBasicAttack;
+
+    /// <summary>Owner: hold the attack button. Server auto-attacks the best target in range.</summary>
+    [ServerRpc]
+    public void SetAttackHeldServerRpc(bool held) => attackHeld = held;
+
+    public void SetAttackHeldLocal(bool held) { if (IsServer) attackHeld = held; }
+
+    /// <summary>Server: one basic attack if off cooldown and something hostile is in range.</summary>
+    public bool TryBasicAttack()
+    {
+        if (!IsServer || IsDead || Time.time < nextBasicAttack) return false;
+        if (statusEffects != null && (statusEffects.isStunned.Value || statusEffects.isBlinded.Value)) return false;
+
+        ITargetable t = Targeting.FindTarget(transform.position, attackRange + 0.6f, Team, this,
+            TargetKind.Hero, TargetKind.Minion, TargetKind.Monster, TargetKind.Objective, TargetKind.Structure, TargetKind.Nexus);
+        if (t == null) return false;
+
+        nextBasicAttack = Time.time + 1f / Mathf.Max(0.2f, attackSpeed);
+        Vector3 look = t.TargetTransform.position - transform.position; look.y = 0f;
+        if (look.sqrMagnitude > 0.01f) transform.forward = look.normalized;
+
+        float dmg = (autoAttackDamage + autoAttackPerLevel * (level.Value - 1)) * OutgoingDamageMultiplier;
+        if (t is BaseHero h) h.TakeDamageFrom(this, dmg, DamageType.Physical);
+        else Targeting.Hit(t, dmg * (1f + (baseAttackDamage + bonusAbilityPower) / 300f), this, DamageType.Physical);
+        BasicAttackClientRpc(t.TargetTransform.position);
+        return true;
+    }
+
+    [ClientRpc] private void BasicAttackClientRpc(Vector3 targetPos) { /* hook: attack animation + hit spark */ }
+
+    // ── ITargetable ──────────────────────────────────────────────────────────
+    public NeonTeam   TargetTeam      => Team;
+    public bool       IsTargetAlive   => IsSpawned && !IsDead;
+    public Transform  TargetTransform => transform;
+    public TargetKind Kind            => TargetKind.Hero;
+    public void ReceiveHit(float amount, BaseHero sourceHero, DamageType type)
+    {
+        if (sourceHero != null) TakeDamageFrom(sourceHero, amount, type);
+        else ApplyDamage(amount, null, type);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  TEAMS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public NeonTeam Team => (NeonTeam)teamId.Value;
+    public bool IsDead => currentHP.Value <= 0f;
+
+    /// <summary>True for a living hero on the other team. Never true for yourself.</summary>
+    public bool IsEnemy(BaseHero other)
+    {
+        if (other == null || other == this || other.IsDead) return false;
+        if (Team != NeonTeam.None && other.Team != NeonTeam.None) return Team != other.Team;
+        // Fallback for test scenes with no TeamManager: different owner = enemy
+        return other.OwnerClientId != OwnerClientId;
+    }
+
+    /// <summary>True for yourself and for living heroes on your team.</summary>
+    public bool IsAlly(BaseHero other)
+    {
+        if (other == null) return false;
+        if (other == this) return true;
+        if (other.IsDead) return false;
+        if (Team != NeonTeam.None && other.Team != NeonTeam.None) return Team == other.Team;
+        return other.OwnerClientId == OwnerClientId;
+    }
+
+    /// <summary>Server only — set by TeamManager when teams are assigned or a bot is spawned.</summary>
+    public void ServerSetTeam(NeonTeam team)
+    {
+        if (IsServer) teamId.Value = (int)team;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  DAMAGE
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Hero-to-hero damage. Server only. Use this from ability code.</summary>
+    public void TakeDamageFrom(BaseHero source, float amount, DamageType type = DamageType.Physical)
+    {
+        if (source != null && !source.IsEnemy(this)) return;   // no friendly fire
+        ApplyDamage(amount, source, type);
+    }
+
+    /// <summary>Environmental / structure / minion damage with no hero attacker. Server only.</summary>
+    public void ApplyDamage(float amount) => ApplyDamage(amount, null, DamageType.Physical);
+
+    /// <summary>Core damage pipeline. Server only.</summary>
+    public virtual void ApplyDamage(float amount, BaseHero source, DamageType type = DamageType.Physical)
+    {
+        if (!IsServer || IsDead || amount <= 0f) return;
+
+        if (type != DamageType.True)
+        {
+            if (corruptionSystem != null) amount *= corruptionSystem.GetIncomingDamageMultiplier();
+            if (corruptionSystem != null) amount *= 1f - corruptionSystem.GetCurrentStageData().damageReductionBonus;
+        }
+        if (source != null && source.corruptionSystem != null) amount *= source.corruptionSystem.GetDamageMultiplier();
+        if (source != null) amount *= 1f + (source.baseAttackDamage + source.bonusAbilityPower) / 300f;
+        if (type == DamageType.Physical) amount *= 100f / (100f + Mathf.Max(0f, armor + BuffStat(BuffType.ArmorBonus) * 100f));
+        if (type == DamageType.Magic)    amount *= 100f / (100f + Mathf.Max(0f, magicResist + BuffStat(BuffType.MagicResistBonus) * 100f));
+
+        // Hero-specific interception: shields, dodges, deflection, cheat-death
+        amount = ModifyIncomingDamage(amount, source, type);
+        if (amount <= 0f) return;
+
+        if (source != null)
+        {
+            lastAttacker   = source;
+            lastAttackTime = Time.time;
+            recentAttackers[source] = Time.time;
+        }
+
+        currentHP.Value = Mathf.Max(0f, currentHP.Value - amount);
+        OnDamaged(amount, source);
+        ServerDamaged?.Invoke(amount, source);
+
+        if (currentHP.Value <= 0f) Die();
+    }
+
+    /// <summary>Kept for older scripts and clients. Prefer TakeDamageFrom on the server.</summary>
+    [ServerRpc(RequireOwnership = false)]
+    public void TakeDamageServerRpc(float amount) => ApplyDamage(amount, null, DamageType.Physical);
+
+    /// <summary>
+    /// Override to intercept damage before it lands: shields absorb, dodges return 0,
+    /// deflection scales it down. Return the damage that should actually hit HP.
+    /// </summary>
+    protected virtual float ModifyIncomingDamage(float amount, BaseHero source, DamageType type) => amount;
+
+    /// <summary>Hook for heroes that react to being hit (Baddie Bratty's grief, shields, etc).</summary>
+    protected virtual void OnDamaged(float amount, BaseHero source) { }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  HEALING / MANA
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public void Heal(float amount)
+    {
+        if (!IsServer || IsDead || amount <= 0f) return;
+        float mult = buffManager != null ? buffManager.GetHealingMultiplier() : 1f;
+        currentHP.Value = Mathf.Min(currentHP.Value + amount * mult, maxHP.Value);
+    }
+
+    public void RestoreMana(float amount)
+    {
+        if (!IsServer || amount <= 0f) return;
+        currentMP.Value = Mathf.Min(currentMP.Value + amount, maxMP.Value);
+    }
+
+    /// <summary>Server: checks mana and spends it. Returns false if there is not enough.</summary>
+    public bool TrySpendMana(float cost)
+    {
+        if (!IsServer || currentMP.Value < cost) return false;
+        currentMP.Value -= cost;
+        return true;
+    }
+
+    /// <summary>Scaled frame time for cooldown timers — cooldown reduction makes timers tick faster (capped at 40%).</summary>
+    public float CooldownDelta => Time.deltaTime / Mathf.Max(0.6f, 1f - BuffStat(BuffType.CooldownReduction));
+
+    private float BuffStat(BuffType t) => buffManager != null ? buffManager.GetTotal(t) : 0f;
+
+    /// <summary>Outgoing multiplier from buffs (Cathedral Empowerment, Lullaby, etc). Corruption is applied in the damage pipeline.</summary>
+    protected float GetDamageMultiplier() => buffManager != null ? buffManager.GetDamageMultiplier() : 1f;
+
+    /// <summary>Damage multiplier from buffs + corruption, for heroes that scale their own numbers.</summary>
+    public float OutgoingDamageMultiplier => buffManager != null ? buffManager.GetDamageMultiplier() : 1f;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  ABILITIES
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Override in every hero. Runs on the SERVER (called from CastAbilityServerRpc
+    /// or directly on host/server). slot: 0=Q 1=W 2=E 3=R.
+    /// </summary>
+    public virtual void CastAbility(int slot, Vector3 targetPosition) { }
+
+    /// <summary>Owner → server. The only RPC an ability button press needs.</summary>
+    [ServerRpc]
+    public void CastAbilityServerRpc(int slot, Vector3 targetPosition)
+    {
+        if (IsDead || slot < 0 || slot > 3) return;
+        if (statusEffects != null && !statusEffects.CanCastAbilities()) return;
+
+        // Anti-cheat: clamp the target to a sane distance from the caster
+        Vector3 offset = targetPosition - transform.position;
+        if (offset.magnitude > 30f) targetPosition = transform.position + offset.normalized * 30f;
+
+        CastAbility(slot, targetPosition);
+    }
+
+    /// <summary>Remaining cooldown fraction 0..1 for the HUD. Heroes override to expose their timers.</summary>
+    public virtual float GetCooldownRatio(int slot) => 0f;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  MOVEMENT (server-authoritative)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Owner sends joystick input ~20 times a second. Server moves the hero.</summary>
+    [ServerRpc(Delivery = RpcDelivery.Unreliable)]
+    public void SubmitMoveInputServerRpc(Vector2 input)
+    {
+        serverMoveInput = input.sqrMagnitude > 1f ? input.normalized : input;
+    }
+
+    /// <summary>Host/server player sets input directly without an RPC.</summary>
+    public void SetMoveInputLocal(Vector2 input)
+    {
+        if (IsServer) serverMoveInput = input.sqrMagnitude > 1f ? input.normalized : input;
+    }
+
+    private void ApplyServerMovement(float dt)
+    {
+        if (controller == null) return;
+
+        float statusMult = statusEffects != null ? statusEffects.GetMoveSpeedMultiplier() : 1f;
+        float buffMult   = buffManager   != null ? buffManager.GetMoveSpeedMultiplier()   : 1f;
+
+        Vector3 dir;
+        if (statusEffects != null && statusEffects.isCharmed.Value)
+            dir = statusEffects.GetCharmMoveDirection();
+        else
+            dir = new Vector3(serverMoveInput.x, 0f, serverMoveInput.y);
+
+        Vector3 motion = Vector3.zero;
+        if (statusMult > 0f && dir.sqrMagnitude > 0.01f)
+        {
+            motion = dir.normalized * moveSpeed * statusMult * Mathf.Max(0.1f, buffMult) * dt;
+            transform.forward = dir.normalized;
+        }
+        if (!controller.isGrounded) motion += Vector3.down * 9.8f * dt;
+        if (motion != Vector3.zero) controller.Move(motion);
+    }
+
+    /// <summary>Instantly moves the hero. Server only. Safe with CharacterController and NetworkTransform.</summary>
+    public void TeleportTo(Vector3 position)
+    {
+        if (!IsServer) return;
+        if (controller != null) controller.enabled = false;
+        var nt = GetComponent<Unity.Netcode.Components.NetworkTransform>();
+        if (nt != null) nt.Teleport(position, transform.rotation, transform.localScale);
+        else transform.position = position;
+        if (controller != null) controller.enabled = true;
+    }
+
+    /// <summary>Server: pushes this hero by an offset (knockback / pull) respecting walls.</summary>
+    public void Displace(Vector3 offset)
+    {
+        if (!IsServer || controller == null) return;
+        controller.Move(offset);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  LEVELING
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public float XpToNextLevel => baseXpToLevel + (level.Value - 1) * 100f;
+
+    /// <summary>Server: grant experience (minions, camps, takedowns, objectives).</summary>
+    public void AddXP(float amount)
+    {
+        if (!IsServer || amount <= 0f || level.Value >= MaxLevel) return;
+        xp.Value += amount;
+        while (level.Value < MaxLevel && xp.Value >= XpToNextLevel)
+        {
+            xp.Value -= XpToNextLevel;
+            level.Value++;
+            OnLevelUp();
+            LevelUpClientRpc(level.Value);
+        }
+    }
+
+    /// <summary>Server: stat growth. Heroes override to scale their own numbers, and call base.</summary>
+    protected virtual void OnLevelUp()
+    {
+        maxHP.Value     += hpPerLevel;
+        currentHP.Value  = Mathf.Min(currentHP.Value + hpPerLevel, maxHP.Value);
+        maxMP.Value     += mpPerLevel;
+        currentMP.Value  = Mathf.Min(currentMP.Value + mpPerLevel, maxMP.Value);
+    }
+
+    [ClientRpc]
+    private void LevelUpClientRpc(int newLevel)
+    {
+        if (IsOwner) HUDManager.PostToast($"LEVEL {newLevel}");
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  DEATH
+    // ─────────────────────────────────────────────────────────────────────────
+
+    protected virtual void Die()
+    {
+        if (!IsServer) return;
+
+        BaseHero killer = (lastAttacker != null && Time.time - lastAttackTime <= assistWindow) ? lastAttacker : null;
+
+        if (killer != null)
+        {
+            killer.GetComponent<NeonCurrency>()?.OnPlayerKill();
+            killer.AddXP(120f + level.Value * 20f);
+            foreach (var kv in recentAttackers)
+            {
+                if (kv.Key == null || kv.Key == killer) continue;
+                if (Time.time - kv.Value <= assistWindow)
+                {
+                    kv.Key.GetComponent<NeonCurrency>()?.OnPlayerAssist();
+                    kv.Key.AddXP(60f + level.Value * 10f);
+                }
+            }
+        }
+        recentAttackers.Clear();
+        serverMoveInput = Vector2.zero;
+        attackHeld = false;
+
+        ServerDied?.Invoke(killer);
+        KillFeedClientRpc(heroDisplayName, killer != null ? killer.heroDisplayName : "The Strip");
+
+        respawnSystem?.TriggerDeath();
+    }
+
+    [ClientRpc]
+    private void KillFeedClientRpc(string victim, string killer)
+    {
+        HUDManager.PostKillFeed(killer, victim);
+    }
+
+    /// <summary>Server: full reset after respawn.</summary>
+    public virtual void OnRespawned()
+    {
+        if (!IsServer) return;
+        currentHP.Value = maxHP.Value;
+        currentMP.Value = maxMP.Value;
+        lastAttacker = null;
+        statusEffects?.Cleanse();
+    }
+}

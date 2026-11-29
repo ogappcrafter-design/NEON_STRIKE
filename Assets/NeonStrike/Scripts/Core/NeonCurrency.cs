@@ -1,0 +1,133 @@
+// Assets/Scripts/Core/NeonCurrency.cs
+// Neon Strike — Neon Currency System
+// "Neon" replaces gold. Every Neon acquisition is lore-significant STRIKE energy.
+// Handles passive income, surge bonus for losing teams, and spending.
+
+using UnityEngine;
+using Unity.Netcode;
+using System.Collections;
+
+[RequireComponent(typeof(BaseHero))]
+public class NeonCurrency : NetworkBehaviour
+{
+    // ── Networked State ──────────────────────────────────────────────────────
+
+    public NetworkVariable<float> neon = new NetworkVariable<float>(
+        0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+    // ── Passive Income Settings ──────────────────────────────────────────────
+
+    [Header("Passive Income (Corruption Spikes)")]
+    public float passiveIncomePerSecond    = 2.5f;
+    public float zoneControlIncomeBonus    = 0.5f;   // when controlling Data Nodes etc.
+
+    [Header("Kill Rewards")]
+    public float minionKillReward          = 20f;
+    public float lastHitBonusReward        = 8f;
+    public float playerKillReward          = 150f;
+    public float playerAssistReward        = 50f;
+
+    [Header("Objective Rewards")]
+    public float towerKillReward           = 200f;
+    public float nexusKillReward           = 500f;
+    public float cathedralSignalReward     = 300f;
+
+    [Header("The Surge — Comeback Mechanic")]
+    [Tooltip("Multiplier applied to ALL Neon income when team is significantly behind")]
+    public float surgeIncomeMultiplier     = 1.5f;
+    [HideInInspector] public bool isSurging = false;   // set by TeamManager
+
+    // ── Private ──────────────────────────────────────────────────────────────
+
+    private float passiveTimer;
+    private bool  zoneControlActive;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  LIFECYCLE
+    // ─────────────────────────────────────────────────────────────────────────
+
+    void Update()
+    {
+        if (!IsServer) return;
+        HandlePassiveIncome();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  PUBLIC API
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Award Neon — applies surge multiplier if active.</summary>
+    public void AwardNeon(float amount)
+    {
+        if (!IsServer) return;
+        if (isSurging) amount *= surgeIncomeMultiplier;
+        neon.Value += amount;
+    }
+
+    [ServerRpc] public void AwardNeonServerRpc(float amount) => AwardNeon(amount);
+
+    /// <summary>Attempt to spend Neon. Returns true if successful.</summary>
+    public bool SpendNeon(float amount)
+    {
+        if (!IsServer) return false;
+        if (neon.Value < amount) return false;
+        neon.Value -= amount;
+        return true;
+    }
+
+    [ServerRpc]
+    public void SpendNeonServerRpc(float amount, ServerRpcParams rpcParams = default)
+    {
+        SpendNeon(amount);
+    }
+
+    public void OnMinionKill(bool isLastHit)
+    {
+        float reward = minionKillReward + (isLastHit ? lastHitBonusReward : 0f);
+        AwardNeon(reward);
+        // Also award corruption points
+        GetComponent<CorruptionSystem>()?.AddCorruptionPoints(15f);
+    }
+
+    public void OnPlayerKill()
+    {
+        AwardNeon(playerKillReward);
+        GetComponent<CorruptionSystem>()?.AddCorruptionPoints(60f);
+    }
+
+    public void OnPlayerAssist()
+    {
+        AwardNeon(playerAssistReward);
+        GetComponent<CorruptionSystem>()?.AddCorruptionPoints(25f);
+    }
+
+    public void OnTowerDestroyed()
+    {
+        AwardNeon(towerKillReward);
+        GetComponent<CorruptionSystem>()?.AddCorruptionPoints(80f);
+    }
+
+    public void OnCathedralSignalKill()
+    {
+        AwardNeon(cathedralSignalReward);
+        GetComponent<CorruptionSystem>()?.AddCorruptionPoints(120f);
+    }
+
+    public void SetZoneControl(bool active) => zoneControlActive = active;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  INTERNAL
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private void HandlePassiveIncome()
+    {
+        passiveTimer += Time.deltaTime;
+        if (passiveTimer >= 1f)
+        {
+            passiveTimer = 0f;
+            float income = passiveIncomePerSecond;
+            if (zoneControlActive) income += zoneControlIncomeBonus;
+            AwardNeon(income);
+        }
+    }
+}

@@ -1,0 +1,104 @@
+name: Build Android APK
+
+# Builds a phone-installable APK of NEON STRIKE on GitHub's servers.
+# No computer needed. Needs two repository secrets (Settings > Secrets and
+# variables > Actions):
+#   UNITY_EMAIL     the email you log into Unity with
+#   UNITY_PASSWORD  your Unity password
+# Then every push to the phone-build branch builds a fresh APK.
+# Download it from the run page under "Artifacts".
+
+on:
+  push:
+    branches: [phone-build]
+  workflow_dispatch:
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          E: ${{ secrets.UNITY_EMAIL }}
+          P: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -n "$E" ] && [ -n "$P" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::UNITY_EMAIL / UNITY_PASSWORD secrets are not set yet, so the build was skipped. See PHONE_BUILD.md."
+          fi
+
+  build:
+    needs: guard
+    if: needs.guard.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Free disk space (Unity + Android tools are huge)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+
+      - name: Cache Library (makes later builds much faster)
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-Android-
+
+      - name: Install Unity 2022.3 + Android module
+        uses: buildalon/unity-setup@v2
+        with:
+          build-targets: Android
+
+      - name: Activate free Personal license
+        uses: buildalon/activate-unity-license@v2
+        with:
+          license: 'Personal'
+          username: ${{ secrets.UNITY_EMAIL }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Generate the game and build the APK
+        uses: buildalon/unity-action@v3
+        with:
+          build-target: Android
+          log-name: NeonStrike-Android
+          args: >-
+            -quit -batchmode -nographics
+            -executeMethod CIBuild.BuildAndroid
+            -customBuildPath ${{ github.workspace }}/build/Android/NeonStrike.apk
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeonStrike-APK
+          path: build/Android/*.apk
+          retention-days: 14
+
+      - name: Upload Unity logs (for debugging)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-logs
+          path: |
+            ${{ github.workspace }}/Logs/**
+            ${{ runner.temp }}/**/*.log
+            ~/**/*NeonStrike-Android*.log
+          if-no-files-found: ignore
+          retention-days: 7

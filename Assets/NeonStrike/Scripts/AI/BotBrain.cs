@@ -1,0 +1,117 @@
+// Assets/NeonStrike/Scripts/AI/BotBrain.cs
+// Neon Strike — simple server-side hero bot. Good enough to test every hero solo
+// and to fill empty slots. Not meant to be smart; meant to be honest:
+// it pushes its lane, fights what it sees, uses its kit, and runs home when low.
+
+using UnityEngine;
+
+public class BotBrain : MonoBehaviour
+{
+    [Header("Behaviour")]
+    public float thinkInterval   = 0.25f;
+    public float aggroRange      = 9f;
+    public float castRange       = 7f;
+    public float retreatHpPct    = 0.25f;
+    public float recoverHpPct    = 0.85f;
+    [Tooltip("Seconds between ability attempts")]
+    public float castInterval    = 1.6f;
+
+    private BaseHero   hero;
+    private LaneID     lane;
+    private Transform[] laneWaypoints;
+    private int        waypointIndex;
+    private float      thinkTimer, nextCast;
+    private bool       retreating;
+
+    public void Init(BaseHero h, LaneID assignedLane)
+    {
+        hero = h;
+        lane = assignedLane;
+        foreach (var spawner in FindObjectsOfType<MinionSpawner>())
+        {
+            if (spawner.team != hero.Team) continue;
+            foreach (var l in spawner.lanes) if (l.lane == lane) laneWaypoints = l.waypoints;
+        }
+    }
+
+    void Update()
+    {
+        if (hero == null || !hero.IsServer) return;
+        if (hero.IsDead) { hero.SetMoveInputLocal(Vector2.zero); retreating = false; waypointIndex = 0; return; }
+
+        thinkTimer -= Time.deltaTime;
+        if (thinkTimer > 0f) return;
+        thinkTimer = thinkInterval;
+
+        float hpPct = hero.maxHP.Value > 0f ? hero.currentHP.Value / hero.maxHP.Value : 1f;
+        if (hpPct < retreatHpPct) retreating = true;
+        if (retreating && hpPct > recoverHpPct) retreating = false;
+
+        if (retreating) { Retreat(); return; }
+
+        var enemyHero = Targeting.FindTarget(transform.position, aggroRange, hero.Team, hero, TargetKind.Hero) as BaseHero;
+        if (enemyHero != null)
+        {
+            Fight(enemyHero);
+            return;
+        }
+
+        var other = Targeting.FindTarget(transform.position, aggroRange, hero.Team, hero,
+            TargetKind.Minion, TargetKind.Structure, TargetKind.Nexus);
+        if (other != null)
+        {
+            if (!hero.TryBasicAttack()) MoveToward(other.TargetTransform.position);
+            else hero.SetMoveInputLocal(Vector2.zero);
+            return;
+        }
+
+        PushLane();
+    }
+
+    void Fight(BaseHero enemy)
+    {
+        float dist = Vector3.Distance(transform.position, enemy.transform.position);
+        if (Time.time >= nextCast && dist <= castRange)
+        {
+            nextCast = Time.time + castInterval * Random.Range(0.8f, 1.3f);
+            int slot = PickSlot();
+            if (slot >= 0) hero.CastAbility(slot, enemy.transform.position);
+        }
+        if (dist > hero.attackRange) MoveToward(enemy.transform.position);
+        else { hero.SetMoveInputLocal(Vector2.zero); hero.TryBasicAttack(); }
+    }
+
+    int PickSlot()
+    {
+        // Prefer the ultimate when the enemy is in range, otherwise any ready basic ability
+        if (hero.GetCooldownRatio(3) <= 0f && Random.value < 0.35f) return 3;
+        int start = Random.Range(0, 3);
+        for (int i = 0; i < 3; i++) { int s = (start + i) % 3; if (hero.GetCooldownRatio(s) <= 0f) return s; }
+        return Random.Range(0, 3);   // heroes without HUD timers: just try
+    }
+
+    void PushLane()
+    {
+        if (laneWaypoints == null || laneWaypoints.Length == 0) { hero.SetMoveInputLocal(Vector2.zero); return; }
+        waypointIndex = Mathf.Clamp(waypointIndex, 0, laneWaypoints.Length - 1);
+        Vector3 wp = laneWaypoints[waypointIndex].position;
+        if (Vector3.Distance(Flat(transform.position), Flat(wp)) < 2f && waypointIndex < laneWaypoints.Length - 1) waypointIndex++;
+        MoveToward(wp);
+    }
+
+    void Retreat()
+    {
+        Transform home = TeamManager.Instance != null ? TeamManager.Instance.GetSpawnPoint(hero.Team) : null;
+        if (home == null) { hero.SetMoveInputLocal(Vector2.zero); return; }
+        waypointIndex = 0;
+        MoveToward(home.position);
+    }
+
+    void MoveToward(Vector3 p)
+    {
+        Vector3 d = p - transform.position; d.y = 0f;
+        hero.SetMoveInputLocal(d.sqrMagnitude > 0.25f ? new Vector2(d.x, d.z).normalized : Vector2.zero);
+    }
+
+    static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+}

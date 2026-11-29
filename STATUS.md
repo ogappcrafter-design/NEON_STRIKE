@@ -1,0 +1,68 @@
+# NEON STRIKE — Build Status (Nov 28, 2026)
+
+## Bottom line
+**The whole codebase compiles with zero errors**, checked against a stand-in for Unity 2022 + Netcode
+for GameObjects (100 game scripts + the editor tool, ~19,800 lines, all 50 heroes). It also passes a Netcode
+rules check on all 214 network calls. This is the first time this code has ever been compiled.
+
+**Compiling ≠ playtested.** Nobody has pressed Play yet, because there's no Unity here. Expect a round
+of feel/balance bugs on laptop day. Compile errors and network-rule violations should be gone.
+
+---
+
+## What's in the zip
+
+| Folder | What |
+|---|---|
+| `Scripts/Hero` | BaseHero (canonical), HeroController, StatusEffectSystem, CorruptionSystem, AbilitySystem |
+| `Scripts/Heroes` | **50 heroes, one file each** + 21 ability-data assets + support scripts (Grief Meter, Sentry Turret, Wall Run, Windbreaker) |
+| `Scripts/Core` | TeamManager, GameManager, RespawnSystem, NeonCurrency, MatchSpawner (hero select + bots), Camera, Joystick, Projectiles |
+| `Scripts/AI` | **Minion + MinionSpawner** (new), **BotBrain** (new) |
+| `Scripts/Combat` | Targeting: one system so heroes, minions, towers, nexus, camps and Cathedral can all hit each other |
+| `Scripts/Objectives` | Structural Nodes, Nexus, Jungle Camps, Cathedral Signal, Lullaby / Kuro / Nana / Data Node / Supply Drop |
+| `Scripts/Systems` | BuffManager, **ItemDatabase (20-item Black Market)**, Shop, Prenatal STRIKE system |
+| `Scripts/UI` | HUD, touch controls (tap = quick cast, drag = aim, hold = attack), launcher, screen effects |
+| `Scripts/Audio` | **MusicManager**: 3-state adaptive score, bar-synced |
+| `Scripts/Editor` | **NeonStrikeSetup**: one click builds the entire playable greybox |
+
+---
+
+## Real bugs fixed (these would have broken the game)
+
+1. **Teams were never used.** Every hero checked "different *player*" instead of "different *team*". Heals hit enemies, AoE hit teammates. Rewired 169 checks to `IsEnemy()` / `IsAlly()`.
+2. **Hosting would break abilities.** 101 ability methods were Server RPCs that require ownership. When the host runs a match, every remote player's abilities would throw "Only the owner can invoke…". Abilities now go through one `CastAbilityServerRpc`.
+3. **No kill credit.** 192 damage calls didn't say who dealt them, so kills paid no Neon and no XP. Now they all credit the attacker.
+4. **Overlapping stuns/roots cancelled early.** A 1 s stun ending would wipe a 2 s stun. Rewrote StatusEffectSystem with expiry timers.
+5. **3 competing BaseHero versions + an unsaved 4th** that the newer heroes expected (leveling, damage types, abilityPower, teamId). Merged into one.
+6. **Echo Null's ultimate and Nine's dice wouldn't compile** (illegal `return`/`yield` inside the wrong method types).
+7. **Nine's "near death"** only triggered at *exactly* ≤1 HP left, so it almost never fired. It's now a real once-per-life cheat death.
+8. **Baddie Bratty / Widow Eight / Naught / Void / Nine damage intercepts** were dead code (methods that hid the real one and were never called). They now use a proper `ModifyIncomingDamage` hook.
+9. **Shop purchases added corruption *points* instead of Corruption *Debt***, so The Break could never trigger from items.
+10. **Respawn teleport didn't work** (it moved the transform under an active CharacterController, which snaps it back).
+11. **Towers ignored minions**, and minions only attacked heroes (no towers, no nexus). Both rebuilt.
+12. **Movement wasn't synced to other players at all.** Now it's server-authoritative input + NetworkTransform.
+13. Squashed lines from PDF copies (Pockets, Sunday, Nana Blessed, Nine data) repaired.
+
+## New systems (didn't exist before)
+Hero leveling 1–18 + XP · basic attacks · armor / magic resist / cooldown reduction · lane minions + waves ·
+tower ramp-up on divers · Structural Node → minion empowerment · hero select + spawning · bots ·
+kill feed + toasts · blind/damage screen effects · 20-item Black Market · adaptive music · one-click setup.
+
+---
+
+## Known gaps (honest list)
+
+- **Not playtested.** Numbers are first-pass. Expect "this hero is broken strong / useless" moments.
+- **Greybox only.** Capsules and cubes until 3D models exist.
+- **No ability VFX/SFX yet.** Every ability has a ClientRpc hook marked `/* hook */` where effects go.
+- **Online = same Wi-Fi only** until Unity Relay/Lobby is added (one focused session).
+- **Projectile/trap/turret slots** (e.g. Widget's sentry, Pockets' traps) get a generic projectile so nothing silently fails. Proper prefabs come with art.
+- **Bot kills on towers/camps credit the host's Neon**, because bots are server-owned. Cosmetic for testing; fix with real matchmaking.
+- **No client-side prediction yet.** The host feels instant; remote players feel their ping. That's fine for testing, and it's the next networking task before launch.
+- **Casimir's W permanently shrinks enemy max HP and stacks**: probably unintended, needs a design call.
+
+## What Claude can't do from here
+- Run Unity (press Play, build APK/AAB). → **You, on laptop day** (see LAPTOP_DAY.md)
+- Make 3D models / rigs / animations. → Meshy / Tripo + Mixamo, or a freelance modeler
+- Create accounts (Unity, Unity Gaming Services, Play Console). → You
+- Music. → You (already doing it)

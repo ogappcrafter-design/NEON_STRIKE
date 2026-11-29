@@ -1,0 +1,172 @@
+// Assets/NeonStrike/Scripts/AI/Minion.cs
+// Neon Strike — lane minion (replaces MinionAI.cs and TowerAI.cs)
+//
+// • Belongs to a team and marches its lane's waypoints toward the enemy base.
+// • Priority: enemy minions → enemy heroes → Structural Nodes → Nexus.
+// • Last hit by a hero pays Neon + XP; nearby enemy heroes share XP.
+// • Structural Node destruction empowers the attacking team's minions (Empower()).
+//
+// Prefab needs: NetworkObject, NetworkTransform, NavMeshAgent, CapsuleCollider, this.
+
+using UnityEngine;
+using UnityEngine.AI;
+using Unity.Netcode;
+
+public enum MinionType { Melee, Ranged, Siege }
+
+[RequireComponent(typeof(NavMeshAgent))]
+public class Minion : NetworkBehaviour, ITargetable
+{
+    [Header("Stats")]
+    public MinionType type = MinionType.Melee;
+    public float maxHealth      = 450f;
+    public float attackDamage   = 14f;
+    public float attackRange    = 1.8f;
+    public float attackCooldown = 1.2f;
+    public float sightRange     = 7f;
+    [Tooltip("Damage multiplier vs Structural Nodes / Nexus")]
+    public float structureDamageMult = 1f;
+
+    [Header("Rewards")]
+    public float neonOnLastHit = 20f;
+    public float xpReward      = 60f;
+    public float xpShareRadius = 12f;
+
+    [Header("Visual")]
+    public Renderer[] teamTintRenderers;
+    public Color architectureTint = new Color(0.55f, 0.85f, 1f);
+    public Color stripTint        = new Color(1f, 0.18f, 0.6f);
+
+    public NetworkVariable<float> health  = new NetworkVariable<float>(450f);
+    public NetworkVariable<int>   teamNet = new NetworkVariable<int>(0);
+
+    private NavMeshAgent agent;
+    private Transform[]  waypoints;
+    private int          waypointIndex;
+    private ITargetable  target;
+    private float        nextAttack;
+    private float        retargetTimer;
+    private BaseHero     lastHeroHit;
+
+    // ── ITargetable ──────────────────────────────────────────────────────────
+    public NeonTeam   TargetTeam      => (NeonTeam)teamNet.Value;
+    public bool       IsTargetAlive   => IsSpawned && health.Value > 0f;
+    public Transform  TargetTransform => transform;
+    public TargetKind Kind            => TargetKind.Minion;
+
+    void Awake() { agent = GetComponent<NavMeshAgent>(); }
+
+    /// <summary>Server: call right after Instantiate, before Spawn.</summary>
+    public void Init(NeonTeam team, Transform[] laneWaypoints, float hpBonus, float damageBonus)
+    {
+        teamNet.Value = (int)team;
+        waypoints     = laneWaypoints;
+        health.Value  = maxHealth + hpBonus;
+        attackDamage += damageBonus;
+    }
+
+    public override void OnNetworkSpawn()
+    {
+        ApplyTint();
+        teamNet.OnValueChanged += (a, b) => ApplyTint();
+        if (!IsServer) { if (agent != null) agent.enabled = false; return; }
+        agent.stoppingDistance = attackRange * 0.9f;
+        waypointIndex = 0;
+        MoveToWaypoint();
+    }
+
+    void ApplyTint()
+    {
+        if (teamTintRenderers == null) return;
+        Color c = TargetTeam == NeonTeam.Architecture ? architectureTint : stripTint;
+        foreach (var r in teamTintRenderers) if (r != null) r.material.color = c;
+    }
+
+    void Update()
+    {
+        if (!IsServer || !IsTargetAlive) return;
+
+        retargetTimer -= Time.deltaTime;
+        if (target == null || !target.IsTargetAlive || retargetTimer <= 0f || OutOfSight(target))
+        {
+            target = Targeting.FindTarget(transform.position, sightRange, TargetTeam, this,
+                TargetKind.Minion, TargetKind.Hero, TargetKind.Structure, TargetKind.Nexus);
+            retargetTimer = 0.5f;
+        }
+
+        if (target != null)
+        {
+            float dist = Vector3.Distance(transform.position, target.TargetTransform.position);
+            if (dist > attackRange)
+            {
+                agent.isStopped = false;
+                agent.SetDestination(target.TargetTransform.position);
+            }
+            else
+            {
+                agent.isStopped = true;
+                Vector3 look = target.TargetTransform.position - transform.position; look.y = 0f;
+                if (look.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(look);
+                if (Time.time >= nextAttack)
+                {
+                    nextAttack = Time.time + attackCooldown;
+                    float dmg = attackDamage;
+                    if (target.Kind == TargetKind.Structure || target.Kind == TargetKind.Nexus) dmg *= structureDamageMult;
+                    Targeting.Hit(target, dmg, null);
+                    AttackVisualClientRpc(target.TargetTransform.position);
+                }
+            }
+        }
+        else
+        {
+            agent.isStopped = false;
+            if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.5f) { waypointIndex++; MoveToWaypoint(); }
+        }
+    }
+
+    bool OutOfSight(ITargetable t) => (t.TargetTransform.position - transform.position).sqrMagnitude > sightRange * sightRange * 1.5f;
+
+    void MoveToWaypoint()
+    {
+        if (waypoints == null || waypoints.Length == 0) return;
+        waypointIndex = Mathf.Clamp(waypointIndex, 0, waypoints.Length - 1);
+        if (waypoints[waypointIndex] != null) agent.SetDestination(waypoints[waypointIndex].position);
+    }
+
+    /// <summary>Server: Structural Node destroyed in this minion's favor.</summary>
+    public void Empower(float hp, float dmg)
+    {
+        if (!IsServer) return;
+        health.Value += hp;
+        attackDamage += dmg;
+    }
+
+    // ── Damage ───────────────────────────────────────────────────────────────
+    public void ReceiveHit(float amount, BaseHero sourceHero, DamageType dmgType)
+    {
+        if (!IsServer || !IsTargetAlive) return;
+        if (sourceHero != null) lastHeroHit = sourceHero;
+        health.Value = Mathf.Max(0f, health.Value - amount);
+        if (health.Value <= 0f) Die(sourceHero);
+    }
+
+    void Die(BaseHero killer)
+    {
+        if (killer != null)
+        {
+            killer.GetComponent<NeonCurrency>()?.OnMinionKill(true);
+            killer.AddXP(xpReward);
+        }
+        // XP share to enemy heroes nearby (no Neon — last hits matter)
+        foreach (var col in Physics.OverlapSphere(transform.position, xpShareRadius))
+        {
+            var h = col.GetComponent<BaseHero>();
+            if (h != null && h != killer && !h.IsDead && h.Team != TargetTeam) h.AddXP(xpReward * 0.6f);
+        }
+        DeathVisualClientRpc();
+        NetworkObject.Despawn(true);
+    }
+
+    [ClientRpc] void AttackVisualClientRpc(Vector3 targetPos) { /* hook: swing / muzzle flash */ }
+    [ClientRpc] void DeathVisualClientRpc() { /* hook: neon burst */ }
+}
