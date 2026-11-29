@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/FitTestData.cs
-// WHO ARE YOU? The Fit Test. 15 questions, weighted personality tags, 50 operatives.
+// WHO ARE YOU? The Fit Test. 15 questions, weighted personality tags, 49 test profiles.
 // Every answer deposits points into tags; every operative has a tag profile;
 // the best match is the highest dot product (same engine as the original test).
 using System.Collections.Generic;
@@ -222,9 +222,6 @@ public static class FitTestData
         new Operative { name = "SHEPHERD", tagline = "He Is Looking For Something He Won't Name", lane = "Dark Mysteries", role = "Support / Tracker", faction = "Cathedral Watch", stage = "Stage 1", color = "#00F0FF",
             desc = "You're looking for something specific and you won't say what it is because naming it makes it feel loseable. You move through the city with direction that looks like wandering to everyone else. You notice things most people walk past. You are patient in a way that suggests you've been waiting a very long time and will wait longer if you have to.",
             tags = new[]{T("grief_silent",3),T("planner",2),T("endurance",2),T("lone_wolf",2),T("guardian_family",2),T("documentation",1)} },
-        new Operative { name = "SABLE", tagline = "She Moves Like A Question Mark", lane = "Dark Mysteries", role = "Assassin / Trickster", faction = "None", stage = "Stage 2", color = "#444455",
-            desc = "You leave rooms exactly the way you entered them — without anyone being entirely sure what happened. This is not an accident. Your allegiance is real. It's just not owed to anyone currently in the room. You have honed the ability to be present and completely unaccountable simultaneously.",
-            tags = new[]{T("lone_wolf",3),T("unknown_variable",3),T("planner",2),T("intellectual",2),T("grief_silent",2),T("survivor",1)} },
         new Operative { name = "STATIC", tagline = "Too Smart For A World This Stupid", lane = "The Babies", role = "Mage / Support", faction = "The Remnants", stage = "Stage 1", color = "#00F0FF",
             desc = "You are processing more than everyone around you, always. This was true before the corruption and it will be true until something stops you. The street raised you. Your mother doesn't know exactly how you've been surviving because you've kept that from her specifically. You fight because the fight is in front of you and you're smart enough to know what happens if nobody does.",
             tags = new[]{T("intellectual",3),T("builder",3),T("grief_silent",2),T("guardian_family",2),T("survivor",3),T("small_but_dangerous",1)} },
