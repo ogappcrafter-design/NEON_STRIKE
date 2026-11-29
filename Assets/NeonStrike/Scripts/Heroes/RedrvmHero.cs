@@ -8,7 +8,7 @@ using System.Collections.Generic;
 // ─────────────────────────────────────────────────────────────────────────────
 public class RedrvmHero : BaseHero
 {
-    [Header("Redrvm Stats")] public float abilityPower = 70f;
+    protected override float StartingAbilityPower => 70f;
     [Header("Q")] public float dropDamage = 65f; public float qCooldown = 7f;
     [Header("W")] public float cageDPS = 40f; public float cageDuration = 2.5f; public float wCooldown = 20f;
     [Header("E")] public float remixDamage = 80f; public float eCooldown = 16f;

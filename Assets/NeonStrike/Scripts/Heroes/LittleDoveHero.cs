@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 35. LITTLE DOVE
 public class LittleDoveHero : BaseHero
 {
-    public float abilityPower = 60f;
+    protected override float StartingAbilityPower => 60f;
     public float gentleHeal = 80f; public float qCooldown = 8f;
     public float findHomeShield = 120f; public float wCooldown = 22f;
     public float eCooldown = 25f;

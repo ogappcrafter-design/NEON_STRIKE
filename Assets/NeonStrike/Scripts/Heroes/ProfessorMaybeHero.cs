@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 48. PROFESSOR MAYBE
 public class ProfessorMaybeHero : BaseHero
 {
-    public float abilityPower = 75f;
+    protected override float StartingAbilityPower => 75f;
     public float theoreticalDamage = 80f; public float qCooldown = 8f;
     public float peerReviewDamage = 65f; public float wCooldown = 20f;
     public float fieldEqDPS = 30f; public float fieldEqHPS = 40f; public float eCooldown = 22f;

@@ -67,6 +67,15 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     [Tooltip("Base ability power. Heroes scale their ability numbers with this; level-ups and items raise it.")]
     public float abilityPower = 50f;
 
+    /// <summary>Each hero's starting ability power. Override this instead of redeclaring abilityPower
+    /// (Unity can't serialize two fields with the same name in one class chain).</summary>
+    protected virtual float StartingAbilityPower => 50f;
+
+    protected virtual void Awake()
+    {
+        abilityPower = StartingAbilityPower;
+    }
+
     [Header("Item Stats (Black Market purchases add to these)")]
     [Tooltip("Flat bonus from items. Each point = +1/300 outgoing ability damage")]
     public float baseAttackDamage   = 0f;

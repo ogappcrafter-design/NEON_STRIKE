@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 26. JERICHO CROSS
 public class JerichoCrossHero : BaseHero
 {
-    public float abilityPower = 60f;
+    protected override float StartingAbilityPower => 60f;
     public float heatWallDamage = 85f; public float qCooldown = 18f;
     public float flashpointDamage = 95f; public float wCooldown = 14f;
     public float eCooldown = 22f;

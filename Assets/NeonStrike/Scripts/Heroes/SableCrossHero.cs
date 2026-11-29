@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 14. SABLE CROSS
 public class SableCrossHero : BaseHero
 {
-    public float abilityPower = 70f;
+    protected override float StartingAbilityPower => 70f;
     public float sanctifyHeal = 65f; public float qCooldown = 10f;
     public float vestmentShield = 150f; public float wCooldown = 15f;
     public float eCooldown = 20f;

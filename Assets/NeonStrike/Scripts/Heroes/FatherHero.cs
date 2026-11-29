@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 40. FATHER
 public class FatherHero : BaseHero
 {
-    public float abilityPower = 65f;
+    protected override float StartingAbilityPower => 65f;
     public float teacherWallDPS = 25f; public float qCooldown = 12f;
     public float goldFracturesDamage = 95f; public float wCooldown = 18f;
     public float rememberHeal = 110f; public float eCooldown = 25f;

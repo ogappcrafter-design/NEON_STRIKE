@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 38. GLORY
 public class GloryHero : BaseHero
 {
-    public float abilityPower = 65f;
+    protected override float StartingAbilityPower => 65f;
     public float rallySpeed = 0.3f; public float qCooldown = 12f;
     public float holdLineDPS = 45f; public float wCooldown = 22f;
     public float captainCallDamage = 55f; public float eCooldown = 25f;

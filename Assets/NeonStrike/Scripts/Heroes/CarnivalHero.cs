@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 22. CARNIVAL
 public class CarnivalHero : BaseHero
 {
-    public float abilityPower = 80f;
+    protected override float StartingAbilityPower => 80f;
     public float distortionDamage = 75f; public float qCooldown = 7f;
     public float gravWellDPS = 55f; public float wCooldown = 20f;
     public float phaseDamage = 90f; public float eCooldown = 18f;

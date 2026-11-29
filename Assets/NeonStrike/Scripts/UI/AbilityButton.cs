@@ -1,30 +1,8 @@
-// Assets/NeonStrike/Scripts/UI/TouchControls.cs
-// Neon Strike — mobile MOBA buttons that talk to YOUR hero (found at runtime).
-//
-// AbilityButton: TAP = quick-cast (auto-aims nearest enemy hero).
-//                DRAG = aim; release to cast where you aimed. Drag back to center to cancel.
-// AttackButton:  HOLD = keep basic-attacking the best target in range.
-
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using Unity.Netcode;
 
-public static class LocalHero
-{
-    private static HeroController cached;
-    public static HeroController Controller
-    {
-        get
-        {
-            if (cached != null) return cached;
-            var nm = NetworkManager.Singleton;
-            if (nm == null || nm.LocalClient == null || nm.LocalClient.PlayerObject == null) return null;
-            cached = nm.LocalClient.PlayerObject.GetComponent<HeroController>();
-            return cached;
-        }
-    }
-}
 
 public class AbilityButton : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
 {
@@ -64,33 +42,5 @@ public class AbilityButton : MonoBehaviour, IPointerDownHandler, IDragHandler, I
         float   t     = Mathf.Clamp01(dragVec.magnitude / 180f);
         Vector3 dir   = (right * dragVec.x + fwd * dragVec.y).normalized;
         hc.CastAbilityAt(slot, hc.transform.position + dir * Mathf.Lerp(2f, maxAimRange, t));
-    }
-}
-
-public class AttackButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
-{
-    public void OnPointerDown(PointerEventData e) => LocalHero.Controller?.OnAttackButton(true);
-    public void OnPointerUp(PointerEventData e)   => LocalHero.Controller?.OnAttackButton(false);
-    void OnDisable() => LocalHero.Controller?.OnAttackButton(false);
-}
-
-/// <summary>
-/// Registers every spawnable prefab with Netcode at startup (heroes, minions, projectiles, turrets).
-/// Host and clients run the same build, so the lists match.
-/// </summary>
-public class NetworkPrefabRegistrar : MonoBehaviour
-{
-    public GameObject[] prefabs;
-
-    void Awake()
-    {
-        var nm = GetComponent<NetworkManager>();
-        if (nm == null || prefabs == null) return;
-        foreach (var p in prefabs)
-        {
-            if (p == null) continue;
-            try { nm.AddNetworkPrefab(p); }
-            catch (System.Exception ex) { Debug.LogWarning($"[Registrar] {p.name}: {ex.Message}"); }
-        }
     }
 }

@@ -8,7 +8,7 @@ using System.Collections.Generic;
 // ─────────────────────────────────────────────────────────────────────────────
 public class VantaHero : BaseHero
 {
-    [Header("Vanta Stats")] public float abilityPower = 65f;
+    protected override float StartingAbilityPower => 65f;
     [Header("Q")] public float shadowStepDamage = 60f; public float qCooldown = 9f;
     [Header("W")] public float persuadeDuration = 1.5f; public float wCooldown = 18f;
     [Header("E")] public float smokeRadius = 4f; public float eCooldown = 22f;

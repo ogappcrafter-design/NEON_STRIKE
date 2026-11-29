@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 20. PATCHES
 public class PatchesHero : BaseHero
 {
-    public float abilityPower = 65f;
+    protected override float StartingAbilityPower => 65f;
     public float qCooldown = 10f;
     public GameObject turretPrefab; public float turretDamage = 40f; public float wCooldown = 22f;
     public float stickerDamage = 65f; public float eCooldown = 14f;

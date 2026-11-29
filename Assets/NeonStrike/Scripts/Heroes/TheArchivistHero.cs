@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 21. THE ARCHIVIST
 public class TheArchivistHero : BaseHero
 {
-    public float abilityPower = 75f;
+    protected override float StartingAbilityPower => 75f;
     public float crossRefDamage = 70f; public float qCooldown = 8f;
     public float redactedDamage = 55f; public float wCooldown = 20f;
     public float filingDamage = 45f; public float eCooldown = 18f;

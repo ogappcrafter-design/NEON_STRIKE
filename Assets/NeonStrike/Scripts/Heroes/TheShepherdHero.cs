@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 32. THE SHEPHERD
 public class TheShepherdHero : BaseHero
 {
-    public float abilityPower = 65f;
+    protected override float StartingAbilityPower => 65f;
     public float qCooldown = 25f;
     public float crookDamage = 75f; public float wCooldown = 16f;
     public float safePassageShield = 130f; public float eCooldown = 20f;

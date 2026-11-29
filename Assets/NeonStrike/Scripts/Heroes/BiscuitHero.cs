@@ -8,8 +8,8 @@ using System.Collections.Generic;
 // ─────────────────────────────────────────────────────────────────────────────
 public class BiscuitHero : BaseHero
 {
+    protected override float StartingAbilityPower => 50f;
     [Header("Biscuit Stats")]
-    public float abilityPower = 50f;
 
     [Header("Q — Sugar Rush")]
     public float sugarRushAttackBonus = 15f;

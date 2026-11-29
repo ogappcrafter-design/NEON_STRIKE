@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 41. SIREN
 public class SirenHero : BaseHero
 {
-    public float abilityPower = 75f;
+    protected override float StartingAbilityPower => 75f;
     public float singDPS = 25f; public float qCooldown = 6f;
     public float theVoiceDamage = 95f; public float wCooldown = 14f;
     public float pullThemDamage = 75f; public float eCooldown = 20f;

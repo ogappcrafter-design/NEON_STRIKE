@@ -8,8 +8,8 @@ using System.Collections.Generic;
 // ─────────────────────────────────────────────────────────────────────────────
 public class MarbleHero : BaseHero
 {
+    protected override float StartingAbilityPower => 65f;
     [Header("Marble Stats")]
-    public float abilityPower = 65f;
 
     [Header("Q — Trick Shot")]
     public float trickShotDamage = 65f;

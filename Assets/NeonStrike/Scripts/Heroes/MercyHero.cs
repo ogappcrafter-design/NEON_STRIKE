@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 17. MERCY
 public class MercyHero : BaseHero
 {
-    public float abilityPower = 60f; public float baseDamage = 65f;
+    protected override float StartingAbilityPower => 60f; public float baseDamage = 65f;
     public float bedsideHPS = 50f;
     public float shotgunDamage = 100f; public float wCooldown = 10f;
     public float triageHeal = 70f; public float eCooldown = 22f;

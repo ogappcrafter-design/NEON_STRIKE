@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // 31. RUIN
 public class RuinHero : BaseHero
 {
-    public float abilityPower = 70f;
+    protected override float StartingAbilityPower => 70f;
     public float pullDamage = 75f; public float qCooldown = 10f;
     public float gravSlamDamage = 105f; public float wCooldown = 14f;
     public float anchorDPS = 28f; public float eCooldown = 20f;
