@@ -2,7 +2,7 @@
 // Neon Strike — hero select → spawn, and bot fill.
 //
 // Flow:
-//   1. NeonLauncher stores the hero you picked (SelectedHeroIndex) and starts Host/Client.
+//   1. FrontEnd stores the hero you picked (SelectedHeroIndex) and starts Host/Client.
 //   2. When your client connects it calls RequestSpawnServerRpc(heroIndex).
 //   3. The server spawns that hero as YOUR player object at your team's fountain.
 //   4. If bots are enabled, the server fills both teams up to teamSize with bot heroes.

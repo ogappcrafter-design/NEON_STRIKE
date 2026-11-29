@@ -667,26 +667,13 @@ public static class NeonStrikeSetup
         hm.respawnTimerText = Label(resp, "RESPAWNING", 60);
         resp.gameObject.SetActive(false);
 
-        // ── Launcher ──
-        var launch = Rect("Launcher", ui, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-        Img(launch, new Color(Base.r, Base.g, Base.b, 0.97f));
-        var title = Label(Rect("Title", launch, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(1400, 180)), "NEON STRIKE", 150);
-        title.color = Cyan; title.fontStyle = FontStyles.Bold;
-        var heroName = Label(Rect("HeroName", launch, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(900, 100)), "HERO", 72);
-        heroName.color = Pink;
-        var prev = Btn(launch, "<", new Vector2(-560, 120), new Vector2(140, 110));
-        var next = Btn(launch, ">", new Vector2(560, 120), new Vector2(140, 110));
-        var solo = Btn(launch, "SOLO VS BOTS", new Vector2(0, -60), new Vector2(620, 120));
-        var host = Btn(launch, "HOST", new Vector2(-170, -210), new Vector2(300, 100));
-        var join = Btn(launch, "JOIN", new Vector2(170, -210), new Vector2(300, 100));
-        var ip   = Input(launch, new Vector2(0, -340), new Vector2(620, 90));
-        var status = Label(Rect("Status", launch, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 80), new Vector2(1400, 60)), "", 28);
-
-        var launcher = launch.gameObject.AddComponent<NeonLauncher>();
-        launcher.launcherPanel = launch.gameObject; launcher.hudRoot = hud.gameObject;
-        launcher.heroNameText = heroName; launcher.prevHeroButton = prev; launcher.nextHeroButton = next;
-        launcher.soloButton = solo; launcher.hostButton = host; launcher.joinButton = join;
-        launcher.ipInput = ip; launcher.statusText = status;
+        // ── Front end: animated title → main menu → game type → hero select ──
+        // Built at runtime by FrontEnd from Resources/FrontEnd (key art + lobby music).
+        var launch = Rect("FrontEnd", ui, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Img(launch, Base);
+        var fe = launch.gameObject.AddComponent<FrontEnd>();
+        fe.hudRoot = hud.gameObject;
+        ConfigureFrontEndAudio();
     }
 
     static RectTransform Rect(string name, RectTransform parent, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size)
@@ -738,6 +725,19 @@ public static class NeonStrikeSetup
         var field = rt.gameObject.AddComponent<TMP_InputField>();
         field.textViewport = rt; field.textComponent = text; field.text = "127.0.0.1";
         return field;
+    }
+
+    /// <summary>Stream the lobby song instead of decompressing all of it into memory.</summary>
+    static void ConfigureFrontEndAudio()
+    {
+        const string path = "Assets/NeonStrike/Resources/FrontEnd/lobby_theme.ogg";
+        if (AssetImporter.GetAtPath(path) is AudioImporter ai)
+        {
+            var settings = ai.defaultSampleSettings;
+            settings.loadType = AudioClipLoadType.Streaming;
+            ai.defaultSampleSettings = settings;
+            ai.SaveAndReimport();
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
