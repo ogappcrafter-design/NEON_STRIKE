@@ -74,7 +74,7 @@ public class HUDManager : MonoBehaviour
     public static void PostKillFeed(string killer, string victim)
     {
         if (instance == null || instance.killFeedText == null) return;
-        instance.killFeed.Enqueue($"<color=#FF2D78>{killer}</color>  ✕  <color=#00F0FF>{victim}</color>");
+        instance.killFeed.Enqueue($"<color=#FF2D78>{killer}</color> killed <color=#00F0FF>{victim}</color>");
         while (instance.killFeed.Count > 4) instance.killFeed.Dequeue();
         instance.killFeedText.text = string.Join("\n", instance.killFeed);
     }
@@ -159,7 +159,7 @@ public class HUDManager : MonoBehaviour
     private void UpdateNeon()
     {
         if (neonText == null || neonCurrency == null) return;
-        neonText.text = $"◈ {Mathf.FloorToInt(neonCurrency.neon.Value)}";
+        neonText.text = $"NEON {Mathf.FloorToInt(neonCurrency.neon.Value)}";
     }
 
     private void UpdateCorruption()

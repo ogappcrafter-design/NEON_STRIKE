@@ -646,7 +646,7 @@ public static class NeonStrikeSetup
         hm.mpBar = Bar(hud, "MP", new Vector2(40, -90), Cyan, out hm.mpText);
         hm.corruptionBar     = Bar(hud, "CORRUPTION", new Vector2(40, -140), Purple, out hm.corruptionStageText);
         hm.corruptionDebtBar = Bar(hud, "DEBT", new Vector2(40, -190), Orange, out _);
-        hm.neonText = Label(Rect("Neon", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(200, -250), new Vector2(320, 50)), "◈ 0", 36);
+        hm.neonText = Label(Rect("Neon", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(200, -250), new Vector2(320, 50)), "NEON 0", 36);
         hm.neonText.color = Gold;
 
         // Top center: clock + team; top-right: kill feed; center: toast
@@ -674,8 +674,8 @@ public static class NeonStrikeSetup
         title.color = Cyan; title.fontStyle = FontStyles.Bold;
         var heroName = Label(Rect("HeroName", launch, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(900, 100)), "HERO", 72);
         heroName.color = Pink;
-        var prev = Btn(launch, "◀", new Vector2(-560, 120), new Vector2(140, 110));
-        var next = Btn(launch, "▶", new Vector2(560, 120), new Vector2(140, 110));
+        var prev = Btn(launch, "<", new Vector2(-560, 120), new Vector2(140, 110));
+        var next = Btn(launch, ">", new Vector2(560, 120), new Vector2(140, 110));
         var solo = Btn(launch, "SOLO VS BOTS", new Vector2(0, -60), new Vector2(620, 120));
         var host = Btn(launch, "HOST", new Vector2(-170, -210), new Vector2(300, 100));
         var join = Btn(launch, "JOIN", new Vector2(170, -210), new Vector2(300, 100));
