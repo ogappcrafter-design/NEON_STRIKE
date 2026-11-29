@@ -64,6 +64,7 @@ jobs:
       - name: Install Unity 2022.3 + Android module
         uses: buildalon/unity-setup@v3
         with:
+          unity-version: 2022.3.62f3
           build-targets: Android
 
       - name: Activate free Personal license
