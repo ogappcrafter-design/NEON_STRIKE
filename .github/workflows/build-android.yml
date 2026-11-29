@@ -61,39 +61,20 @@ jobs:
           key: Library-Android-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
           restore-keys: Library-Android-
 
-      # Unity Hub 4.x moved its install folder; unity-setup still looks in
-      # /opt/unityhub. Install Hub ourselves and point the old path at it.
-      - name: Pre-install Unity Hub (path workaround)
-        run: |
-          wget -qO - https://hub.unity3d.com/linux/keys/public | gpg --dearmor | sudo tee /usr/share/keyrings/Unity_Technologies_ApS.gpg > /dev/null
-          echo "deb [signed-by=/usr/share/keyrings/Unity_Technologies_ApS.gpg] https://hub.unity3d.com/linux/repos/deb stable main" | sudo tee /etc/apt/sources.list.d/unityhub.list
-          sudo apt-get update -q
-          sudo apt-get install -y -q unityhub
-          echo "--- unityhub package files ---"
-          dpkg -L unityhub | grep -iE 'unityhub[^/]*$' | head -20
-          REAL=$(readlink -f "$(command -v unityhub)")
-          echo "unityhub resolves to: $REAL"
-          file "$REAL" || true
-          if [ ! -e /opt/unityhub/unityhub ]; then
-            sudo mkdir -p /opt/unityhub
-            sudo ln -sf "$REAL" /opt/unityhub/unityhub
-          fi
-          ls -la /opt/unityhub/
-
       - name: Install Unity 2022.3 + Android module
-        uses: buildalon/unity-setup@v2
+        uses: buildalon/unity-setup@v3
         with:
           build-targets: Android
 
       - name: Activate free Personal license
-        uses: buildalon/activate-unity-license@v2
+        uses: buildalon/activate-unity-license@v3
         with:
           license: 'Personal'
           username: ${{ secrets.UNITY_EMAIL }}
           password: ${{ secrets.UNITY_PASSWORD }}
 
       - name: Generate the game and build the APK
-        uses: buildalon/unity-action@v3
+        uses: buildalon/unity-action@v4
         with:
           build-target: Android
           log-name: NeonStrike-Android
