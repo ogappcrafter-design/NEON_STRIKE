@@ -31,9 +31,9 @@ public static class AutoRigger
     static readonly int[] Parent = { -1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15 };
 
     /// <summary>Finds a model for this hero, if one has been dropped in.</summary>
-    public static bool TryFindModel(string heroName, out Mesh mesh, out Texture2D texture)
+    public static bool TryFindModel(string heroName, out Mesh mesh, out Texture2D texture, out RigHints hints)
     {
-        mesh = null; texture = null;
+        mesh = null; texture = null; hints = null;
         string dir = $"{ModelRoot}/{heroName}";
         if (!AssetDatabase.IsValidFolder(dir)) return false;
 
@@ -55,14 +55,27 @@ public static class AutoRigger
             texture = AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(guid));
             if (texture != null) break;
         }
+        var json = AssetDatabase.LoadAssetAtPath<TextAsset>($"{dir}/rig.json");
+        if (json != null) hints = JsonUtility.FromJson<RigHints>(json.text);
         return mesh != null;
+    }
+
+    /// <summary>Optional per-model hand-placed joints (normalized model space, 2 m tall unless height says otherwise).</summary>
+    [System.Serializable]
+    public class RigHints
+    {
+        public bool tPose = true;
+        public float limbScale = 1f;     // how far arms/legs swing (robes and heavy armor want less)
+        public float height = 0f;        // in-game height in metres; 0 = default
+        public string[] names;
+        public float[] values;           // x,y,z per name, measured on a 2 m-tall copy of the model
     }
 
     /// <summary>
     /// Builds the rigged model under <paramref name="hero"/> and hides the capsule.
     /// Returns false if the model doesn't look like a T-pose humanoid.
     /// </summary>
-    public static bool Attach(GameObject hero, Mesh source, Texture2D texture, Material fallback, string assetDir)
+    public static bool Attach(GameObject hero, Mesh source, Texture2D texture, Material fallback, string assetDir, RigHints hints = null)
     {
         // ── Normalize: feet on the floor, centered, facing +Z, 2 m tall ──
         var src = source.vertices;
@@ -94,12 +107,26 @@ public static class AutoRigger
         foreach (var v in verts) if (v.y > 0.55f * H && v.y < 0.65f * H) torsoXs.Add(Mathf.Abs(v.x));
         if (torsoXs.Count < 20) return false;
         float torsoHalf = Percentile(torsoXs, 0.95f);
-        foreach (var v in verts) if (Mathf.Abs(v.x) > torsoHalf * 1.6f) { armXs.Add(Mathf.Abs(v.x)); armYs.Add(v.y); }
-        bool tPose = armXs.Count > 50;
-        float armY = tPose ? Percentile(armYs, 0.5f) : 0.8f * H;
-        float handTip = tPose ? Percentile(armXs, 0.995f) : torsoHalf * 2.5f;
+        // T-pose test: arm mass straight out at shoulder height, in the body's plane
+        // (wings and capes sit behind the body and don't count).
+        foreach (var v in verts)
+            if (Mathf.Abs(v.x) > torsoHalf * 1.6f && v.y > 0.65f * H && v.y < 0.92f * H && Mathf.Abs(v.z) < 0.08f * H)
+            { armXs.Add(Mathf.Abs(v.x)); armYs.Add(v.y); }
+        bool tPose = armXs.Count > 60;
+        float armY = tPose ? Percentile(armYs, 0.5f) : 0.80f * H;
+        float handTip = tPose ? Percentile(armXs, 0.995f) : 0f;
         float shoulderX = torsoHalf * 0.85f;
-        if (!tPose) Debug.LogWarning($"[AutoRigger] {hero.name}: arms not found out to the sides; is the model in a T-pose? Rigging anyway.");
+
+        // Arms-down / A-pose: find where each hanging arm is at hip height
+        float ArmDownX(int side)
+        {
+            var xs = new List<float>();
+            foreach (var v in verts)
+                if (v.y > 0.42f * H && v.y < 0.56f * H && Mathf.Sign(v.x) == side && Mathf.Abs(v.x) > torsoHalf * 0.9f && Mathf.Abs(v.z) < 0.12f * H)
+                    xs.Add(v.x);
+            return xs.Count > 20 ? Percentile(xs, 0.5f) : side * torsoHalf * 1.3f;
+        }
+        if (!tPose) Debug.Log($"[AutoRigger] {hero.name}: arms-down pose detected; rigging hanging arms.");
 
         float LegX(float lo, float hi, int side)
         {
@@ -119,14 +146,64 @@ public static class AutoRigger
         J["HeadTop"] = J["Head"] + new Vector3(0, 0.15f * H, 0);
         foreach (var (side, s) in new[] { ("R", 1), ("L", -1) })
         {
-            J["UpperArm." + side] = new Vector3(s * shoulderX, armY, 0);
-            J["Forearm." + side]  = new Vector3(s * (shoulderX + (handTip - shoulderX) * 0.45f), armY, 0);
-            J["Hand." + side]     = new Vector3(s * (shoulderX + (handTip - shoulderX) * 0.82f), armY, 0);
-            J["HandTip." + side]  = new Vector3(s * handTip, armY, 0);
+            if (tPose)
+            {
+                J["UpperArm." + side] = new Vector3(s * shoulderX, armY, 0);
+                J["Forearm." + side]  = new Vector3(s * (shoulderX + (handTip - shoulderX) * 0.45f), armY, 0);
+                J["Hand." + side]     = new Vector3(s * (shoulderX + (handTip - shoulderX) * 0.82f), armY, 0);
+                J["HandTip." + side]  = new Vector3(s * handTip, armY, 0);
+            }
+            else
+            {
+                float handX = ArmDownX(s);
+                J["UpperArm." + side] = new Vector3(s * shoulderX * 1.05f, 0.80f * H, 0);
+                J["Forearm." + side]  = new Vector3(Mathf.Lerp(s * shoulderX * 1.05f, handX, 0.5f), 0.63f * H, 0);
+                J["Hand." + side]     = new Vector3(handX, 0.49f * H, 0);
+                J["HandTip." + side]  = new Vector3(handX, 0.40f * H, 0);
+            }
             J["Thigh." + side]    = new Vector3(LegX(0.40f, 0.46f, s), 0.48f * H, 0);
             J["Shin." + side]     = new Vector3(LegX(0.24f, 0.30f, s), 0.27f * H, 0);
             J["Foot." + side]     = new Vector3(LegX(0.04f, 0.08f, s), 0.06f * H, 0);
             J["Toe." + side]      = J["Foot." + side] + new Vector3(0, -0.05f * H * 0.5f, 0.08f * H);
+        }
+
+        // ── Hand-placed joints win over the guesses ──
+        if (hints != null && hints.names != null && hints.values != null && hints.values.Length >= hints.names.Length * 3)
+        {
+            tPose = hints.tPose;
+            // Mesh importers may mirror X; pick whichever sign puts the hands inside the model.
+            float Score(float sign)
+            {
+                int n = 0;
+                for (int k = 0; k < hints.names.Length; k++)
+                {
+                    if (!hints.names[k].StartsWith("Hand")) continue;
+                    var j = new Vector3(hints.values[k * 3] * sign, hints.values[k * 3 + 1], hints.values[k * 3 + 2]);
+                    if (flip) j = new Vector3(-j.x, j.y, -j.z);
+                    foreach (var v in verts) if ((v - j).sqrMagnitude < 0.03f) n++;
+                }
+                return n;
+            }
+            float sx = Score(-1f) > Score(1f) ? -1f : 1f;
+            for (int k = 0; k < hints.names.Length; k++)
+            {
+                var j = new Vector3(hints.values[k * 3] * sx, hints.values[k * 3 + 1], hints.values[k * 3 + 2]);
+                if (flip) j = new Vector3(-j.x, j.y, -j.z);
+                J[hints.names[k]] = j;
+            }
+            // Joints were authored left/right in file space; if mirrored, swap the side labels.
+            if (sx < 0f)
+                foreach (var part in new[] { "UpperArm", "Forearm", "Hand", "HandTip", "Thigh", "Shin", "Foot", "Toe" })
+                {
+                    var a = J[part + ".R"]; J[part + ".R"] = J[part + ".L"]; J[part + ".L"] = a;
+                }
+            // Bones on the +X side are always ".R"; make sure that holds after hints.
+            if (J["Hand.R"].x < J["Hand.L"].x)
+                foreach (var part in new[] { "UpperArm", "Forearm", "Hand", "HandTip", "Thigh", "Shin", "Foot", "Toe" })
+                {
+                    var a = J[part + ".R"]; J[part + ".R"] = J[part + ".L"]; J[part + ".L"] = a;
+                }
+            Debug.Log($"[AutoRigger] {hero.name}: using hand-placed joints (mirror {sx})");
         }
 
         // ── Skin weights: distance to bone segments, gated so limbs don't bleed ──
@@ -152,12 +229,15 @@ public static class AutoRigger
         for (int i = 0; i < verts.Length; i++)
         {
             var p = verts[i];
-            int vSide = p.x > 0.02f ? 1 : p.x < -0.02f ? -1 : 0;
+            float cxBody = J["Hips"].x;
+            int vSide = p.x > cxBody + 0.02f ? 1 : p.x < cxBody - 0.02f ? -1 : 0;
             System.Array.Clear(boneScore, 0, boneScore.Length);
             foreach (var sg in segs)
             {
                 if (sg.side != 0 && vSide != 0 && sg.side != vSide) continue;
-                if (sg.kind == 2 && Mathf.Abs(p.x) < torsoHalf * 0.7f) continue;
+                if (sg.kind == 2 && hints == null && Mathf.Abs(p.x) < torsoHalf * (tPose ? 0.7f : 0.8f)) continue;
+                if (sg.kind == 2 && !tPose && (p.y > 0.84f * H || p.z < -0.10f * H)) continue;   // wings / capes stay on the torso
+                if (sg.kind == 0 && sg.bone >= 3 && Mathf.Abs(p.x) > torsoHalf) continue;          // head doesn't drag wings
                 if (sg.kind == 3 && p.y > J["Hips"].y) continue;
                 float d = SegDist(p, sg.a, sg.b) + 0.01f;
                 float w = 1f / (d * d * d * d);
@@ -228,8 +308,13 @@ public static class AutoRigger
         if (facing != null) Object.DestroyImmediate(facing.gameObject);
 
         var anim = hero.AddComponent<ProceduralRigAnimator>();
-        anim.Setup(bones, modelRoot);
-        Debug.Log($"[AutoRigger] {hero.name}: rigged {verts.Length} verts, {bones.Length} bones, texture={(texture != null)}, flipped={flip}");
+        anim.Setup(bones, modelRoot, tPose, hints != null ? hints.limbScale : 1f);
+        if (hints != null && hints.height > 0f)
+        {
+            float k = hints.height / TargetHeight;
+            modelRoot.localScale = Vector3.one * k;
+        }
+        Debug.Log($"[AutoRigger] {hero.name}: rigged {verts.Length} verts, {bones.Length} bones, tPose={tPose}, texture={(texture != null)}, flipped={flip}");
         return true;
     }
 

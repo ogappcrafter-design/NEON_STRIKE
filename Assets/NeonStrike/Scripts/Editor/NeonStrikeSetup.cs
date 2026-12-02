@@ -201,8 +201,8 @@ public static class NeonStrikeSetup
             AddIfMissing<HeroController>(go);
 
             // Real model? (Assets/NeonStrike/Models/Heroes/<Name>/ — any T-pose OBJ/FBX + texture)
-            if (AutoRigger.TryFindModel(go.name, out var heroMesh, out var heroTex))
-                AutoRigger.Attach(go, heroMesh, heroTex, heroMat, $"{AutoRigger.ModelRoot}/{go.name}/_Generated");
+            if (AutoRigger.TryFindModel(go.name, out var heroMesh, out var heroTex, out var rigHints))
+                AutoRigger.Attach(go, heroMesh, heroTex, heroMat, $"{AutoRigger.ModelRoot}/{go.name}/_Generated", rigHints);
 
             prefabs.Add(PrefabUtility.SaveAsPrefabAsset(go, $"{HeroDir}/{go.name}.prefab"));
             UnityEngine.Object.DestroyImmediate(go);

@@ -18,6 +18,8 @@ public class ProceduralRigAnimator : MonoBehaviour
     public float strideLength = 1.6f;     // metres per full step cycle
     public float runSpeedForFullCycle = 5f;
     public float armHang = 72f;           // degrees down from the T-pose
+    [Tooltip("False when the model was made with arms already hanging down")]
+    public bool modelInTPose = true;
 
     const int Hips = 0, Spine = 1, Chest = 2, Neck = 3, Head = 4,
               UpperArmR = 5, ForearmR = 6, HandR = 7, UpperArmL = 8, ForearmL = 9, HandL = 10,
@@ -33,7 +35,9 @@ public class ProceduralRigAnimator : MonoBehaviour
     Quaternion aimYaw = Quaternion.identity;
     float lastHP = -1f;
 
-    public void Setup(Transform[] b, Transform root) { bones = b; modelRoot = root; }
+    [Range(0.1f, 1.5f)] public float limbScale = 1f;
+
+    public void Setup(Transform[] b, Transform root, bool tPose = true, float limbs = 1f) { bones = b; modelRoot = root; modelInTPose = tPose; limbScale = limbs; if (!tPose) armHang = 0f; }
 
     void Awake()
     {
@@ -104,30 +108,40 @@ public class ProceduralRigAnimator : MonoBehaviour
         bones[Hips].localPosition = hipsRest + Vector3.up * (Mathf.Abs(c) * 0.06f * run - 0.03f * run)
                                              + Vector3.forward * (attack ? 0.12f * act : 0f);
         bones[Hips].localRotation = Quaternion.Euler(0, s * 6f * run, 0);
-        bones[Spine].localRotation = Quaternion.Euler(9f * run + (cast ? -6f * act : 0f), attack ? -22f * act : 0f, 0);
+        bones[Spine].localRotation = Quaternion.Euler(9f * run + (cast ? -6f * act : 0f), attack ? -22f * act * (2f - limbScale) : 0f, 0);
         bones[Chest].localRotation = Quaternion.Euler(breathe * 1.5f * (1 - run) - 12f * flinch - (ult ? 10f * act : 0f), -s * 8f * run, 0);
         bones[Neck].localRotation  = Quaternion.Euler(-4f * run, 0, 0);
         bones[Head].localRotation  = Quaternion.Euler(breathe * 1f, attack ? 12f * act : 0f, 0);
 
         // ── Arms (hang from T-pose, then swing) ──
-        float armSwing = s * 32f * run;
-        float rUp = armSwing + (attack ? -95f * act : 0f) + (cast ? -70f * act : 0f) + (ult ? -150f * act : 0f);
-        float lUp = -armSwing + (cast ? -70f * act : 0f) + (ult ? -150f * act : 0f) + (attack ? 20f * act : 0f);
+        float L = limbScale;
+        float armSwing = s * 32f * run * L;
+        float rUp = armSwing + ((attack ? -95f * act : 0f) + (cast ? -70f * act : 0f) + (ult ? -150f * act : 0f)) * L;
+        float lUp = -armSwing + ((cast ? -70f * act : 0f) + (ult ? -150f * act : 0f) + (attack ? 20f * act : 0f)) * L;
         float idleSway = breathe * 2f * (1 - run);
         bones[UpperArmR].localRotation = Quaternion.AngleAxis(rUp, Vector3.right) * Quaternion.AngleAxis(-(armHang + idleSway) * (1 - (ult ? act * 0.6f : 0f)), Vector3.forward);
         bones[UpperArmL].localRotation = Quaternion.AngleAxis(lUp, Vector3.right) * Quaternion.AngleAxis( (armHang + idleSway) * (1 - (ult ? act * 0.6f : 0f)), Vector3.forward);
-        float elbow = 18f + 35f * run;
-        bones[ForearmR].localRotation = Quaternion.AngleAxis(-(elbow - (attack ? 15f * act : 0f)), Vector3.up);
-        bones[ForearmL].localRotation = Quaternion.AngleAxis(  elbow, Vector3.up);
+        float elbow = (18f + 35f * run) * L;
+        if (modelInTPose)
+        {
+            bones[ForearmR].localRotation = Quaternion.AngleAxis(-(elbow - (attack ? 15f * act : 0f)), Vector3.up);
+            bones[ForearmL].localRotation = Quaternion.AngleAxis(  elbow, Vector3.up);
+        }
+        else
+        {
+            // Arms modelled hanging down: the elbow bends forward around the side axis
+            bones[ForearmR].localRotation = Quaternion.AngleAxis(-(elbow - (attack ? 15f * act : 0f)), Vector3.right);
+            bones[ForearmL].localRotation = Quaternion.AngleAxis(-elbow, Vector3.right);
+        }
         bones[HandR].localRotation = Quaternion.identity;
         bones[HandL].localRotation = Quaternion.identity;
 
         // ── Legs ──
-        float legSwing = 34f * run;
+        float legSwing = 34f * run * L;
         bones[ThighR].localRotation = Quaternion.Euler(-s * legSwing, 0, 0);
         bones[ThighL].localRotation = Quaternion.Euler( s * legSwing, 0, 0);
-        bones[ShinR].localRotation  = Quaternion.Euler((0.5f + 0.5f * Mathf.Sin(phase - 1.3f)) * 55f * run, 0, 0);
-        bones[ShinL].localRotation  = Quaternion.Euler((0.5f + 0.5f * Mathf.Sin(phase + Mathf.PI - 1.3f)) * 55f * run, 0, 0);
+        bones[ShinR].localRotation  = Quaternion.Euler((0.5f + 0.5f * Mathf.Sin(phase - 1.3f)) * 55f * run * L, 0, 0);
+        bones[ShinL].localRotation  = Quaternion.Euler((0.5f + 0.5f * Mathf.Sin(phase + Mathf.PI - 1.3f)) * 55f * run * L, 0, 0);
         bones[FootR].localRotation  = Quaternion.Euler(-s * 10f * run, 0, 0);
         bones[FootL].localRotation  = Quaternion.Euler( s * 10f * run, 0, 0);
 
