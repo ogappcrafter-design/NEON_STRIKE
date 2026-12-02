@@ -52,7 +52,9 @@ public static class AutoRigger
         }
         foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { dir }))
         {
-            texture = AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(guid));
+            string tp = AssetDatabase.GUIDToAssetPath(guid);
+            if (tp.ToLowerInvariant().Contains("emit")) continue;   // glow map, picked up in Attach
+            texture = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
             if (texture != null) break;
         }
         var json = AssetDatabase.LoadAssetAtPath<TextAsset>($"{dir}/rig.json");
@@ -294,6 +296,20 @@ public static class AutoRigger
         {
             mat = new Material(Shader.Find("Standard")) { name = hero.name + "_Skin", mainTexture = texture };
             mat.SetFloat("_Glossiness", 0.25f);
+            // Optional neon glow map: any texture with "emit" in its name next to the model
+            string srcDir = Path.GetDirectoryName(assetDir).Replace('\\', '/');
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { srcDir }))
+            {
+                string tp = AssetDatabase.GUIDToAssetPath(guid);
+                if (!tp.ToLowerInvariant().Contains("emit")) continue;
+                var emitTex = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
+                if (emitTex == null) continue;
+                mat.EnableKeyword("_EMISSION");
+                mat.SetTexture("_EmissionMap", emitTex);
+                mat.SetColor("_EmissionColor", Color.white * 1.6f);
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                break;
+            }
             string matPath = $"{assetDir}/{hero.name}_Skin.mat";
             AssetDatabase.DeleteAsset(matPath);
             AssetDatabase.CreateAsset(mat, matPath);
