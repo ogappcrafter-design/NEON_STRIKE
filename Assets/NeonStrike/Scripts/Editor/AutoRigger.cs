@@ -105,7 +105,7 @@ public static class AutoRigger
 
         // ── Joints from proportions ──
         float H = TargetHeight;
-        var torsoXs = new List<float>(); var armXs = new List<float>(); var armYs = new List<float>();
+        var torsoXs = new List<float>(); var armXs = new List<float>(); var armYs = new List<float>(); var armZs = new List<float>();
         foreach (var v in verts) if (v.y > 0.55f * H && v.y < 0.65f * H) torsoXs.Add(Mathf.Abs(v.x));
         if (torsoXs.Count < 20) return false;
         float torsoHalf = Percentile(torsoXs, 0.95f);
@@ -113,8 +113,9 @@ public static class AutoRigger
         // (wings and capes sit behind the body and don't count).
         foreach (var v in verts)
             if (Mathf.Abs(v.x) > torsoHalf * 1.6f && v.y > 0.65f * H && v.y < 0.92f * H && Mathf.Abs(v.z) < 0.08f * H)
-            { armXs.Add(Mathf.Abs(v.x)); armYs.Add(v.y); }
+            { armXs.Add(Mathf.Abs(v.x)); armYs.Add(v.y); armZs.Add(v.z); }
         bool tPose = armXs.Count > 60;
+        float armZ = armZs.Count > 0 ? Percentile(armZs, 0.5f) : 0f;   // arms' depth; long hair behind them stays off the arms
         float armY = tPose ? Percentile(armYs, 0.5f) : 0.80f * H;
         float handTip = tPose ? Percentile(armXs, 0.995f) : 0f;
         float shoulderX = torsoHalf * 0.85f;
@@ -150,10 +151,10 @@ public static class AutoRigger
         {
             if (tPose)
             {
-                J["UpperArm." + side] = new Vector3(s * shoulderX, armY, 0);
-                J["Forearm." + side]  = new Vector3(s * (shoulderX + (handTip - shoulderX) * 0.45f), armY, 0);
-                J["Hand." + side]     = new Vector3(s * (shoulderX + (handTip - shoulderX) * 0.82f), armY, 0);
-                J["HandTip." + side]  = new Vector3(s * handTip, armY, 0);
+                J["UpperArm." + side] = new Vector3(s * shoulderX, armY, armZ);
+                J["Forearm." + side]  = new Vector3(s * (shoulderX + (handTip - shoulderX) * 0.45f), armY, armZ);
+                J["Hand." + side]     = new Vector3(s * (shoulderX + (handTip - shoulderX) * 0.82f), armY, armZ);
+                J["HandTip." + side]  = new Vector3(s * handTip, armY, armZ);
             }
             else
             {
@@ -239,6 +240,7 @@ public static class AutoRigger
                 if (sg.side != 0 && vSide != 0 && sg.side != vSide) continue;
                 if (sg.kind == 2 && hints == null && Mathf.Abs(p.x) < torsoHalf * (tPose ? 0.7f : 0.8f)) continue;
                 if (sg.kind == 2 && !tPose && (p.y > 0.84f * H || p.z < -0.10f * H)) continue;   // wings / capes stay on the torso
+                if (sg.kind == 2 && tPose && Mathf.Abs(p.z - sg.a.z) > 0.10f * H) continue;      // long hair behind the arms stays on the body
                 if (sg.kind == 0 && sg.bone >= 3 && Mathf.Abs(p.x) > torsoHalf) continue;          // head doesn't drag wings
                 if (sg.kind == 3 && p.y > J["Hips"].y) continue;
                 float d = SegDist(p, sg.a, sg.b) + 0.01f;
