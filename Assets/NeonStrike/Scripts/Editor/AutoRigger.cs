@@ -109,18 +109,7 @@ public static class AutoRigger
         foreach (var v in verts) if (v.y > 0.55f * H && v.y < 0.65f * H) torsoXs.Add(Mathf.Abs(v.x));
         if (torsoXs.Count < 20) return false;
         float torsoHalf = Percentile(torsoXs, 0.95f);
-        // T-pose test: arm mass straight out at shoulder height, in the body's plane
-        // (wings and capes sit behind the body and don't count).
-        foreach (var v in verts)
-            if (Mathf.Abs(v.x) > torsoHalf * 1.6f && v.y > 0.65f * H && v.y < 0.92f * H && Mathf.Abs(v.z) < 0.08f * H)
-            { armXs.Add(Mathf.Abs(v.x)); armYs.Add(v.y); armZs.Add(v.z); }
-        bool tPose = armXs.Count > 60;
-        float armZ = armZs.Count > 0 ? Percentile(armZs, 0.5f) : 0f;   // arms' depth; long hair behind them stays off the arms
-        float armY = tPose ? Percentile(armYs, 0.5f) : 0.80f * H;
-        float handTip = tPose ? Percentile(armXs, 0.995f) : 0f;
-        float shoulderX = torsoHalf * 0.85f;
-
-        // A-pose / arms-down: the arm is the run of body furthest from the shoulder, below it, beside the torso.
+        // Body depth and a torso width that isn't fooled by arms, hair or coats beside the body
         var torsoBand = new List<float>(); var torsoZs = new List<float>();
         foreach (var v in verts) if (v.y > 0.55f * H && v.y < 0.75f * H) torsoZs.Add(v.z);
         float zc = torsoZs.Count > 0 ? Percentile(torsoZs, 0.5f) : 0f;
@@ -133,6 +122,21 @@ public static class AutoRigger
             if (torsoBand.Count > 10) torsoA = Mathf.Min(torsoA, Percentile(torsoBand, 0.6f));
         }
         torsoA = torsoA == float.MaxValue ? torsoHalf : torsoA * 1.25f;
+
+        // T-pose test: body mass far out to the sides at shoulder height. Hanging hair, capes and
+        // A-pose arms never reach that far out that high up.
+        foreach (var v in verts)
+            if (Mathf.Abs(v.x) > torsoA * 2.6f && v.y > 0.62f * H && v.y < 0.90f * H)
+            { armYs.Add(v.y); armZs.Add(v.z); }
+        bool tPose = armYs.Count > 60;
+        float armY = tPose ? Percentile(armYs, 0.5f) : 0.80f * H;
+        float armZ = armZs.Count > 0 ? Percentile(armZs, 0.5f) : zc;   // arms' real depth (long hair behind them stays off)
+        if (tPose)
+            foreach (var v in verts)
+                if (Mathf.Abs(v.x) > torsoA * 1.6f && Mathf.Abs(v.y - armY) < 0.08f * H) armXs.Add(Mathf.Abs(v.x));
+        float handTip = armXs.Count > 0 ? Percentile(armXs, 0.995f) : torsoA * 3f;
+        float shoulderX = torsoA * 0.95f;
+
         Vector3 ArmTip(int side, Vector3 shoulder)
         {
             var cand = new List<(float d, Vector3 p)>();
@@ -256,10 +260,10 @@ public static class AutoRigger
             foreach (var sg in segs)
             {
                 if (sg.side != 0 && vSide != 0 && sg.side != vSide) continue;
-                if (sg.kind == 2 && hints == null && Mathf.Abs(p.x) < (tPose ? torsoHalf * 0.7f : torsoA * 0.9f)) continue;
+                if (sg.kind == 2 && hints == null && Mathf.Abs(p.x) < torsoA * 0.9f) continue;
                 if (sg.kind == 2 && !tPose && (p.y > 0.84f * H || p.z < -0.10f * H)) continue;   // wings / capes stay on the torso
                 if (sg.kind == 2 && tPose && Mathf.Abs(p.z - sg.a.z) > 0.10f * H) continue;      // long hair behind the arms stays on the body
-                if (sg.kind == 0 && sg.bone >= 3 && Mathf.Abs(p.x) > torsoHalf) continue;          // head doesn't drag wings
+                if (sg.kind == 0 && sg.bone >= 3 && Mathf.Abs(p.x) > torsoA * 1.2f) continue;          // head doesn't drag wings
                 if (sg.kind == 3 && p.y > J["Hips"].y) continue;
                 float d = SegDist(p, sg.a, sg.b) + 0.01f;
                 float w = 1f / (d * d * d * d);
