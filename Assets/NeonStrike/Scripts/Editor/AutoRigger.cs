@@ -91,10 +91,14 @@ public static class AutoRigger
             var v = src[i] - new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             verts[i] = v * scale;
         }
-        // Toes stick out in front: if the lowest slice leans to -Z, the model faces backwards.
-        float footZ = 0; int footN = 0;
-        foreach (var v in verts) if (v.y < 0.04f * TargetHeight) { footZ += v.z; footN++; }
-        bool flip = footN > 0 && footZ / footN < -0.01f;
+        // Toes stick out in front of the shins: if the feet sit behind the lower legs, the model faces backwards.
+        float footZ = 0, shinZ = 0; int footN = 0, shinN = 0;
+        foreach (var v in verts)
+        {
+            if (v.y < 0.04f * TargetHeight) { footZ += v.z; footN++; }
+            else if (v.y > 0.12f * TargetHeight && v.y < 0.22f * TargetHeight && Mathf.Abs(v.x) < 0.25f * TargetHeight) { shinZ += v.z; shinN++; }
+        }
+        bool flip = footN > 0 && shinN > 0 && footZ / footN < shinZ / shinN;
         var normals = source.normals;
         if (flip)
         {
