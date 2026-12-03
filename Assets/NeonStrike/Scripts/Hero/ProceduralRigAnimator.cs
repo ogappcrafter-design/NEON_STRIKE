@@ -37,7 +37,18 @@ public class ProceduralRigAnimator : MonoBehaviour
 
     [Range(0.1f, 1.5f)] public float limbScale = 1f;
 
-    public void Setup(Transform[] b, Transform root, bool tPose = true, float limbs = 1f) { bones = b; modelRoot = root; modelInTPose = tPose; limbScale = limbs; if (!tPose) armHang = 0f; }
+    [Tooltip("Direction each arm points in the model's rest pose (filled by AutoRigger)")]
+    public Vector3 armDirR = Vector3.right, armDirL = Vector3.left;
+
+    public void Setup(Transform[] b, Transform root, bool tPose = true, float limbs = 1f, Vector3? dirR = null, Vector3? dirL = null)
+    {
+        bones = b; modelRoot = root; modelInTPose = tPose; limbScale = limbs;
+        if (dirR.HasValue) armDirR = dirR.Value;
+        if (dirL.HasValue) armDirL = dirL.Value;
+    }
+
+    // Natural hanging direction, a little away from the body
+    static readonly Vector3 RestR = new Vector3(0.31f, -0.95f, 0f), RestL = new Vector3(-0.31f, -0.95f, 0f);
 
     void Awake()
     {
@@ -119,20 +130,16 @@ public class ProceduralRigAnimator : MonoBehaviour
         float rUp = armSwing + ((attack ? -95f * act : 0f) + (cast ? -70f * act : 0f) + (ult ? -150f * act : 0f)) * L;
         float lUp = -armSwing + ((cast ? -70f * act : 0f) + (ult ? -150f * act : 0f) + (attack ? 20f * act : 0f)) * L;
         float idleSway = breathe * 2f * (1 - run);
-        bones[UpperArmR].localRotation = Quaternion.AngleAxis(rUp, Vector3.right) * Quaternion.AngleAxis(-(armHang + idleSway) * (1 - (ult ? act * 0.6f : 0f)), Vector3.forward);
-        bones[UpperArmL].localRotation = Quaternion.AngleAxis(lUp, Vector3.right) * Quaternion.AngleAxis( (armHang + idleSway) * (1 - (ult ? act * 0.6f : 0f)), Vector3.forward);
+        // Rotate each arm from however it was modelled (T-pose, A-pose, down) to hanging, then swing it
+        float hangR = Vector3.SignedAngle(new Vector3(armDirR.x, armDirR.y, 0), RestR, Vector3.forward);
+        float hangL = Vector3.SignedAngle(new Vector3(armDirL.x, armDirL.y, 0), RestL, Vector3.forward);
+        float ultLift = ult ? act * 0.6f : 0f;
+        bones[UpperArmR].localRotation = Quaternion.AngleAxis(rUp, Vector3.right) * Quaternion.AngleAxis((hangR - idleSway) * (1 - ultLift), Vector3.forward);
+        bones[UpperArmL].localRotation = Quaternion.AngleAxis(lUp, Vector3.right) * Quaternion.AngleAxis((hangL + idleSway) * (1 - ultLift), Vector3.forward);
         float elbow = (18f + 35f * run) * L;
-        if (modelInTPose)
-        {
-            bones[ForearmR].localRotation = Quaternion.AngleAxis(-(elbow - (attack ? 15f * act : 0f)), Vector3.up);
-            bones[ForearmL].localRotation = Quaternion.AngleAxis(  elbow, Vector3.up);
-        }
-        else
-        {
-            // Arms modelled hanging down: the elbow bends forward around the side axis
-            bones[ForearmR].localRotation = Quaternion.AngleAxis(-(elbow - (attack ? 15f * act : 0f)), Vector3.right);
-            bones[ForearmL].localRotation = Quaternion.AngleAxis(-elbow, Vector3.right);
-        }
+        Vector3 bendR = Vector3.Cross(armDirR, Vector3.forward).normalized, bendL = Vector3.Cross(armDirL, Vector3.forward).normalized;
+        bones[ForearmR].localRotation = Quaternion.AngleAxis(elbow - (attack ? 15f * act : 0f), bendR);
+        bones[ForearmL].localRotation = Quaternion.AngleAxis(elbow, bendL);
         bones[HandR].localRotation = Quaternion.identity;
         bones[HandL].localRotation = Quaternion.identity;
 

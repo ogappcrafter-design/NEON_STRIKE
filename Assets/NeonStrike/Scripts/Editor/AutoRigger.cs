@@ -120,14 +120,31 @@ public static class AutoRigger
         float handTip = tPose ? Percentile(armXs, 0.995f) : 0f;
         float shoulderX = torsoHalf * 0.85f;
 
-        // Arms-down / A-pose: find where each hanging arm is at hip height
-        float ArmDownX(int side)
+        // A-pose / arms-down: the arm is the run of body furthest from the shoulder, below it, beside the torso.
+        var torsoBand = new List<float>(); var torsoZs = new List<float>();
+        foreach (var v in verts) if (v.y > 0.55f * H && v.y < 0.75f * H) torsoZs.Add(v.z);
+        float zc = torsoZs.Count > 0 ? Percentile(torsoZs, 0.5f) : 0f;
+        float torsoA = float.MaxValue;
+        foreach (float a0 in new[] { 0.56f, 0.60f, 0.64f, 0.68f })
         {
-            var xs = new List<float>();
+            torsoBand.Clear();
             foreach (var v in verts)
-                if (v.y > 0.42f * H && v.y < 0.56f * H && Mathf.Sign(v.x) == side && Mathf.Abs(v.x) > torsoHalf * 0.9f && Mathf.Abs(v.z) < 0.12f * H)
-                    xs.Add(v.x);
-            return xs.Count > 20 ? Percentile(xs, 0.5f) : side * torsoHalf * 1.3f;
+                if (v.y > a0 * H && v.y < (a0 + 0.04f) * H && Mathf.Abs(v.z - zc) < 0.15f * H) torsoBand.Add(Mathf.Abs(v.x));
+            if (torsoBand.Count > 10) torsoA = Mathf.Min(torsoA, Percentile(torsoBand, 0.6f));
+        }
+        torsoA = torsoA == float.MaxValue ? torsoHalf : torsoA * 1.25f;
+        Vector3 ArmTip(int side, Vector3 shoulder)
+        {
+            var cand = new List<(float d, Vector3 p)>();
+            foreach (var v in verts)
+                if (side * v.x > torsoA * 1.25f && v.y > 0.38f * H && v.y < 0.92f * H && Mathf.Abs(v.z - zc) < 0.15f * H)
+                    cand.Add((Vector2.Distance(new Vector2(v.x, v.y), new Vector2(shoulder.x, shoulder.y)), v));
+            if (cand.Count < 20) return shoulder + new Vector3(side * 0.1f * H, -0.35f * H, 0);
+            cand.Sort((p1, p2) => p2.d.CompareTo(p1.d));
+            int n = Mathf.Max(1, cand.Count / 50);
+            Vector3 sum = Vector3.zero; for (int i = 0; i < n; i++) sum += cand[i].p;
+            var tip = sum / n; tip.z = zc;
+            return tip;
         }
         if (!tPose) Debug.Log($"[AutoRigger] {hero.name}: arms-down pose detected; rigging hanging arms.");
 
@@ -158,11 +175,12 @@ public static class AutoRigger
             }
             else
             {
-                float handX = ArmDownX(s);
-                J["UpperArm." + side] = new Vector3(s * shoulderX * 1.05f, 0.80f * H, 0);
-                J["Forearm." + side]  = new Vector3(Mathf.Lerp(s * shoulderX * 1.05f, handX, 0.5f), 0.63f * H, 0);
-                J["Hand." + side]     = new Vector3(handX, 0.49f * H, 0);
-                J["HandTip." + side]  = new Vector3(handX, 0.40f * H, 0);
+                var sh = new Vector3(s * torsoA * 0.95f, 0.80f * H, zc);
+                var tip = ArmTip(s, sh);
+                J["UpperArm." + side] = sh;
+                J["Forearm." + side]  = Vector3.Lerp(sh, tip, 0.45f);
+                J["Hand." + side]     = Vector3.Lerp(sh, tip, 0.82f);
+                J["HandTip." + side]  = tip;
             }
             J["Thigh." + side]    = new Vector3(LegX(0.40f, 0.46f, s), 0.48f * H, 0);
             J["Shin." + side]     = new Vector3(LegX(0.24f, 0.30f, s), 0.27f * H, 0);
@@ -171,7 +189,7 @@ public static class AutoRigger
         }
 
         // ── Hand-placed joints win over the guesses ──
-        if (hints != null && hints.names != null && hints.values != null && hints.values.Length >= hints.names.Length * 3)
+        if (hints != null && hints.names != null && hints.names.Length > 0 && hints.values != null && hints.values.Length >= hints.names.Length * 3)
         {
             tPose = hints.tPose;
             // Mesh importers may mirror X; pick whichever sign puts the hands inside the model.
@@ -238,7 +256,7 @@ public static class AutoRigger
             foreach (var sg in segs)
             {
                 if (sg.side != 0 && vSide != 0 && sg.side != vSide) continue;
-                if (sg.kind == 2 && hints == null && Mathf.Abs(p.x) < torsoHalf * (tPose ? 0.7f : 0.8f)) continue;
+                if (sg.kind == 2 && hints == null && Mathf.Abs(p.x) < (tPose ? torsoHalf * 0.7f : torsoA * 0.9f)) continue;
                 if (sg.kind == 2 && !tPose && (p.y > 0.84f * H || p.z < -0.10f * H)) continue;   // wings / capes stay on the torso
                 if (sg.kind == 2 && tPose && Mathf.Abs(p.z - sg.a.z) > 0.10f * H) continue;      // long hair behind the arms stays on the body
                 if (sg.kind == 0 && sg.bone >= 3 && Mathf.Abs(p.x) > torsoHalf) continue;          // head doesn't drag wings
@@ -326,7 +344,8 @@ public static class AutoRigger
         if (facing != null) Object.DestroyImmediate(facing.gameObject);
 
         var anim = hero.AddComponent<ProceduralRigAnimator>();
-        anim.Setup(bones, modelRoot, tPose, hints != null ? hints.limbScale : 1f);
+        anim.Setup(bones, modelRoot, tPose, hints != null ? hints.limbScale : 1f,
+                   (J["Hand.R"] - J["UpperArm.R"]).normalized, (J["Hand.L"] - J["UpperArm.L"]).normalized);
         if (hints != null && hints.height > 0f)
         {
             float k = hints.height / TargetHeight;
