@@ -88,7 +88,7 @@ public static class NeonStrikeSetup
             Step("Projectile", 0.50f);    var projectile = BuildProjectilePrefab(mats);
             AssignMissingPrefabRefs(heroes, projectile);
             Step("Scene", 0.55f);         BuildScene(mats, heroes, minions, projectile);
-            Step("Player settings", 0.95f); ConfigurePlayerSettings();
+            Step("Player settings", 0.95f); ConfigurePlayerSettings(); ConfigureIcons();
             return heroes.Count;
         }
         finally { EditorUtility.ClearProgressBar(); }
@@ -729,6 +729,29 @@ public static class NeonStrikeSetup
         var field = rt.gameObject.AddComponent<TMP_InputField>();
         field.textViewport = rt; field.textComponent = text; field.text = "127.0.0.1";
         return field;
+    }
+
+    /// <summary>App icon: the square art everywhere, plus Android adaptive/round layers.</summary>
+    static void ConfigureIcons()
+    {
+        const string dir = "Assets/NeonStrike/Art/Icon";
+        var icon = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/icon.png");
+        if (icon == null) return;
+        PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Unknown, new[] { icon });
+#if UNITY_ANDROID
+        var bg = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/icon_adaptive_bg.png");
+        var fg = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/icon_adaptive_fg.png");
+        var android = BuildTargetGroup.Android;
+        void Fill(UnityEditor.PlatformIconKind kind, params Texture2D[] layers)
+        {
+            var icons = PlayerSettings.GetPlatformIcons(android, kind);
+            foreach (var pi in icons) pi.SetTextures(layers);
+            PlayerSettings.SetPlatformIcons(android, kind, icons);
+        }
+        if (bg != null && fg != null) Fill(UnityEditor.Android.AndroidPlatformIconKind.Adaptive, bg, fg);
+        Fill(UnityEditor.Android.AndroidPlatformIconKind.Round, icon);
+        Fill(UnityEditor.Android.AndroidPlatformIconKind.Legacy, icon);
+#endif
     }
 
     /// <summary>Stream the lobby song instead of decompressing all of it into memory.</summary>
