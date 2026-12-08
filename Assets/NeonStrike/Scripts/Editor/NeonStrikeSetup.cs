@@ -308,32 +308,66 @@ public static class NeonStrikeSetup
         // Ground + floors
         var world = new GameObject("WORLD").transform;
         var ground = Block("Ground", world, new Vector3(0, -0.5f, 0), new Vector3(130, 1, 130), mats.ground, navStatic: true);
-        Block("Architecture Floor", world, new Vector3(30, -0.48f, 30), new Vector3(60, 0.02f, 60), mats.archSide, rotY: 0, navStatic: false, collider: false);
-        Block("Strip Floor",        world, new Vector3(-30, -0.48f, -30), new Vector3(60, 0.02f, 60), mats.stripSide, navStatic: false, collider: false);
+        // Kayla's painted map is the floor: 120 x 120 m, top of the image = +Z = Architecture side
+        var paintTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/NeonStrike/Art/Map/the_strip_ground.jpg");
+        if (paintTex != null)
+        {
+            var paintMat = new Material(Shader.Find("Unlit/Texture")) { name = "TheStripGround", mainTexture = paintTex };
+            AssetDatabase.CreateAsset(paintMat, $"{Root}/Materials/TheStripGround.mat");
+            var paint = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            paint.name = "Map Painting";
+            UnityEngine.Object.DestroyImmediate(paint.GetComponent<Collider>());
+            paint.transform.SetParent(world);
+            paint.transform.position = new Vector3(0, -0.46f, 0);
+            paint.transform.rotation = Quaternion.Euler(90, 0, 0);
+            paint.transform.localScale = new Vector3(120, 120, 1);
+            paint.GetComponent<MeshRenderer>().sharedMaterial = paintMat;
+        }
+        else
+        {
+            Block("Architecture Floor", world, new Vector3(30, -0.48f, 30), new Vector3(60, 0.02f, 60), mats.archSide, rotY: 0, navStatic: false, collider: false);
+            Block("Strip Floor",        world, new Vector3(-30, -0.48f, -30), new Vector3(60, 0.02f, 60), mats.stripSide, navStatic: false, collider: false);
+        }
 
         // Lanes (Strip end → Architecture end)
         var top = new[] { new Vector3(-46, 0, -36), new Vector3(-46, 0, 46), new Vector3(36, 0, 46) };   // The Elevated
         var mid = new[] { new Vector3(-38, 0, -38), new Vector3(38, 0, 38) };                             // Grid 9
         var bot = new[] { new Vector3(-36, 0, -46), new Vector3(46, 0, -46), new Vector3(46, 0, 36) };    // The Strip Floor
-        DrawLane("Lane_Top (The Elevated)",    world, top, 9f, mats.lane);
-        DrawLane("Lane_Mid (Grid 9)",          world, mid, 7f, mats.lane);
-        DrawLane("Lane_Bot (The Strip Floor)", world, bot, 10f, mats.lane);
+        if (paintTex == null)   // the painting already shows the roads
+        {
+            DrawLane("Lane_Top (The Elevated)",    world, top, 9f, mats.lane);
+            DrawLane("Lane_Mid (Grid 9)",          world, mid, 7f, mats.lane);
+            DrawLane("Lane_Bot (The Strip Floor)", world, bot, 10f, mats.lane);
+        }
 
         // Jungle walls — break sightlines between lanes
         var walls = new GameObject("Jungle Walls").transform; walls.SetParent(world);
-        foreach (var p in new[] { new Vector3(-22,0,10), new Vector3(-10,0,22), new Vector3(10,0,-22), new Vector3(22,0,-10),
+        foreach (var p in new[] { new Vector3(-22,0,10), new Vector3(-10,0,22), new Vector3(2,0,-18), new Vector3(30,0,-8),
                                   new Vector3(-30,0,28), new Vector3(28,0,-30), new Vector3(16,0,30), new Vector3(30,0,16),
                                   new Vector3(-16,0,-30), new Vector3(-30,0,-16) })
             Block("Wall", walls, p + Vector3.up * 1.5f, new Vector3(8, 3, 3), mats.wall, rotY: 45, navStatic: true, carve: true);
 
-        // The Channel — liquid STRIKE river across the anti-diagonal
-        var channelVis = Block("The Channel (visual)", world, new Vector3(0, -0.45f, 0), new Vector3(7, 0.05f, 170), mats.channel, rotY: -45, collider: false);
-        var channel = new GameObject("The Channel");
-        channel.transform.position = new Vector3(0, 1, 0);
-        channel.transform.rotation = Quaternion.Euler(0, -45, 0);
-        var chCol = channel.AddComponent<BoxCollider>(); chCol.isTrigger = true; chCol.size = new Vector3(7, 3, 170);
-        channel.AddComponent<NetworkObject>();
-        var theChannel = channel.AddComponent<TheChannel>();
+        // The Channel — follows the rainbow river in the painting (traced from the image, metres)
+        var channelPath = new[] { new Vector3(-11,0,-33), new Vector3(3,0,-31), new Vector3(11,0,-29), new Vector3(15,0,-24),
+                                  new Vector3(14.5f,0,-16), new Vector3(21,0,-5), new Vector3(30,0,3.5f), new Vector3(39,0,9.5f) };
+        var channels = new List<TheChannel>();
+        var channelRoot = new GameObject("THE CHANNEL").transform; channelRoot.SetParent(world);
+        for (int i = 0; i < channelPath.Length - 1; i++)
+        {
+            Vector3 a0 = channelPath[i], b0 = channelPath[i + 1];
+            float segYaw = Mathf.Atan2(b0.x - a0.x, b0.z - a0.z) * Mathf.Rad2Deg;
+            float segLen = Vector3.Distance(a0, b0);   // no overlap, so leaving one segment never cancels the next one's slow
+            var seg = new GameObject($"The Channel {i + 1}");
+            seg.transform.SetParent(channelRoot);
+            seg.transform.position = (a0 + b0) * 0.5f + Vector3.up;
+            seg.transform.rotation = Quaternion.Euler(0, segYaw, 0);
+            var col = seg.AddComponent<BoxCollider>(); col.isTrigger = true;
+            col.size = new Vector3(8f, 3f, segLen);
+            seg.AddComponent<NetworkObject>();
+            channels.Add(seg.AddComponent<TheChannel>());
+            if (paintTex == null)
+                Block("Channel (visual)", world, (a0 + b0) * 0.5f + Vector3.down * 0.45f, new Vector3(8f, 0.05f, segLen), mats.channel, rotY: segYaw, collider: false);
+        }
 
         // Managers
         var managers = new GameObject("MANAGERS").transform;
@@ -349,7 +383,7 @@ public static class NeonStrikeSetup
 
         var teamGo  = NetObj("TeamManager", managers);  var teams = teamGo.AddComponent<TeamManager>();
         var gmGo    = NetObj("GameManager", managers);  var gm    = gmGo.AddComponent<GameManager>();
-        gm.channelZones = new[] { theChannel };
+        gm.channelZones = channels.ToArray();
         NetObj("MapEvents", managers).AddComponent<MapEvents>();
         NetObj("ShopManager", managers).AddComponent<ShopManager>();
         new GameObject("ItemDatabase").AddComponent<ItemDatabase>().transform.SetParent(managers);
@@ -382,18 +416,18 @@ public static class NeonStrikeSetup
         var cath = NetObjPrim("THE CATHEDRAL SIGNAL", obj, PrimitiveType.Cylinder, new Vector3(-14, 2, 14), new Vector3(4, 2, 4), mats.neutral);
         cath.AddComponent<CathedralSignalObjective>();
         int c = 0;
-        foreach (var p in new[] { new Vector3(6,0,30), new Vector3(30,0,6), new Vector3(36,0,20) })
+        foreach (var p in new[] { new Vector3(-30,0,30), new Vector3(-36,0,12), new Vector3(-12,0,36) })
             Camp($"Maintenance Level Camp {++c}", obj, p, NeonTeam.Architecture, mats.neutral, c == 1 ? CampBuff.ArchitectureBuff : CampBuff.None);
         c = 0;
-        foreach (var p in new[] { new Vector3(-6,0,-30), new Vector3(-30,0,-6), new Vector3(-36,0,-20) })
+        foreach (var p in new[] { new Vector3(29,0,-35), new Vector3(36,0,-18), new Vector3(25,0,-21) })
             Camp($"Dead Zone Camp {++c}", obj, p, NeonTeam.TheStrip, mats.neutral, c == 1 ? CampBuff.StripBuff : CampBuff.None);
 
-        Zone<LullabyCorner>("LULLABY'S CORNER", obj, new Vector3(-32, 0, -20), 6f, mats.glow);
-        Zone<ChefKuros>("KURO'S RESTAURANT",   obj, new Vector3(18, 0, -34), 6f, mats.glow);
+        Zone<LullabyCorner>("LULLABY'S CORNER", obj, new Vector3(-37, 0, -3), 6f, mats.glow);
+        Zone<ChefKuros>("KURO'S RESTAURANT",   obj, new Vector3(20, 0, -38), 6f, mats.glow);
         var nanaA = Zone<NanaBlock>("NANA'S BLOCK (west)", obj, new Vector3(-26, 0, 14), 5f, mats.glow);
         var nanaB = Zone<NanaBlock>("NANA'S BLOCK (east)", obj, new Vector3(-14, 0, 26), 5f, mats.glow);
         nanaA.siblingBlock = nanaB; nanaB.siblingBlock = nanaA;
-        Zone<SupplyDrop>("SUPPLY DROP", obj, new Vector3(12, 0, -12), 3f, mats.glow);
+        Zone<SupplyDrop>("SUPPLY DROP", obj, new Vector3(4, 0, -10), 3f, mats.glow);
 
         // Neon accent lights at each base
         PointLight("Strip Neon", world, StripNexus + Vector3.up * 6, Pink, 40);
