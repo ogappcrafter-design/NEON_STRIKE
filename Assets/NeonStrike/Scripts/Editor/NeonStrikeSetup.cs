@@ -159,6 +159,7 @@ public static class NeonStrikeSetup
     {
         var types = TypeCache.GetTypesDerivedFrom<BaseHero>()
             .Where(t => !t.IsAbstract && t.IsClass)
+            .Where(t => !HiddenHeroes.Contains(t.Name.Replace("Hero", "")))
             .OrderBy(t => t.Name).ToList();
 
         var prefabs = new List<GameObject>();
@@ -730,6 +731,9 @@ public static class NeonStrikeSetup
         field.textViewport = rt; field.textComponent = text; field.text = "127.0.0.1";
         return field;
     }
+
+    /// <summary>Heroes left out of this build (code kept, not selectable, no bots). Remove a name to bring them back.</summary>
+    static readonly HashSet<string> HiddenHeroes = new HashSet<string> { "Static" };
 
     /// <summary>App icon: the square art everywhere, plus Android adaptive/round layers.</summary>
     static void ConfigureIcons()
