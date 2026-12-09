@@ -1,6 +1,6 @@
-# NEON STRIKE map prop "StripNexus" (Kayla's purple Nexus spire, metres, Y up, origin = footprint centre on the floor)
-mtllib StripNexus.mtl
-usemtl StripNexus
+# NEON STRIKE map prop "TowerArchitecture" (Kayla's Strip turret re-coloured blue for the Architecture (stand-in until the crystal turret model), metres, Y up, origin = footprint centre on the floor)
+mtllib TowerArchitecture.mtl
+usemtl TowerArchitecture
 v -2.95102 0.14600 0.45668
 v -2.90719 0.30409 0.46901
 v -3.05100 0.20057 0.45827

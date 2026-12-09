@@ -5,6 +5,7 @@
 // Lane chain: Tier1 → Tier2 → Inhibitor → Nexus becomes vulnerable.
 
 using UnityEngine;
+using UnityEngine.AI;
 using Unity.Netcode;
 using System.Collections;
 
@@ -57,14 +58,26 @@ public class StructuralNode : NetworkBehaviour, ITargetable
     [Tooltip("Tower shots hurt minions this much more (a wave can't tank a tower forever)")]
     public float minionDamageMult = 2f;
 
+    [Header("Look")]
+    [Tooltip("Vertex-coloured material for the shot beam (set by the setup script)")]
+    public Material beamMaterial;
+
     public override void OnNetworkSpawn()
     {
         if (!All.Contains(this)) All.Add(this);
         WorldBars.Track(transform, WorldBars.Style.Structure, () => currentHP.Value, () => maxHP.Value, () => owningTeam,
                         () => IsSpawned && !isDestroyed.Value, () => IsProtected());
+        isDestroyed.OnValueChanged += OnDestroyedChanged;
+        if (isDestroyed.Value) Fall(true);                 // joined after it fell: show the ruin right away
     }
 
-    public override void OnNetworkDespawn() { All.Remove(this); }
+    public override void OnNetworkDespawn()
+    {
+        All.Remove(this);
+        isDestroyed.OnValueChanged -= OnDestroyedChanged;
+    }
+
+    void OnDestroyedChanged(bool was, bool now) { if (now && !was) Fall(false); }
 
     /// <summary>Like League: a lane's inner tower can't be damaged while the one in front of it stands.</summary>
     public bool IsProtected()
@@ -235,7 +248,130 @@ public class StructuralNode : NetworkBehaviour, ITargetable
     {
         Sfx.At("tower_shot", transform.position, 0.8f);
         Sfx.At("gen_impact_magic", hitPoint, 0.6f, 0.8f);
-        /* hook: neon beam from tower top to hitPoint */
+        ShowBeam(hitPoint);
+    }
+
+    // ── Shot beam: a neon bolt from the turret's top to whatever it hit ─────────
+
+    private LineRenderer beam;
+    private Coroutine beamFade;
+
+    Color TeamColor => owningTeam == NeonTeam.Architecture ? new Color(0.35f, 0.85f, 1f) : new Color(1f, 0.25f, 0.85f);
+
+    /// <summary>Highest point of the turret (its art when there is some), a little below the tip.</summary>
+    Vector3 Top()
+    {
+        float top = transform.position.y;
+        foreach (var r in GetComponentsInChildren<Renderer>())
+            if (r != null && !(r is LineRenderer)) top = Mathf.Max(top, r.bounds.max.y);
+        return new Vector3(transform.position.x, Mathf.Max(1.5f, top - 0.6f), transform.position.z);
+    }
+
+    void ShowBeam(Vector3 hitPoint)
+    {
+        if (beamMaterial == null) return;
+        if (beam == null)
+        {
+            var go = new GameObject("Shot Beam");
+            go.transform.SetParent(transform, false);
+            beam = go.AddComponent<LineRenderer>();
+            beam.sharedMaterial = beamMaterial;
+            beam.positionCount = 2;
+            beam.useWorldSpace = true;
+            beam.numCapVertices = 4;
+            beam.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            beam.receiveShadows = false;
+        }
+        beam.SetPosition(0, Top());
+        beam.SetPosition(1, hitPoint);
+        beam.enabled = true;
+        if (beamFade != null) StopCoroutine(beamFade);
+        beamFade = StartCoroutine(FadeBeam());
+    }
+
+    IEnumerator FadeBeam()
+    {
+        Color c = TeamColor;
+        const float life = 0.22f;
+        for (float t = 0f; t < life; t += Time.deltaTime)
+        {
+            float k = 1f - t / life;
+            beam.widthMultiplier = 0.35f * k + 0.05f;
+            beam.startColor = new Color(1f, 1f, 1f, k);              // white-hot at the turret
+            beam.endColor = new Color(c.r, c.g, c.b, k);
+            yield return null;
+        }
+        beam.enabled = false;
+        beamFade = null;
+    }
+
+    // ── Falling: when a turret is destroyed its model sinks and goes dark ───────
+
+    private bool fallen;
+
+    void Fall(bool instant)
+    {
+        if (fallen) return;
+        fallen = true;
+        if (beam != null) beam.enabled = false;
+        // Heroes and minions can walk through the ruin
+        foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
+        var obstacle = GetComponent<NavMeshObstacle>();
+        if (obstacle != null) obstacle.enabled = false;
+        StartCoroutine(Sink(instant ? 0f : 1.6f));
+    }
+
+    IEnumerator Sink(float duration)
+    {
+        var parts = new System.Collections.Generic.List<Transform>();
+        foreach (var r in GetComponentsInChildren<Renderer>())
+            if (r != null && r.enabled && !(r is LineRenderer)) parts.Add(r.transform);
+        if (parts.Count == 0) yield break;
+
+        var start = new Vector3[parts.Count];
+        var startScale = new Vector3[parts.Count];
+        float height = 0f;
+        for (int i = 0; i < parts.Count; i++)
+        {
+            start[i] = parts[i].position;
+            startScale[i] = parts[i].localScale;
+            var r = parts[i].GetComponent<Renderer>();
+            height = Mathf.Max(height, r.bounds.size.y);
+        }
+
+        // Dark, burnt-out look: no glow, dimmed colour
+        var block = new MaterialPropertyBlock();
+        foreach (var t in parts)
+        {
+            var r = t.GetComponent<Renderer>();
+            r.GetPropertyBlock(block);
+            block.SetColor("_EmissionColor", Color.black);
+            block.SetColor("_Color", new Color(0.32f, 0.3f, 0.36f));
+            block.SetColor("_BaseColor", new Color(0.32f, 0.3f, 0.36f));
+            r.SetPropertyBlock(block);
+        }
+
+        float drop = height * 0.45f;                          // leaves a ~1.2 m broken stump
+        for (float t = 0f; t < duration; t += Time.deltaTime)
+        {
+            float k = t / duration;
+            float ease = k * k;                                         // slow start, then it gives way
+            float shake = (1f - k) * 0.12f;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (parts[i] == null) continue;
+                Vector3 jitter = new Vector3(Random.Range(-shake, shake), 0f, Random.Range(-shake, shake));
+                parts[i].position = start[i] + Vector3.down * (drop * ease) + jitter;
+                parts[i].localScale = new Vector3(startScale[i].x, startScale[i].y * (1f - 0.3f * ease), startScale[i].z);
+            }
+            yield return null;
+        }
+        for (int i = 0; i < parts.Count; i++)
+        {
+            if (parts[i] == null) continue;
+            parts[i].position = start[i] + Vector3.down * drop;
+            parts[i].localScale = new Vector3(startScale[i].x, startScale[i].y * 0.7f, startScale[i].z);
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

@@ -59,6 +59,21 @@ public class Minion : NetworkBehaviour, ITargetable
 
     void Awake() { agent = GetComponent<NavMeshAgent>(); }
 
+    /// <summary>Ground distance to the target's edge. Towers and the nexus are big: measuring to their centre
+    /// (which sits 2.5-3 m up) kept melee minions from ever reaching one.</summary>
+    float EdgeDistance(ITargetable t)
+    {
+        Vector3 a = transform.position, b = t.TargetTransform.position;
+        a.y = 0f; b.y = 0f;
+        float d = Vector3.Distance(a, b);
+        if (t.Kind == TargetKind.Structure || t.Kind == TargetKind.Nexus)
+        {
+            var col = (t as Component) != null ? ((Component)t).GetComponent<Collider>() : null;
+            if (col != null) d -= Mathf.Min(col.bounds.extents.x, col.bounds.extents.z);
+        }
+        return Mathf.Max(0f, d);
+    }
+
     /// <summary>Server: call right after Instantiate, before Spawn.</summary>
     public void Init(NeonTeam team, Transform[] laneWaypoints, float hpBonus, float damageBonus)
     {
@@ -103,7 +118,7 @@ public class Minion : NetworkBehaviour, ITargetable
         if (target != null)
         {
             chasing = true;
-            float dist = Vector3.Distance(transform.position, target.TargetTransform.position);
+            float dist = EdgeDistance(target);
             if (dist > attackRange)
             {
                 agent.isStopped = false;

@@ -63,6 +63,12 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
   round ability buttons with seconds left and the ability's name; cooldowns synced to joining players.
   Fixed: targets tracked by player id (all bots share id 0) in Rot, Oracle, Widow, Kuro, Nana, Nine, Prism; Naught
   Rewind / Oracle Already Written / Widow yank teleports; Cathedral/Naught/Nine/Oracle cooldown display.
+- **Turrets (Dec 9):** Kayla's purple spire is now every Strip turret (Tier 1, Tier 2, Inhibitor × 3 lanes) and
+  the Architecture turrets use the same spire re-coloured blue until her crystal turret (`blueside.glb`) is attached;
+  drop it in `Models/Map/TowerArchitecture/` and it replaces the stand-in. Turrets are scaled to 4.2 m across,
+  stand just off the lane centre, fire a team-coloured beam, and sink into a dark stump when destroyed (colliders
+  and the minion path-block go with it). Her purple castle is now the Strip nexus. Melee minions can now reach
+  towers and the nexus (range was measured to the centre, 2.5 m up).
 - **Abilities, numbers, mana (Dec 9):** every ability on the 9 playable heroes now hits minions, jungle monsters and
   the Cathedral Signal too (towers/nexus still only take basic attacks and minions, like League). Single-target
   spells fall back to the nearest minion/monster when no champion is in reach; poisons and bleeds tick on them.

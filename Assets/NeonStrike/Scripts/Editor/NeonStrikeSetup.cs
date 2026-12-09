@@ -436,9 +436,6 @@ public static class NeonStrikeSetup
         // Fountains (spawn points)
         teams.stripSpawnPoints        = Fountain("Strip Fountain", world, StripNexus + new Vector3(-6, 0, -6), mats.strip, NeonTeam.TheStrip);
         teams.architectureSpawnPoints = Fountain("Architecture Fountain", world, ArchNexus + new Vector3(6, 0, 6), mats.arch, NeonTeam.Architecture);
-        // Kayla's purple castle is the Strip base: it stands over the Strip spawn, behind the nexus, the same way the
-        // Mainframe's round platform sits on the Architecture spawn. Art only, so heroes walk straight out of it.
-        PlaceProp("StripCastle", world, StripNexus + new Vector3(-6, 0, -6), 0f);
 
         // Nexus cores
         Nexus("THE SIGNAL TOWER (Strip Nexus)", world, StripNexus, NeonTeam.TheStrip, mats.strip);
@@ -579,7 +576,8 @@ public static class NeonStrikeSetup
 
     static void Nexus(string name, Transform parent, Vector3 pos, NeonTeam team, Material m)
     {
-        string slot = team == NeonTeam.TheStrip ? "StripNexus" : "ArchNexus";
+        // Strip: Kayla's purple castle is the base you destroy. Architecture: the Mainframe.
+        string slot = team == NeonTeam.TheStrip ? "StripCastle" : "ArchNexus";
         // With real art the hitbox grows to 6.5 m (both nexus models are ~7 m across); same size both sides for fairness
         float w = PropExists(slot) ? 6.5f : 5f;
         var go = NetObjPrim(name, parent, PrimitiveType.Cylinder, pos + Vector3.up * 3f, new Vector3(w, 3, w), m);
@@ -596,12 +594,15 @@ public static class NeonStrikeSetup
     //   <Slot>_normal.jpg   optional normal map
     //   <Slot>_emit.jpg     optional glow map (the neon parts)
     //   <Slot>.json         optional {"size":[x,y,z]} in metres, so import scale can never shrink it
-    // Slots the scene asks for: StripNexus, ArchNexus, WallStrip, WallArchitecture, Channel, KurosRestaurant,
-    // LullabysCorner, StripCastle,
+    // Slots the scene asks for: StripCastle, ArchNexus, TowerStrip, TowerArchitecture, WallStrip, WallArchitecture,
+    // Channel, KurosRestaurant, LullabysCorner,
     // WallCornerStrip/WallCornerArchitecture, plus numbered variants (WallStrip2, WallCornerStrip3 ...).
     // The greybox keeps its collider and scripts; only its mesh is hidden.
     // Slot notes:
-    //   StripNexus       Kayla's purple Nexus spire; StripCastle (her purple castle) stands on the Strip spawn
+    //   StripCastle      Kayla's purple castle = the Strip nexus (the base you destroy to win)
+    //   TowerStrip       her purple spire: every Strip turret (Tier 1, Tier 2, Inhibitor in all three lanes)
+    //   TowerArchitecture   every Architecture turret. Until her crystal turret model (blueside) is dropped in,
+    //                    this holds the purple spire re-coloured blue.
     //   ArchNexus        origin = the Mainframe tower (on the nexus); its round platform points at the Architecture
     //                    fountain, toward the corner. The platform top is level with the floor; the slab under it
     //                    is buried ~0.6 m.
@@ -634,7 +635,7 @@ public static class NeonStrikeSetup
     /// <summary>Puts the slot's model on <paramref name="host"/> (standing on the floor, metre scale,
     /// facing the host's yaw + <paramref name="yaw"/>) and hides the host's greybox mesh.
     /// Returns the model, or null when no art has been dropped in for this slot yet.</summary>
-    static GameObject AttachProp(GameObject host, string slot, float yaw = 0f)
+    static GameObject AttachProp(GameObject host, string slot, float yaw = 0f, float scale = 1f)
     {
         string dir = $"{MapArtDir}/{slot}";
         var mesh = PropMesh(slot, out float fix);
@@ -646,7 +647,7 @@ public static class NeonStrikeSetup
         // 0/180 on non-square hosts (walls) and the nexus host is square in X/Z.
         Vector3 hs = host.transform.lossyScale;
         go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-        go.transform.localScale = new Vector3(fix / hs.x, fix / hs.y, fix / hs.z);
+        go.transform.localScale = new Vector3(fix * scale / hs.x, fix * scale / hs.y, fix * scale / hs.z);
         Vector3 hp = host.transform.position;
         go.transform.position = new Vector3(hp.x, 0f, hp.z);   // base on the floor
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -694,6 +695,28 @@ public static class NeonStrikeSetup
         AssetDatabase.CreateAsset(mat, matPath);
         propMats[slot] = mat;
         return mat;
+    }
+
+    /// <summary>Material for the turret shot beam: vertex-coloured, so each team tints its own beam.
+    /// Saved as an asset so the build keeps its shader.</summary>
+    static Material TowerBeamMat()
+    {
+        string path = $"{MatDir}/TowerBeam.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m != null) return m;
+        m = new Material(Shader.Find("Sprites/Default")) { name = "TowerBeam" };
+        AssetDatabase.CreateAsset(m, path);
+        return m;
+    }
+
+    const float TowerWidth = 4.2f;   // turret models are scaled to this many metres across (≈ 4.8 m tall)
+
+    /// <summary>Widest side of the slot's model on the ground, in metres (0 when the slot has no art).</summary>
+    static float PropFootprint(string slot)
+    {
+        var mesh = PropMesh(slot, out float fix);
+        if (mesh == null) return 0f;
+        return Mathf.Max(mesh.bounds.size.x, mesh.bounds.size.z) * fix;
     }
 
     /// <summary>The slot's mesh (largest one in the OBJ), plus the scale that undoes any unit scale the importer
@@ -989,8 +1012,26 @@ public static class NeonStrikeSetup
         foreach (var (type, frac) in tiers)
         {
             Vector3 p = PointAlong(path, frac);
-            Vector3 side = Vector3.Cross(Vector3.up, Direction(path, frac)).normalized * 3.2f;
-            var go = NetObjPrim($"{team} {lane} {type}", parent, PrimitiveType.Cube, p + side + Vector3.up * 2.5f, new Vector3(2, 5, 2), m);
+            Vector3 dir = Direction(path, frac);
+            // Kayla's turret models: ~4.2 m across, so they stand just off the lane's centre line (a 2 m greybox
+            // could sit at the edge; the real turret there would run into the lane walls). Minions walk round them.
+            string slot = team == NeonTeam.TheStrip ? "TowerStrip" : "TowerArchitecture";
+            bool art = PropExists(slot);
+            Vector3 side = Vector3.Cross(Vector3.up, dir).normalized * (art ? 1.2f : 3.2f);
+            Vector3 box = art ? new Vector3(3f, 5f, 3f) : new Vector3(2, 5, 2);
+            var go = NetObjPrim($"{team} {lane} {type}", parent, PrimitiveType.Cube, p + side + Vector3.up * 2.5f, box, m);
+            if (art)
+            {
+                float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                float footprint = PropFootprint(slot);
+                AttachProp(go, slot, yaw, footprint > 0.01f ? TowerWidth / footprint : 1f);
+            }
+            // Minions path round a standing turret; the hole closes when it falls (StructuralNode turns this off)
+            var obstacle = go.AddComponent<NavMeshObstacle>();
+            obstacle.shape = NavMeshObstacleShape.Box;
+            obstacle.size = Vector3.one;          // the cube's own scale makes it 3 x 5 x 3
+            obstacle.carving = true;
+            obstacle.carveOnlyStationary = true;
             var node = go.AddComponent<StructuralNode>();
             node.owningTeam = team; node.lane = lane; node.nodeType = type;
             node.displayName = team == NeonTeam.TheStrip
@@ -998,6 +1039,7 @@ public static class NeonStrikeSetup
                 : (type == NodeType.Tier1 ? "Security Node" : type == NodeType.Tier2 ? "Enforcement Pillar" : "Containment Field");
             node.range = 9f;
             node.damage = type == NodeType.Inhibitor ? 140f : type == NodeType.Tier2 ? 120f : 100f;
+            node.beamMaterial = TowerBeamMat();
         }
     }
 
