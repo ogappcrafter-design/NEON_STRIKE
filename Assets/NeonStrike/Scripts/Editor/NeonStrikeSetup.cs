@@ -700,7 +700,8 @@ public static class NeonStrikeSetup
     /// <paramref name="parent"/> must be unscaled. Returns null when the slot has no art.
     /// <paramref name="staticBatch"/> false = leave it to GPU instancing (right for the 100+ repeated wall rocks:
     /// static batching would copy every rock's mesh into memory again).</summary>
-    static GameObject PlaceProp(string slot, Transform parent, Vector3 pos, float yaw, float scale = 1f, bool staticBatch = true)
+    static GameObject PlaceProp(string slot, Transform parent, Vector3 pos, float yaw, float scale = 1f, bool staticBatch = true,
+                                float heightScale = 1f)
     {
         var mesh = PropMesh(slot, out float fix);
         if (mesh == null) return null;
@@ -708,7 +709,7 @@ public static class NeonStrikeSetup
         go.transform.SetParent(parent, false);
         go.transform.position = new Vector3(pos.x, 0f, pos.z);
         go.transform.rotation = Quaternion.Euler(0, yaw, 0);
-        go.transform.localScale = Vector3.one * (fix * scale);
+        go.transform.localScale = new Vector3(fix * scale, fix * scale * heightScale, fix * scale);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         go.AddComponent<MeshRenderer>().sharedMaterial = PropMaterial($"{MapArtDir}/{slot}", slot);
         if (staticBatch) GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
@@ -819,6 +820,7 @@ public static class NeonStrikeSetup
         float flip = wallRng.Next(2) * 180f;
         float jitter = (float)(wallRng.NextDouble() * 12.0 - 6.0);
         float scale = 0.9f + (float)wallRng.NextDouble() * 0.2f;
+        float height = 0.7f + (float)wallRng.NextDouble() * 0.65f;   // 0.7x - 1.35x tall: a skyline, not a fence
 
         float length = 8f;
         if (slot != null)
@@ -829,7 +831,7 @@ public static class NeonStrikeSetup
         var solid = Block(strip ? "Wall (Strip)" : "Wall (Architecture)", parent, pos + Vector3.up * (WallHeight * 0.5f),
                           new Vector3(length, WallHeight, WallDepth), m, rotY: yaw, navStatic: true, carve: true);
         if (slot == null) return;   // no art yet: the greybox block stays visible
-        if (PlaceProp(slot, parent, pos, yaw + flip + jitter, scale, staticBatch: false) != null)
+        if (PlaceProp(slot, parent, pos, yaw + flip + jitter, scale, staticBatch: false, heightScale: height) != null)
             hideAfterBake.Add(solid.GetComponent<Renderer>());
     }
 
