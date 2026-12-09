@@ -179,7 +179,17 @@ if (qTimer > 0f || currentMP.Value < 30f) return;
 qTimer = qCooldown;
 currentMP.Value -= 30f;
 BaseHero target = FindClosestEnemy(targetPos, 6f);
-if (target == null) return;
+if (target == null)
+{
+// No champion: inject the nearest minion or monster (damage + poison)
+ITargetable unit = FindNearestUnit(targetPos, 6f);
+if (unit != null)
+{
+HitUnit(unit, (injectDamage + abilityPower * injectAPScaling) * GetDamageMultiplier(), DamageType.Magic);
+DotUnit(unit, poisonDPS + abilityPower * poisonDPSAPScaling, GetPoisonDuration(), DamageType.Magic);
+}
+return;
+}
 // Initial magic damage
 float dmg = (injectDamage + abilityPower * injectAPScaling) * GetDamageMultiplier();
 target.TakeDamageFrom(this, dmg, DamageType.Magic);
@@ -268,6 +278,7 @@ enemy.TakeDamageFrom(this, dps, DamageType.Magic);
 // Track who's inside for linger
 inCloudSet.Add(enemy.NetworkObjectId);
 }
+HitUnits(hits, (cloudDPS + abilityPower * cloudAPScaling) * Time.deltaTime, DamageType.Magic);
 // Periodic poison application
 if (elapsed >= nextPoison)
 {
@@ -514,6 +525,12 @@ public int GetActivePoisonCount() => activePoisonsById.Count;
     public override float GetCooldownSeconds(int slot)
     {
         switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
+    /// <summary>Mana per ability, for the HUD buttons (same numbers the casts check).</summary>
+    public override float GetManaCost(int slot)
+    {
+        switch (slot) { case 0: return 30f; case 1: return 55f; case 2: return 50f; case 3: return 110f; default: return 0f; }
     }
 
 }

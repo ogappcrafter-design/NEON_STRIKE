@@ -55,6 +55,7 @@ public class Minion : NetworkBehaviour, ITargetable
     public bool       IsTargetAlive   => IsSpawned && health.Value > 0f;
     public Transform  TargetTransform => transform;
     public TargetKind Kind            => TargetKind.Minion;
+    public float      TargetHealth    => health.Value;
 
     void Awake() { agent = GetComponent<NavMeshAgent>(); }
 

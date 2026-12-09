@@ -226,6 +226,7 @@ dir.y = 0f;
 Vector3 pos = transform.position + Vector3.up * 0.5f;
 float traveled = 0f;
 var alreadyHit = new HashSet<ulong>();
+var unitsHit = new HashSet<ITargetable>();
 LightLanceVFXClientRpc(transform.position, dir);
 while (traveled < lanceRange)
 {
@@ -233,6 +234,7 @@ float step = lanceSpeed * Time.deltaTime;
 pos += dir * step;
 traveled += step;
 Collider[] hits = Physics.OverlapSphere(pos, 0.5f);
+HitUnits(hits, lanceDamage + abilityPower * lanceAPScaling, DamageType.Magic, int.MaxValue, pos, unitsHit);
 foreach (var col in hits)
 {
 BaseHero enemy = col.GetComponent<BaseHero>();
@@ -310,6 +312,7 @@ hero.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Slow, wallSlowDuration, wallSlowAmount, OwnerClientId);
 }
 }
+HitUnits(hits, (wallDamage + abilityPower * wallDamageAPScaling) * Time.deltaTime, DamageType.Magic);
 }
 }
 [ClientRpc]
@@ -327,6 +330,7 @@ if (eTimer > 0f || currentMP.Value < 55f) return;
 eTimer = eCooldown;
 currentMP.Value -= 55f;
 Collider[] hits = Physics.OverlapSphere(targetPos, scatterRadius);
+HitUnits(hits, scatterDamage + abilityPower * scatterAPScaling, DamageType.Magic);
 foreach (var col in hits)
 {
 BaseHero hero = col.GetComponent<BaseHero>();
@@ -504,6 +508,12 @@ public float GetCurrentAPBonus() => abilityPower / prismBaseAP - 1f;
     public override float GetCooldownSeconds(int slot)
     {
         switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
+    /// <summary>Mana per ability, for the HUD buttons (same numbers the casts check).</summary>
+    public override float GetManaCost(int slot)
+    {
+        switch (slot) { case 0: return 50f; case 1: return 65f; case 2: return 55f; case 3: return 120f; default: return 0f; }
     }
 
 }

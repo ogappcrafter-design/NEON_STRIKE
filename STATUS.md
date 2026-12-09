@@ -63,7 +63,14 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
   round ability buttons with seconds left and the ability's name; cooldowns synced to joining players.
   Fixed: targets tracked by player id (all bots share id 0) in Rot, Oracle, Widow, Kuro, Nana, Nine, Prism; Naught
   Rewind / Oracle Already Written / Widow yank teleports; Cathedral/Naught/Nine/Oracle cooldown display.
-  **Still open:** abilities only damage heroes (not minions or camps) — basic attacks clear waves for now.
+- **Abilities, numbers, mana (Dec 9):** every ability on the 9 playable heroes now hits minions, jungle monsters and
+  the Cathedral Signal too (towers/nexus still only take basic attacks and minions, like League). Single-target
+  spells fall back to the nearest minion/monster when no champion is in reach; poisons and bleeds tick on them.
+  Floating numbers: white = your basic attacks, orange physical, violet magic, gold true, red = damage you take,
+  green = heals; damage over time merges into a few readable numbers. Mana cost pill on each ability button;
+  a ready ability you can't afford turns slate blue with a red cost.
+  **Still needs art/audio from Kayla:** a sharper Widow Eight concept image, a full-height Naught image (head is cut
+  off in the current one), and hurt/death/dash sounds.
 - **Kit popup on hero select:** tapping a card opens their role, faction, stage, difficulty, playstyle, passive and Q/W/E/R
   with cooldowns (text in `UI/HeroKits.cs`, written from each hero's script) and a neon green LOCK IN. Add an entry there for each new hero.
 - **Sound effects: first 26 clips in** (`Resources/Audio/Sfx`, Dec 9). `HeroSfx` plays each hero's attack, Q/W/E/R, death, heals,

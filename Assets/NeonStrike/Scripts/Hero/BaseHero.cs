@@ -166,6 +166,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         if (GetComponent<HeroSfx>() == null) gameObject.AddComponent<HeroSfx>();   // attack/ability/hurt/death sounds
         if (!All.Contains(this)) All.Add(this);
         WorldBars.TrackHero(this);
+        DamageNumbers.EnsureHandler();
 
         if (IsServer && TeamManager.Instance != null)
             teamId.Value = (int)TeamManager.Instance.GetTeamForClient(OwnerClientId);
@@ -235,8 +236,13 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         if (look.sqrMagnitude > 0.01f) transform.forward = look.normalized;
 
         float dmg = (autoAttackDamage + autoAttackPerLevel * (level.Value - 1)) * OutgoingDamageMultiplier;
-        if (t is BaseHero h) h.TakeDamageFrom(this, dmg, DamageType.Physical);
-        else Targeting.Hit(t, dmg * (1f + (baseAttackDamage + bonusAbilityPower) / 300f), this, DamageType.Physical);
+        DamageNumbers.BasicAttack = true;
+        try
+        {
+            if (t is BaseHero h) h.TakeDamageFrom(this, dmg, DamageType.Physical);
+            else Targeting.Hit(t, dmg * (1f + (baseAttackDamage + bonusAbilityPower) / 300f), this, DamageType.Physical);
+        }
+        finally { DamageNumbers.BasicAttack = false; }
         BasicAttackClientRpc(t.TargetTransform.position);
         return true;
     }
@@ -252,6 +258,111 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     {
         if (sourceHero != null) TakeDamageFrom(sourceHero, amount, type);
         else ApplyDamage(amount, null, type);
+    }
+    public float TargetHealth => currentHP.Value;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  ABILITIES vs MINIONS AND MONSTERS (server)
+    //  Ability code finds heroes with OverlapSphere; pass the same colliders here
+    //  and minions, jungle monsters and the Cathedral Signal get hit too.
+    //  Towers and the Nexus are left out on purpose: like League, you take
+    //  structures down with basic attacks and minions, not spells.
+    // ─────────────────────────────────────────────────────────────────────────
+
+    static readonly System.Collections.Generic.List<ITargetable> unitScratch = new System.Collections.Generic.List<ITargetable>();
+
+    /// <summary>Ability damage multiplier for non-hero targets (same scaling heroes get, no armor).</summary>
+    public float UnitDamageScale
+    {
+        get
+        {
+            float m = 1f + (baseAttackDamage + bonusAbilityPower) / 300f;
+            if (corruptionSystem != null) m *= corruptionSystem.GetDamageMultiplier();
+            return m;
+        }
+    }
+
+    static bool IsAbilityUnit(ITargetable t) => t != null && !(t is BaseHero)
+        && (t.Kind == TargetKind.Minion || t.Kind == TargetKind.Monster || t.Kind == TargetKind.Objective);
+
+    /// <summary>Server: damages hostile minions/monsters among these colliders. max limits how many (nearest
+    /// to 'near' first). skip remembers who was already hit, for dashes and projectiles that tick every frame.
+    /// Returns how many were hit.</summary>
+    protected int HitUnits(Collider[] cols, float amount, DamageType type = DamageType.Physical,
+        int max = int.MaxValue, Vector3? near = null, System.Collections.Generic.HashSet<ITargetable> skip = null)
+    {
+        if (!IsServer || cols == null || amount <= 0f || max <= 0) return 0;
+        unitScratch.Clear();
+        foreach (var c in cols)
+        {
+            if (c == null) continue;
+            var t = c.GetComponentInParent<ITargetable>();
+            if (!IsAbilityUnit(t) || unitScratch.Contains(t) || !t.IsTargetAlive) continue;
+            if (!Targeting.IsHostile(Team, t.TargetTeam)) continue;
+            if (skip != null && skip.Contains(t)) continue;
+            unitScratch.Add(t);
+        }
+        if (unitScratch.Count == 0) return 0;
+        Vector3 from = near ?? transform.position;
+        if (unitScratch.Count > max)
+            unitScratch.Sort((a, b) => (a.TargetTransform.position - from).sqrMagnitude.CompareTo((b.TargetTransform.position - from).sqrMagnitude));
+        var targets = unitScratch.ToArray();             // a kill can despawn things mid-loop
+        int hit = 0;
+        float dmg = amount * UnitDamageScale;
+        foreach (var t in targets)
+        {
+            if (hit >= max) break;
+            skip?.Add(t);
+            Targeting.Hit(t, dmg, this, type);
+            hit++;
+        }
+        return hit;
+    }
+
+    /// <summary>Server: same as above for a sphere.</summary>
+    protected int HitUnits(Vector3 center, float radius, float amount, DamageType type = DamageType.Physical,
+        int max = int.MaxValue, System.Collections.Generic.HashSet<ITargetable> skip = null)
+        => HitUnits(Physics.OverlapSphere(center, radius), amount, type, max, center, skip);
+
+    /// <summary>Nearest hostile minion or monster to pos within range, or null.</summary>
+    protected ITargetable FindNearestUnit(Vector3 pos, float range)
+    {
+        ITargetable best = null; float bestD = float.MaxValue;
+        foreach (var c in Physics.OverlapSphere(pos, range))
+        {
+            var t = c.GetComponentInParent<ITargetable>();
+            if (!IsAbilityUnit(t) || !t.IsTargetAlive || !Targeting.IsHostile(Team, t.TargetTeam)) continue;
+            float d = (t.TargetTransform.position - pos).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = t; }
+        }
+        return best;
+    }
+
+    /// <summary>Server: one ability hit on a single minion/monster (already-found target).</summary>
+    protected void HitUnit(ITargetable t, float amount, DamageType type = DamageType.Physical)
+    {
+        if (!IsServer || t == null || !t.IsTargetAlive) return;
+        Targeting.Hit(t, amount * UnitDamageScale, this, type);
+    }
+
+    /// <summary>Server: damage over time on a minion/monster (poison, bleed). Stops if it dies.</summary>
+    protected void DotUnit(ITargetable t, float dps, float duration, DamageType type = DamageType.Magic)
+    {
+        if (!IsServer || t == null || dps <= 0f || duration <= 0f) return;
+        StartCoroutine(DotUnitRoutine(t, dps, duration, type));
+    }
+
+    System.Collections.IEnumerator DotUnitRoutine(ITargetable t, float dps, float duration, DamageType type)
+    {
+        float left = duration;
+        while (left > 0f)
+        {
+            yield return new WaitForSeconds(0.5f);
+            if (t == null || (t as UnityEngine.Object) == null || !t.IsTargetAlive) yield break;
+            float step = Mathf.Min(0.5f, left);
+            Targeting.Hit(t, dps * step * UnitDamageScale, this, type);
+            left -= 0.5f;
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -327,6 +438,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         }
 
         currentHP.Value = Mathf.Max(0f, currentHP.Value - amount);
+        DamageNumbers.Report(this, transform.position, amount, source, type);
         OnDamaged(amount, source);
         ServerDamaged?.Invoke(amount, source);
 
@@ -354,7 +466,9 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     {
         if (!IsServer || IsDead || amount <= 0f) return;
         float mult = buffManager != null ? buffManager.GetHealingMultiplier() : 1f;
+        float before = currentHP.Value;
         currentHP.Value = Mathf.Min(currentHP.Value + amount * mult, maxHP.Value);
+        DamageNumbers.ReportHeal(this, currentHP.Value - before);
     }
 
     public void RestoreMana(float amount)
@@ -427,6 +541,9 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
 
     /// <summary>Seconds left on a cooldown (0 = ready). Heroes override with their own timers.</summary>
     public virtual float GetCooldownSeconds(int slot) => 0f;
+
+    /// <summary>Mana each ability costs (0 = free). Shown on the HUD buttons. Override per hero.</summary>
+    public virtual float GetManaCost(int slot) => 0f;
 
     /// <summary>HUD reads these: live on the host, server-synced on a client.</summary>
     public float HudCooldownRatio(int slot)   => IsServer ? GetCooldownRatio(slot)   : Slot(syncedCooldownRatio.Value, slot);

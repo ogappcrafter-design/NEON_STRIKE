@@ -225,9 +225,20 @@ qTimer = data != null ? data.gazeCooldown : 8f;
 currentMP.Value -= mpCost;
 // Find nearest enemy to target
 BaseHero nearest = FindNearestEnemyTo(target, 3f);
-if (nearest == null) return;
+if (nearest == null)
+{
+// No champion: the gaze lands on the nearest minion or monster
+ITargetable unit = FindNearestUnit(target, 3f);
+if (unit != null) StartCoroutine(SilverGazeUnit(unit));
+return;
+}
 Vector3 predicted = PredictPosition(nearest);
 StartCoroutine(SilverGaze(nearest, predicted));
+}
+IEnumerator SilverGazeUnit(ITargetable unit)
+{
+yield return new WaitForSeconds(data != null ? data.gazeTravelTime : 0.3f);
+HitUnit(unit, D(data != null ? data.gazeDamage : 50f));
 }
 IEnumerator SilverGaze(BaseHero enemy, Vector3 predictedPos)
 {
@@ -521,6 +532,12 @@ public Vector3 GetPredictedPosition(BaseHero enemy)
     public override float GetCooldownSeconds(int slot)
     {
         switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
+    /// <summary>Mana per ability, for the HUD buttons (same numbers the casts check).</summary>
+    public override float GetManaCost(int slot)
+    {
+        switch (slot) { case 0: return data != null ? data.gazeMPCost : 50f; case 1: return data != null ? data.ancestralMPCost : 65f; case 2: return data != null ? data.writtenMPCost : 60f; case 3: return data != null ? data.knowingMPCost : 120f; default: return 0f; }
     }
 
 }

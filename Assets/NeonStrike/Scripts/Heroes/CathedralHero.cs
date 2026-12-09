@@ -252,6 +252,8 @@ StatusEffectType.Stun,
 data != null ? data.signalMaxStunDur : 1.5f,
 0f, OwnerClientId);
 }
+// Minions and monsters in the pulse take the hit too
+HitUnits(hits, D(damage));
 // Expend resonance
 signalResonance.Value = Mathf.Max(0, signalResonance.Value - 3);
 // Camera shake for all players at max resonance
@@ -299,6 +301,8 @@ StatusEffectType.Stun, stunDur, 0f, OwnerClientId);
 // Only hit one target — this is precise
 return;
 }
+// No champion close enough: spike the nearest minion or monster
+HitUnits(hits, D(dmg), DamageType.Physical, 1, target);
 }
 // ─────────────────────────────────────────────────────────────────────────
 // E — SOMETHING TRYING
@@ -479,6 +483,12 @@ public int GetResonance() => signalResonance.Value;
     public override float GetCooldownSeconds(int slot)
     {
         switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); default: return 0f; }
+    }
+
+    /// <summary>Mana per ability, for the HUD buttons (same numbers the casts check).</summary>
+    public override float GetManaCost(int slot)
+    {
+        switch (slot) { case 0: return data != null ? data.signalMPCost : 80f; case 1: return data != null ? data.architectureMPCost : 100f; case 2: return data != null ? data.somethingTryingMPCost : 120f; case 3: return data != null ? data.fullCathedralMPCost : 500f; default: return 0f; }
     }
 
 }

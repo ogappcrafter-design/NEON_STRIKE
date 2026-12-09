@@ -18,6 +18,8 @@ public interface ITargetable
     TargetKind Kind            { get; }
     /// <summary>Server only. sourceHero may be null (minion, tower, environment).</summary>
     void ReceiveHit(float amount, BaseHero sourceHero, DamageType type);
+    /// <summary>Current health, used to show how much a hit really did.</summary>
+    float TargetHealth { get; }
 }
 
 public static class Targeting
@@ -62,6 +64,16 @@ public static class Targeting
     public static void Hit(ITargetable target, float amount, BaseHero sourceHero, DamageType type = DamageType.Physical)
     {
         if (target == null || !target.IsTargetAlive || amount <= 0f) return;
+        if (target is BaseHero || sourceHero == null)
+        {
+            target.ReceiveHit(amount, sourceHero, type);      // heroes show their own numbers
+            return;
+        }
+        float before = target.TargetHealth;
+        Vector3 pos = target.TargetTransform.position;
         target.ReceiveHit(amount, sourceHero, type);
+        bool alive = target.IsTargetAlive;
+        float dealt = alive ? before - target.TargetHealth : amount;   // a kill shows the full hit
+        DamageNumbers.Report(target as Unity.Netcode.NetworkBehaviour, pos, dealt, sourceHero, type);
     }
 }

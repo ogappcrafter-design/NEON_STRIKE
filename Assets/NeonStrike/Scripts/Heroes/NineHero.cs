@@ -220,7 +220,13 @@ data != null ? data.luckyShotMaxStackStun : 0.7f,
 firstHit = e;
 break;
 }
-if (firstHit == null || stacks == 0) yield break;
+if (firstHit == null)
+{
+// No champion under the shot: the nearest minion or monster takes it
+HitUnits(primaryHits, D(baseDmg * dmgMult), DamageType.Physical, 1, target);
+yield break;
+}
+if (stacks == 0) yield break;
 // Chain hits — random order among nearby enemies
 var chainCandidates = new List<BaseHero>();
 var nearby = Physics.OverlapSphere(target, searchR);
@@ -302,8 +308,11 @@ break;
 case 3: // NOTHING — damage already applied above
 break;
 }
+hits = null; // a champion took it
 break; // Single target
 }
+// No champion: the dice still hurt the nearest minion or monster
+if (hits != null) HitUnits(hits, D(data != null ? data.diceDamage : 50f), DamageType.Physical, 1, target);
 // Always gain a lucky stack — even from failure
 int max = data != null ? data.maxLuckyStacks : 3;
 if (luckyStacks.Value < max)
@@ -373,6 +382,7 @@ float dmg = data != null ? data.scatterDamage : 75f;
 var cc = GetComponent<CharacterController>();
 float elapsed = 0f;
 var hit = new HashSet<ulong>();
+var unitHit = new HashSet<ITargetable>();
 while (elapsed < duration)
 {
 cc?.Move(dir * (speed / duration) * Time.deltaTime);
@@ -389,6 +399,7 @@ if (perfect)
 e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Stun, 0.4f, 0f, OwnerClientId);
 }
+HitUnits(hits, D(dmg), DamageType.Physical, int.MaxValue, null, unitHit);
 elapsed += Time.deltaTime;
 yield return null;
 }
@@ -448,6 +459,7 @@ u.Heal(allyHeal * healMult);
 else
 u.TakeDamageFrom(this, D(enemyDmg));
 }
+HitUnits(hits, D(enemyDmg));
 ElevenYearsActivateClientRpc();
 // 11 second probability field — everything enhanced
 float elapsed = 0f;
@@ -523,6 +535,12 @@ public bool IsFatherOnTeam() => fatherOnTeam.Value;
     public override float GetCooldownSeconds(int slot)
     {
         switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
+    /// <summary>Mana per ability, for the HUD buttons (same numbers the casts check).</summary>
+    public override float GetManaCost(int slot)
+    {
+        switch (slot) { case 0: return data != null ? data.luckyShotMPCost : 38f; case 1: return data != null ? data.diceMPCost : 45f; case 2: return data != null ? data.scatterMPCost : 45f; case 3: return data != null ? data.elevenYearsMPCost : 100f; default: return 0f; }
     }
 
 }

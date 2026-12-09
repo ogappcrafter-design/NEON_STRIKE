@@ -189,7 +189,14 @@ if (qTimer > 0f || currentMP.Value < 40f) return;
 qTimer = qCooldown;
 currentMP.Value -= 40f;
 BaseHero target = FindClosestEnemy(targetPos, 6f);
-if (target == null) return;
+if (target == null)
+{
+// No champion: the nearest minion or monster gets told instead
+ITargetable unit = FindNearestUnit(targetPos, 6f);
+if (unit != null)
+HitUnit(unit, (youSitDamage + abilityPower * youSitAPScaling) * GetDamageMultiplier(), DamageType.Magic);
+return;
+}
 float dmg = (youSitDamage + abilityPower * youSitAPScaling)
 * GetDamageMultiplier();
 target.TakeDamageFrom(this, dmg, DamageType.Magic);
@@ -271,6 +278,7 @@ fearTimers[enemy.NetworkObjectId] = fearDuration;
 // Slow applied after fear
 StartCoroutine(ApplyPostFearSlow(enemy));
 }
+HitUnits(hits, (iveSeenWorseDamage + abilityPower * iveSeenWorseAPScaling) * GetDamageMultiplier(), DamageType.Magic);
 IveSeenWorseClientRpc();
 }
 private IEnumerator ApplyPostFearSlow(BaseHero enemy)
@@ -349,6 +357,7 @@ inZone.Add(hero.NetworkObjectId);
 hero.TakeDamageFrom(this, enemyDPS * Time.deltaTime, DamageType.True);
 }
 }
+HitUnits(hits, enemyDPS * Time.deltaTime, DamageType.True);
 elapsed += Time.deltaTime;
 yield return null;
 }
@@ -464,6 +473,12 @@ public ulong GetHatWearerId() => hatWearerId.Value;
     public override float GetCooldownSeconds(int slot)
     {
         switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
+    /// <summary>Mana per ability, for the HUD buttons (same numbers the casts check).</summary>
+    public override float GetManaCost(int slot)
+    {
+        switch (slot) { case 0: return 40f; case 1: return 55f; case 2: return 60f; case 3: return 110f; default: return 0f; }
     }
 
 }

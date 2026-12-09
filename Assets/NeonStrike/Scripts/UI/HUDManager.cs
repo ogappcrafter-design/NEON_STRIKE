@@ -72,6 +72,11 @@ public class HUDManager : MonoBehaviour
     static readonly string[] Keys = { "Q", "W", "E", "R" };
     private readonly TMP_Text[] keyLabels = new TMP_Text[4];
     private readonly TMP_Text[] nameLabels = new TMP_Text[4];
+    private readonly TMP_Text[] manaLabels = new TMP_Text[4];
+    private readonly GameObject[] manaPills = new GameObject[4];
+    private readonly int[] shownCost = { -1, -1, -1, -1 };
+    static readonly Color ManaBlue = new Color(0.42f, 0.72f, 1f);
+    static readonly Color NoManaRed = new Color(1f, 0.42f, 0.42f);
     private Image[] icons;
     private TMP_Text[] cdTexts;
     private Color[] readyColors;
@@ -120,6 +125,24 @@ public class HUDManager : MonoBehaviour
             nt.enableAutoSizing = true; nt.fontSizeMin = 11; nt.fontSizeMax = 17; nt.enableWordWrapping = false;
             nt.raycastTarget = false; nt.outlineWidth = 0.25f; nt.outlineColor = new Color32(0, 0, 0, 255);
             nameLabels[i] = nt;
+
+            // Mana cost in a small dark pill at the bottom of the button
+            var mGo = new GameObject("Mana", typeof(RectTransform));
+            var mrt = mGo.GetComponent<RectTransform>();
+            mrt.SetParent(button, false);
+            mrt.anchorMin = mrt.anchorMax = new Vector2(0.5f, 0f); mrt.pivot = new Vector2(0.5f, 0.5f);
+            mrt.anchoredPosition = new Vector2(0, 15); mrt.sizeDelta = new Vector2(60, 26);
+            var mbg = mGo.AddComponent<Image>();
+            mbg.sprite = circle; mbg.color = new Color(0.02f, 0.05f, 0.14f, 0.94f); mbg.raycastTarget = false;
+            var mtGo = new GameObject("Cost", typeof(RectTransform));
+            var mtrt = mtGo.GetComponent<RectTransform>();
+            mtrt.SetParent(mrt, false);
+            mtrt.anchorMin = Vector2.zero; mtrt.anchorMax = Vector2.one; mtrt.offsetMin = Vector2.zero; mtrt.offsetMax = Vector2.zero;
+            var mt = mtGo.AddComponent<TextMeshProUGUI>();
+            mt.fontSize = 18; mt.fontStyle = FontStyles.Bold; mt.alignment = TextAlignmentOptions.Center;
+            mt.color = ManaBlue; mt.raycastTarget = false; mt.enableWordWrapping = false;
+            manaLabels[i] = mt; manaPills[i] = mGo;
+            mGo.SetActive(false);
         }
 
         // Round attack button and joystick
@@ -345,7 +368,22 @@ public class HUDManager : MonoBehaviour
         if (icon == null) return;
         bool onCD = ratio > 0.001f;
         Color ready = readyColors != null ? readyColors[i] : Color.white;
-        icon.color = onCD ? new Color(ready.r * 0.45f, ready.g * 0.45f, ready.b * 0.45f, 0.9f) : ready;
+
+        // Mana: cost in the pill; a ready ability you can't afford turns slate blue with a red cost
+        float cost = localHero != null ? localHero.GetManaCost(i) : 0f;
+        bool cantAfford = !onCD && cost > 0f && localHero.currentMP.Value < cost;
+        int costInt = Mathf.RoundToInt(cost);
+        if (manaLabels[i] != null && shownCost[i] != costInt)
+        {
+            shownCost[i] = costInt;
+            manaLabels[i].text = costInt > 0 ? costInt.ToString() : "";
+            if (manaPills[i] != null) manaPills[i].SetActive(costInt > 0);
+        }
+        if (manaLabels[i] != null) manaLabels[i].color = cantAfford ? NoManaRed : ManaBlue;
+
+        icon.color = onCD ? new Color(ready.r * 0.45f, ready.g * 0.45f, ready.b * 0.45f, 0.9f)
+                   : cantAfford ? new Color(0.27f, 0.35f, 0.6f, 0.95f)
+                   : ready;
         icon.fillAmount = 1f - Mathf.Clamp01(ratio);
         if (keyLabels[i] != null) keyLabels[i].enabled = !onCD;
         var label = cdTexts[i];

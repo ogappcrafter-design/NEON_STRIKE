@@ -174,6 +174,7 @@ public class NexusCore : NetworkBehaviour, ITargetable
     public bool       IsTargetAlive   => IsSpawned && !isDestroyed.Value && isVulnerable.Value;
     public Transform  TargetTransform => transform;
     public TargetKind Kind            => TargetKind.Nexus;
+    public float      TargetHealth    => currentHP.Value;
     public void ReceiveHit(float amount, BaseHero sourceHero, DamageType type)
         => ServerTakeDamage(amount, sourceHero != null ? sourceHero.OwnerClientId : ulong.MaxValue);
 }

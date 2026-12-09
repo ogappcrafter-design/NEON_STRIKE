@@ -261,6 +261,7 @@ public class StructuralNode : NetworkBehaviour, ITargetable
     public bool       IsTargetAlive   => IsSpawned && !isDestroyed.Value && !IsProtected();
     public Transform  TargetTransform => transform;
     public TargetKind Kind            => TargetKind.Structure;
+    public float      TargetHealth    => currentHP.Value;
     public void ReceiveHit(float amount, BaseHero sourceHero, DamageType type)
         => ServerTakeDamage(amount, sourceHero != null ? sourceHero.OwnerClientId : ulong.MaxValue);
 }

@@ -233,8 +233,23 @@ if (qTimer > 0f || currentMP.Value < 40f) return;
 qTimer = qCooldown;
 currentMP.Value -= 40f;
 BaseHero target = FindClosestEnemy(targetPos, qRange);
-if (target == null) return;
+if (target == null)
+{
+// No champion: all eight strikes go into the nearest minion or monster
+ITargetable unit = FindNearestUnit(targetPos, qRange);
+if (unit != null) StartCoroutine(EightStrikeUnit(unit));
+return;
+}
 StartCoroutine(EightStrikeRoutine(target));
+}
+private IEnumerator EightStrikeUnit(ITargetable unit)
+{
+for (int i = 0; i < 8; i++)
+{
+if (unit == null || (unit as Object) == null || !unit.IsTargetAlive) yield break;
+HitUnit(unit, eightStrikeDmgPerHit + baseAttackDamage * eightStrikeADScaling, DamageType.Physical);
+yield return new WaitForSeconds(0.08f);
+}
 }
 private IEnumerator EightStrikeRoutine(BaseHero target)
 {
@@ -367,11 +382,13 @@ DamageType.Magic);
 enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Slow, 0.3f, crystallizeSlowAmount, OwnerClientId);
 }
+HitUnits(hits, crystallizeDPS * Time.deltaTime, DamageType.Magic);
 elapsed += Time.deltaTime;
 yield return null;
 }
 // SHATTER
 Collider[] finalHits = Physics.OverlapSphere(center, crystallizeRadius);
+HitUnits(finalHits, shatterDamage + abilityPower * shatterAPScaling, DamageType.Magic);
 foreach (var col in finalHits)
 {
 BaseHero enemy = col.GetComponent<BaseHero>();
@@ -421,6 +438,7 @@ yield return null;
 }
 // COLLAPSE — limbs retract inward
 Collider[] collapseHits = Physics.OverlapSphere(transform.position, deployWebRadius * 0.6f);
+HitUnits(collapseHits, collapseDamage + abilityPower * collapseAPScaling, DamageType.Magic);
 foreach (var col in collapseHits)
 {
 BaseHero enemy = col.GetComponent<BaseHero>();
@@ -523,6 +541,12 @@ public int GetVenomStacks(ulong id) => venomStacks.ContainsKey(id) ? venomStacks
     public override float GetCooldownSeconds(int slot)
     {
         switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
+    /// <summary>Mana per ability, for the HUD buttons (same numbers the casts check).</summary>
+    public override float GetManaCost(int slot)
+    {
+        switch (slot) { case 0: return 40f; case 1: return 55f; case 2: return 60f; case 3: return 100f; default: return 0f; }
     }
 
 }

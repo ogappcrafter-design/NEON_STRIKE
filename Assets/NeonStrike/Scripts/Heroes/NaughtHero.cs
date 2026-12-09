@@ -246,6 +246,8 @@ e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Stun, stunDuration, 0f, OwnerClientId);
 return e;
 }
+// No champion in reach: hit the nearest minion or monster
+HitUnits(hits, D(damage), DamageType.Physical, 1);
 return null;
 }
 BaseHero FindSecondTarget(BaseHero exclude, float searchRadius)
@@ -304,6 +306,7 @@ e.TakeDamageFrom(this, D(impactDmg));
 e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Slow, 1f, 0.4f, OwnerClientId);
 }
+HitUnits(hits, D(impactDmg));
 // Low HP heal
 if (lowHP)
 Heal(maxHP.Value * healPct);
@@ -360,6 +363,7 @@ StatusEffectType.Silence, 0.15f, 0f, OwnerClientId);
 e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Slow, 0.2f, slowAmt, OwnerClientId);
 }
+HitUnits(hits, dps * Time.deltaTime);
 elapsed += Time.deltaTime;
 yield return null;
 }
@@ -498,6 +502,12 @@ public bool IsFlickering() => stutterFlickerActive;
     public override float GetCooldownSeconds(int slot)
     {
         switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
+    /// <summary>Mana per ability, for the HUD buttons (same numbers the casts check).</summary>
+    public override float GetManaCost(int slot)
+    {
+        switch (slot) { case 0: return data != null ? data.stutterMPCost : 45f; case 1: return data != null ? data.rewindMPCost : 60f; case 2: return data != null ? data.fragmentMPCost : 55f; case 3: return data != null ? data.spaceMPCost : 120f; default: return 0f; }
     }
 
 }

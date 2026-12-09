@@ -203,10 +203,12 @@ currentMP.Value -= 35f;
 float mult = ConsumeMiseBonus();
 bool miseWasOn = mult > 1.25f; // true if we had prep stacks beyond first
 Collider[] hits = Physics.OverlapSphere(targetPos, qRange);
+bool hitHero = false;
 foreach (var col in hits)
 {
 BaseHero enemy = col.GetComponent<BaseHero>();
 if (enemy == null || !IsEnemy(enemy)) continue;
+hitHero = true;
 float hitDamage = (knifeWorkDamage + baseAttackDamage * knifeWorkADScaling) * mult;
 // Hit 1
 enemy.TakeDamageFrom(this, hitDamage, DamageType.Physical);
@@ -214,7 +216,20 @@ enemy.TakeDamageFrom(this, hitDamage, DamageType.Physical);
 StartCoroutine(SecondKnifeHit(enemy, hitDamage, miseWasOn));
 break; // Single target
 }
+if (!hitHero)
+{
+// No champion: carve the nearest minion or monster (two hits + bleed)
+ITargetable unit = FindNearestUnit(targetPos, qRange);
+if (unit != null) StartCoroutine(KnifeWorkUnit(unit, (knifeWorkDamage + baseAttackDamage * knifeWorkADScaling) * mult));
+}
 KnifeWorkVFXClientRpc(targetPos);
+}
+private IEnumerator KnifeWorkUnit(ITargetable unit, float damage)
+{
+HitUnit(unit, damage, DamageType.Physical);
+yield return new WaitForSeconds(0.18f);
+HitUnit(unit, damage, DamageType.Physical);
+DotUnit(unit, knifeBleedDPS, knifeBleedDuration, DamageType.Physical);
 }
 private IEnumerator SecondKnifeHit(BaseHero enemy, float damage, bool armorShred)
 {
@@ -266,6 +281,14 @@ StatusEffectType.Burn, poisonDuration, poisonDPS, OwnerClientId);
 poisonedTargets.Add(enemy.NetworkObjectId);
 StartCoroutine(TrackPoisonKill(enemy));
 yield break; // Hit something — stop projectile
+}
+// Minions and monsters stop it too
+ITargetable unit = FindNearestUnit(current, 0.6f);
+if (unit != null)
+{
+HitUnit(unit, (contaminatedDamage + abilityPower * contaminatedAP) * mult, DamageType.Magic);
+DotUnit(unit, poisonDPS, poisonDuration, DamageType.Magic);
+yield break;
 }
 yield return null;
 }
@@ -382,6 +405,8 @@ Vector3 start = transform.position;
 Vector3 end = transform.position + dir * serviceDashRange;
 float elapsed = 0f;
 float dashTime = 0.15f;
+var dashHitHeroes = new HashSet<BaseHero>();          // each enemy is hit once per dash
+var dashHitUnits = new HashSet<ITargetable>();
 // Move through the dash
 while (elapsed < dashTime)
 {
@@ -396,11 +421,14 @@ foreach (var col in hits)
 {
 BaseHero enemy = col.GetComponent<BaseHero>();
 if (enemy == null || !IsEnemy(enemy)) continue;
+if (!dashHitHeroes.Add(enemy)) continue;
 float dmg = (serviceDamage + baseAttackDamage * serviceADScaling)
 * (1f + miseBonus.Value);
 enemy.TakeDamageFrom(this, dmg, DamageType.Physical);
 ApplyServiceDebuff(enemy, dashIndex);
 }
+HitUnits(hits, (serviceDamage + baseAttackDamage * serviceADScaling) * (1f + miseBonus.Value),
+DamageType.Physical, int.MaxValue, null, dashHitUnits);
 elapsed += Time.deltaTime;
 yield return null;
 }
@@ -497,6 +525,12 @@ public int GetDashesRemaining() => Mathf.Max(0, 5 - dashesUsed);
     public override float GetCooldownSeconds(int slot)
     {
         switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
+    /// <summary>Mana per ability, for the HUD buttons (same numbers the casts check).</summary>
+    public override float GetManaCost(int slot)
+    {
+        switch (slot) { case 0: return 35f; case 1: return 50f; case 2: return 65f; case 3: return 100f; default: return 0f; }
     }
 
 }

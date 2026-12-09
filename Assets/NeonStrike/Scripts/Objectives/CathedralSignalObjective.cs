@@ -255,6 +255,7 @@ public class CathedralSignalObjective : NetworkBehaviour, ITargetable
     public bool       IsTargetAlive   => IsSpawned && isAlive.Value;
     public Transform  TargetTransform => transform;
     public TargetKind Kind            => TargetKind.Objective;
+    public float      TargetHealth    => currentHP.Value;
     public void ReceiveHit(float amount, BaseHero sourceHero, DamageType type)
         => ServerTakeDamage(amount, sourceHero != null ? sourceHero.OwnerClientId : ulong.MaxValue);
 }

@@ -204,6 +204,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     public bool       IsTargetAlive   => IsSpawned && isAlive.Value;
     public Transform  TargetTransform => transform;
     public TargetKind Kind            => TargetKind.Monster;
+    public float      TargetHealth    => campHP.Value;
     public void ReceiveHit(float amount, BaseHero sourceHero, DamageType type)
         => ServerTakeDamage(amount, sourceHero != null ? sourceHero.OwnerClientId : ulong.MaxValue);
 }
