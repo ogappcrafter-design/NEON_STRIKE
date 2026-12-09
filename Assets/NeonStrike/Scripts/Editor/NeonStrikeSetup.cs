@@ -488,7 +488,9 @@ public static class NeonStrikeSetup
         // HUD + launcher
         BuildHud();
 
-        // NavMesh for minions
+        // NavMesh for minions. The scene has to be saved first: the bake stores its data next to the scene file,
+        // and on a never-saved scene it fails with "No asset directory" (minions then can't walk).
+        EditorSceneManager.SaveScene(scene, ScenePath);
         UnityEditor.AI.NavMeshBuilder.BuildNavMesh();
         // Greybox shapes that real art replaced: hidden only now, so they still shaped the NavMesh above
         foreach (var r in hideAfterBake) if (r != null) r.enabled = false;
