@@ -6,6 +6,8 @@
 //   2. When your client connects it calls RequestSpawnServerRpc(heroIndex).
 //   3. The server spawns that hero as YOUR player object at your team's fountain.
 //   4. If bots are enabled, the server fills both teams up to teamSize with bot heroes.
+//      Code matches (play a friend): the bots wait until the friend has joined, so you each
+//      get your own team: you + bots vs them + bots.
 //
 // NetworkManager → Player Prefab must be EMPTY (this script spawns players).
 // Every hero prefab must be in NetworkManager's Network Prefabs list (setup tool does it).
@@ -22,6 +24,8 @@ public class MatchSpawner : NetworkBehaviour
     public static int  SelectedHeroIndex = 0;
     /// <summary>Set by the launcher: true = fill empty slots with bots.</summary>
     public static bool FillWithBots      = true;
+    /// <summary>Set by the launcher for code matches: hold the bot fill until a second player is in.</summary>
+    public static bool WaitForOpponent   = false;
 
     [Header("Roster (index = hero id)")]
     public List<GameObject> heroPrefabs = new List<GameObject>();
@@ -32,6 +36,7 @@ public class MatchSpawner : NetworkBehaviour
 
     private readonly HashSet<ulong> spawnedClients = new HashSet<ulong>();
     private readonly List<int>      takenHeroes    = new List<int>();
+    private bool botsFilled;
 
     void Awake() { Instance = this; }
 
@@ -39,7 +44,7 @@ public class MatchSpawner : NetworkBehaviour
     {
         // Every client (including the host) asks for its hero once connected
         if (IsClient) RequestSpawnServerRpc(SelectedHeroIndex);
-        if (IsServer && FillWithBots) Invoke(nameof(FillBots), botFillDelay);
+        if (IsServer && FillWithBots && !WaitForOpponent) Invoke(nameof(FillBots), botFillDelay);
     }
 
     [ServerRpc(RequireOwnership = false)]
@@ -63,6 +68,9 @@ public class MatchSpawner : NetworkBehaviour
 
         spawnedClients.Add(clientId);
         takenHeroes.Add(heroIndex);
+
+        // Code match: the friend is in (host + 1), so the teams are you vs them; bots fill both sides now
+        if (FillWithBots && WaitForOpponent && spawnedClients.Count >= 2) Invoke(nameof(FillBots), 1.5f);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -71,7 +79,8 @@ public class MatchSpawner : NetworkBehaviour
 
     void FillBots()
     {
-        if (!IsServer) return;
+        if (!IsServer || botsFilled) return;
+        botsFilled = true;
         int arch = 0, strip = 0;
         foreach (var h in FindObjectsOfType<BaseHero>())
         {

@@ -5,7 +5,7 @@
 //    → Main menu (client: PLAY · OPERATIVES · ARSENAL · STORE · EVENTS, WHO ARE YOU? fit test,
 //      featured operative, patch notes)
 //    → Fit Test (15 questions → your operative)
-//    → Game type (VS BOTS · PVP SAME WI-FI · PVP ONLINE)
+//    → Game type (VS BOTS · PVP SAME WI-FI · PLAY A FRIEND with a join code)
 //    → Hero select (grid of every hero, LOCK IN)
 //    → Match (hands off to MatchSpawner + HUD)
 //
@@ -15,6 +15,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -38,7 +39,7 @@ public class FrontEnd : MonoBehaviour
     static readonly Color Panel  = new Color(0.03f, 0.03f, 0.07f, 0.82f);
 
     enum Page { Title, Menu, Mode, Heroes, FitTest }
-    enum MatchMode { Bots, LanHost, LanJoin }
+    enum MatchMode { Bots, LanHost, LanJoin, CodeHost, CodeJoin }
 
     RectTransform root;
     readonly Dictionary<Page, CanvasGroup> pages = new Dictionary<Page, CanvasGroup>();
@@ -62,7 +63,7 @@ public class FrontEnd : MonoBehaviour
     int featuredIndex;
 
     // Mode
-    TMP_InputField ipField;
+    TMP_InputField ipField, codeField;
     MatchMode mode = MatchMode.Bots;
 
     // Heroes
@@ -389,12 +390,20 @@ public class FrontEnd : MonoBehaviour
         MakeButton(join, () => { mode = MatchMode.LanJoin; browseOnly = false; Go(Page.Heroes); });
         ipField = InputBox(lan, new Vector2(0, -250), new Vector2(450, 64), PlayerPrefs.GetString("ns_last_ip", "192.168.1.2"));
 
-        // PVP ONLINE (locked until Relay)
-        var online = ModeCard(page, new Vector2(w + gap, -40), new Vector2(w, h), "PVP ONLINE", "Matchmaking across\nthe internet.", Purple, false);
-        var lockTag = R("Soon", online, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 90), new Vector2(360, 70));
-        Img(lockTag, whiteSprite, new Color(Purple.r, Purple.g, Purple.b, 0.25f)).raycastTarget = false;
-        Txt(lockTag, "COMING SOON", 30, Purple, true).characterSpacing = 8;
-        MakeButton(online, () => ShowToast("Online PvP is next: it needs Unity Relay switched on."));
+        // PLAY A FRIEND: you + bots vs them + bots, over the internet, joined with a code
+        var friend = ModeCard(page, new Vector2(w + gap, -40), new Vector2(w, h), "PLAY A\nFRIEND", "You + bots vs them + bots.\nAnywhere, with a code.", Purple, true);
+        var create = SmallButton(friend, "CREATE CODE", new Vector2(0, -150), new Vector2(450, 80), Purple);
+        MakeButton(create, () => { mode = MatchMode.CodeHost; browseOnly = false; Go(Page.Heroes); });
+        codeField = InputBox(friend, new Vector2(-70, -245), new Vector2(300, 64), "", "CODE");
+        codeField.contentType = TMP_InputField.ContentType.Alphanumeric;
+        codeField.characterLimit = 12;
+        codeField.onValueChanged.AddListener(v => { string up = v.ToUpperInvariant(); if (up != v) codeField.text = up; });
+        var joinCode = SmallButton(friend, "JOIN", new Vector2(170, -245), new Vector2(150, 64), Purple);
+        MakeButton(joinCode, () =>
+        {
+            if (string.IsNullOrWhiteSpace(codeField.text)) { ShowToast("Type the code your friend sent you."); return; }
+            mode = MatchMode.CodeJoin; browseOnly = false; Go(Page.Heroes);
+        });
     }
 
     RectTransform ModeCard(RectTransform parent, Vector2 pos, Vector2 size, string title, string body, Color accent, bool enabled)
@@ -499,7 +508,9 @@ public class FrontEnd : MonoBehaviour
         busy = true;
         PlayerPrefs.SetInt("ns_last_hero", heroIndex);
         MatchSpawner.SelectedHeroIndex = heroIndex;
-        MatchSpawner.FillWithBots = mode == MatchMode.Bots;
+        bool codeMatch = mode == MatchMode.CodeHost || mode == MatchMode.CodeJoin;
+        MatchSpawner.FillWithBots = mode == MatchMode.Bots || mode == MatchMode.CodeHost;   // the host decides; guests never spawn bots
+        MatchSpawner.WaitForOpponent = mode == MatchMode.CodeHost;
 
         yield return Flash(0.45f, 0.2f);
 
@@ -507,7 +518,23 @@ public class FrontEnd : MonoBehaviour
         if (nm == null) { ShowToast("No NetworkManager in the scene."); busy = false; yield break; }
         var transport = nm.GetComponent<UnityTransport>();
         bool ok;
-        if (mode == MatchMode.LanJoin)
+        string hostCode = null;
+        if (codeMatch)
+        {
+            // Relay: the host gets a code to send; the friend's phone connects through it. No IPs, works on mobile data.
+            ShowToast(mode == MatchMode.CodeHost ? "Creating your code…" : "Joining your friend…");
+            Task<string> hostTask = null;
+            Task work = mode == MatchMode.CodeHost ? (Task)(hostTask = NeonRelay.HostAsync()) : NeonRelay.JoinAsync(codeField.text);
+            while (!work.IsCompleted) yield return null;
+            if (work.IsFaulted || work.IsCanceled)
+            {
+                ShowToast(NeonRelay.Friendly(work.Exception ?? new Exception("cancelled")));
+                busy = false; yield break;
+            }
+            if (hostTask != null) hostCode = hostTask.Result;
+            ok = mode == MatchMode.CodeHost ? nm.StartHost() : nm.StartClient();
+        }
+        else if (mode == MatchMode.LanJoin)
         {
             string ip = ipField != null && !string.IsNullOrWhiteSpace(ipField.text) ? ipField.text.Trim() : "127.0.0.1";
             PlayerPrefs.SetString("ns_last_ip", ip);
@@ -520,6 +547,7 @@ public class FrontEnd : MonoBehaviour
             ok = nm.StartHost();
         }
         if (!ok) { ShowToast(mode == MatchMode.LanJoin ? "Couldn't connect. Check the host's IP." : "Couldn't start the match."); busy = false; yield break; }
+        if (hostCode != null) JoinCodeBanner.Show(hostCode);
 
         if (music != null) StartCoroutine(FadeAudio(music, 0f, 1.2f, stopAfter: true));
         yield return FadeToBlack(0.4f);
@@ -725,7 +753,8 @@ public class FrontEnd : MonoBehaviour
         var from = pages[current]; var to = pages[p];
         if (p == Page.Heroes)
         {
-            heroModeLabel.text = browseOnly ? "BROWSING" : mode == MatchMode.Bots ? "VS BOTS" : mode == MatchMode.LanHost ? "PVP · HOSTING" : "PVP · JOINING";
+            heroModeLabel.text = browseOnly ? "BROWSING" : mode == MatchMode.Bots ? "VS BOTS" : mode == MatchMode.LanHost ? "PVP · HOSTING"
+                               : mode == MatchMode.LanJoin ? "PVP · JOINING" : mode == MatchMode.CodeHost ? "VS A FRIEND · YOUR CODE" : "VS A FRIEND · JOINING";
             lockInButton.GetComponentInChildren<TMP_Text>().text = browseOnly ? "PLAY" : "LOCK IN";
             SelectHero(heroIndex);
         }
@@ -903,11 +932,11 @@ public class FrontEnd : MonoBehaviour
         return rt;
     }
 
-    TMP_InputField InputBox(RectTransform parent, Vector2 pos, Vector2 size, string value)
+    TMP_InputField InputBox(RectTransform parent, Vector2 pos, Vector2 size, string value, string caption = "HOST IP")
     {
         var rt = R("IP", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size);
         Img(rt, whiteSprite, new Color(1, 1, 1, 0.08f));
-        var label = Txt(R("Label", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(-90, 0), new Vector2(160, 50)), "HOST IP", 22, new Color(1, 1, 1, 0.5f), true);
+        var label = Txt(R("Label", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(-90, 0), new Vector2(160, 50)), caption, 22, new Color(1, 1, 1, 0.5f), true);
         label.alignment = TextAlignmentOptions.Right;
         var textRt = R("Text", rt, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-30, 0));
         var text = textRt.gameObject.AddComponent<TextMeshProUGUI>();
