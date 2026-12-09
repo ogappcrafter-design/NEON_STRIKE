@@ -38,6 +38,7 @@ public static class NeonStrikeSetup
     const string MatDir     = Root + "/Materials";
     const string SceneDir   = Root + "/Scenes";
     const string ScenePath  = SceneDir + "/TheStrip.unity";
+    const string MapArtDir  = Root + "/Models/Map";   // one folder per map prop slot (see AttachProp)
 
     // Design palette (#080810 base, neon accents)
     static readonly Color Base     = Hex("080810");
@@ -298,6 +299,8 @@ public static class NeonStrikeSetup
     static void BuildScene(Mats mats, List<GameObject> heroes, GameObject[] minions, GameObject projectile)
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        hideAfterBake.Clear();
+        propMats.Clear();
 
         // Lighting — dark city, neon does the work
         RenderSettings.ambientLight = new Color(0.12f, 0.12f, 0.2f);
@@ -340,12 +343,28 @@ public static class NeonStrikeSetup
             DrawLane("Lane_Bot (The Strip Floor)", world, bot, 10f, mats.lane);
         }
 
-        // Jungle walls — break sightlines between lanes
+        // Jungle walls — break sightlines between lanes. Each half of the map gets its own team's crystals:
+        // purple on the Strip half (lower-left), blue on the Architecture half (upper-right). The two walls
+        // sitting on the centre line take the colour painted under them.
         var walls = new GameObject("Jungle Walls").transform; walls.SetParent(world);
-        foreach (var p in new[] { new Vector3(-22,0,10), new Vector3(-10,0,22), new Vector3(2,0,-18), new Vector3(30,0,-8),
-                                  new Vector3(-30,0,28), new Vector3(28,0,-30), new Vector3(16,0,30), new Vector3(30,0,16),
-                                  new Vector3(-16,0,-30), new Vector3(-30,0,-16) })
-            Block("Wall", walls, p + Vector3.up * 1.5f, new Vector3(8, 3, 3), mats.wall, rotY: 45, navStatic: true, carve: true);
+        var wallSpots = new (Vector3 pos, NeonTeam side)[]
+        {
+            (new Vector3(-22, 0, 10),  NeonTeam.TheStrip),     (new Vector3(-10, 0, 22), NeonTeam.Architecture),
+            (new Vector3(2, 0, -18),   NeonTeam.TheStrip),     (new Vector3(30, 0, -8),  NeonTeam.Architecture),
+            (new Vector3(-30, 0, 28),  NeonTeam.Architecture), (new Vector3(28, 0, -30), NeonTeam.TheStrip),
+            (new Vector3(16, 0, 30),   NeonTeam.Architecture), (new Vector3(30, 0, 16),  NeonTeam.Architecture),
+            (new Vector3(-16, 0, -30), NeonTeam.TheStrip),     (new Vector3(-30, 0, -16), NeonTeam.TheStrip),
+        };
+        for (int i = 0; i < wallSpots.Length; i++)
+        {
+            var (p, side) = wallSpots[i];
+            bool strip = side == NeonTeam.TheStrip;
+            var wall = Block(strip ? "Wall (Strip)" : "Wall (Architecture)", walls, p + Vector3.up * 1.5f, new Vector3(8, 3, 3),
+                             mats.wall, rotY: 45, navStatic: true, carve: true);
+            // every other wall is turned around so the same crystal cluster doesn't read as copy-paste
+            var art = AttachProp(wall, strip ? "WallStrip" : "WallArchitecture", yaw: i % 2 == 0 ? 0f : 180f);
+            if (art != null) GameObjectUtility.SetStaticEditorFlags(art, StaticEditorFlags.BatchingStatic);
+        }
 
         // The Channel — follows the rainbow river in the painting (traced from the image, metres)
         var channelPath = new[] { new Vector3(-11,0,-33), new Vector3(3,0,-31), new Vector3(11,0,-29), new Vector3(15,0,-24),
@@ -450,6 +469,8 @@ public static class NeonStrikeSetup
 
         // NavMesh for minions
         UnityEditor.AI.NavMeshBuilder.BuildNavMesh();
+        // Greybox shapes that real art replaced: hidden only now, so they still shaped the NavMesh above
+        foreach (var r in hideAfterBake) if (r != null) r.enabled = false;
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -524,10 +545,109 @@ public static class NeonStrikeSetup
 
     static void Nexus(string name, Transform parent, Vector3 pos, NeonTeam team, Material m)
     {
-        var go = NetObjPrim(name, parent, PrimitiveType.Cylinder, pos + Vector3.up * 3f, new Vector3(5, 3, 5), m);
+        string slot = team == NeonTeam.TheStrip ? "StripNexus" : "ArchNexus";
+        // With real art the hitbox grows to sit just inside the model's outer ring (the castle is 7.5 m across)
+        float w = PropExists(slot) ? 6.5f : 5f;
+        var go = NetObjPrim(name, parent, PrimitiveType.Cylinder, pos + Vector3.up * 3f, new Vector3(w, 3, w), m);
         var n = go.AddComponent<NexusCore>();
         n.owningTeam = team;
         n.displayName = team == NeonTeam.TheStrip ? "The Signal Tower" : "The Mainframe";
+        AttachProp(go, slot);
+    }
+
+    // ── map art ───────────────────────────────────────────────────────────────
+    // Drop a model in Assets/NeonStrike/Models/Map/<Slot>/ and it replaces that slot's greybox shape:
+    //   <Slot>.obj          levelled, Y up, metres, base centred on (0, 0, 0)
+    //   <Slot>.jpg          colour texture
+    //   <Slot>_normal.jpg   optional normal map
+    //   <Slot>_emit.jpg     optional glow map (the neon parts)
+    //   <Slot>.json         optional {"size":[x,y,z]} in metres, so import scale can never shrink it
+    // Slots the scene asks for: StripNexus, ArchNexus, WallStrip, WallArchitecture.
+    // The greybox keeps its collider and scripts; only its mesh is hidden.
+
+    static readonly List<Renderer> hideAfterBake = new List<Renderer>();
+    static readonly Dictionary<string, Material> propMats = new Dictionary<string, Material>();
+
+    [Serializable] class PropInfo { public float[] size; }
+
+    static string PropObjPath(string slot) => $"{MapArtDir}/{slot}/{slot}.obj";
+
+    static bool PropExists(string slot) => AssetDatabase.LoadAllAssetsAtPath(PropObjPath(slot)).OfType<Mesh>().Any();
+
+    /// <summary>Puts the slot's model on <paramref name="host"/> (standing on the floor, metre scale,
+    /// facing the host's yaw + <paramref name="yaw"/>) and hides the host's greybox mesh.
+    /// Returns the model, or null when no art has been dropped in for this slot yet.</summary>
+    static GameObject AttachProp(GameObject host, string slot, float yaw = 0f)
+    {
+        string dir = $"{MapArtDir}/{slot}";
+        var mesh = AssetDatabase.LoadAllAssetsAtPath(PropObjPath(slot)).OfType<Mesh>()
+                                .OrderByDescending(x => x.vertexCount).FirstOrDefault();
+        if (mesh == null) return null;
+
+        // Size check against the converter's numbers, in case the importer applied a unit scale
+        float fix = 1f;
+        var infoAsset = AssetDatabase.LoadAssetAtPath<TextAsset>($"{dir}/{slot}.json");
+        if (infoAsset != null)
+        {
+            var info = JsonUtility.FromJson<PropInfo>(infoAsset.text);
+            if (info?.size != null && info.size.Length == 3 && info.size[0] > 0f && mesh.bounds.size.x > 0.0001f)
+                fix = info.size[0] / mesh.bounds.size.x;
+        }
+
+        var go = new GameObject(slot + " (art)");
+        go.transform.SetParent(host.transform, false);
+        // Undo the host's scale so the art keeps its own metre size. Exact because the extra yaw is only ever
+        // 0/180 on non-square hosts (walls) and the nexus host is square in X/Z.
+        Vector3 hs = host.transform.lossyScale;
+        go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+        go.transform.localScale = new Vector3(fix / hs.x, fix / hs.y, fix / hs.z);
+        Vector3 hp = host.transform.position;
+        go.transform.position = new Vector3(hp.x, 0f, hp.z);   // base on the floor
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = PropMaterial(dir, slot);
+
+        var greybox = host.GetComponent<Renderer>();
+        if (greybox != null) hideAfterBake.Add(greybox);
+        return go;
+    }
+
+    static Material PropMaterial(string dir, string slot)
+    {
+        if (propMats.TryGetValue(slot, out var cached) && cached != null) return cached;
+        var mat = new Material(Shader.Find("Standard")) { name = slot };
+        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{slot}.jpg");
+        if (tex != null) mat.mainTexture = tex;
+        mat.SetFloat("_Metallic", 0f);
+        mat.SetFloat("_Glossiness", 0.55f);   // crystal sheen without turning into a mirror
+
+        string normalPath = $"{dir}/{slot}_normal.jpg";
+        if (AssetImporter.GetAtPath(normalPath) is TextureImporter ni)
+        {
+            if (ni.textureType != TextureImporterType.NormalMap)
+            {
+                ni.textureType = TextureImporterType.NormalMap;
+                ni.SaveAndReimport();
+            }
+            mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath));
+            mat.EnableKeyword("_NORMALMAP");
+        }
+        var emit = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{slot}_emit.jpg");
+        if (emit != null)
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetTexture("_EmissionMap", emit);
+            mat.SetColor("_EmissionColor", Color.white * 2.2f);
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+        }
+
+        string genDir = $"{dir}/_Generated";
+        if (!AssetDatabase.IsValidFolder(genDir)) AssetDatabase.CreateFolder(dir, "_Generated");
+        string matPath = $"{genDir}/{slot}.mat";
+        AssetDatabase.DeleteAsset(matPath);
+        AssetDatabase.CreateAsset(mat, matPath);
+        propMats[slot] = mat;
+        return mat;
     }
 
     static void Towers(LaneID lane, Vector3[] path, NeonTeam team, Transform parent, Material m)
