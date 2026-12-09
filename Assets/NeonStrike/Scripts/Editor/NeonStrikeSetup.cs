@@ -426,6 +426,9 @@ public static class NeonStrikeSetup
         // Fountains (spawn points)
         teams.stripSpawnPoints        = Fountain("Strip Fountain", world, StripNexus + new Vector3(-6, 0, -6), mats.strip);
         teams.architectureSpawnPoints = Fountain("Architecture Fountain", world, ArchNexus + new Vector3(6, 0, 6), mats.arch);
+        // Kayla's purple castle is the Strip base: it stands over the Strip spawn, behind the nexus, the same way the
+        // Mainframe's round platform sits on the Architecture spawn. Art only, so heroes walk straight out of it.
+        PlaceProp("StripCastle", world, StripNexus + new Vector3(-6, 0, -6), 0f);
 
         // Nexus cores
         Nexus("THE SIGNAL TOWER (Strip Nexus)", world, StripNexus, NeonTeam.TheStrip, mats.strip);
@@ -564,7 +567,7 @@ public static class NeonStrikeSetup
     static void Nexus(string name, Transform parent, Vector3 pos, NeonTeam team, Material m)
     {
         string slot = team == NeonTeam.TheStrip ? "StripNexus" : "ArchNexus";
-        // With real art the hitbox grows to sit just inside the model's outer ring (the castle is 7.5 m across)
+        // With real art the hitbox grows to 6.5 m (both nexus models are ~7 m across); same size both sides for fairness
         float w = PropExists(slot) ? 6.5f : 5f;
         var go = NetObjPrim(name, parent, PrimitiveType.Cylinder, pos + Vector3.up * 3f, new Vector3(w, 3, w), m);
         var n = go.AddComponent<NexusCore>();
@@ -581,9 +584,11 @@ public static class NeonStrikeSetup
     //   <Slot>_emit.jpg     optional glow map (the neon parts)
     //   <Slot>.json         optional {"size":[x,y,z]} in metres, so import scale can never shrink it
     // Slots the scene asks for: StripNexus, ArchNexus, WallStrip, WallArchitecture, Channel, KurosRestaurant,
-    // LullabysCorner.
+    // LullabysCorner, StripCastle,
+    // WallCornerStrip/WallCornerArchitecture, plus numbered variants (WallStrip2, WallCornerStrip3 ...).
     // The greybox keeps its collider and scripts; only its mesh is hidden.
     // Slot notes:
+    //   StripNexus       Kayla's purple Nexus spire; StripCastle (her purple castle) stands on the Strip spawn
     //   ArchNexus        origin = the Mainframe tower (on the nexus); its round platform points at the Architecture
     //                    fountain, toward the corner. The platform top is level with the floor; the slab under it
     //                    is buried ~0.6 m.
@@ -812,11 +817,14 @@ public static class NeonStrikeSetup
 
     /// <summary>One solid wall piece at <paramref name="pos"/> with its long side along <paramref name="dir"/> (x, z).
     /// The collider matches the rock's length, so a gap you can see is a gap you can walk through.</summary>
-    static void WallPiece(Transform parent, Vector3 pos, Vector2 dir, bool strip, Material m)
+    static void WallPiece(Transform parent, Vector3 pos, Vector2 dir, bool strip, Material m, bool border = false)
     {
         float yaw = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg;   // turns local +X onto dir
         var pool = strip ? stripWalls : archWalls;
-        string slot = pool != null && pool.Count > 0 ? pool[wallRng.Next(pool.Count)] : null;
+        string slot = null;
+        if (pool != null && pool.Count > 0)
+            // The border keeps mostly to the original rocks (3 in 4); lane and jungle walls mix every variant evenly
+            slot = border && pool.Count > 1 && wallRng.NextDouble() < 0.75 ? pool[0] : pool[wallRng.Next(pool.Count)];
         float flip = wallRng.Next(2) * 180f;
         float jitter = (float)(wallRng.NextDouble() * 12.0 - 6.0);
         float scale = 0.9f + (float)wallRng.NextDouble() * 0.2f;
@@ -868,7 +876,7 @@ public static class NeonStrikeSetup
             for (int k = 0; k < n; k++)
             {
                 Vector3 p = Vector3.Lerp(a, b, (k + 0.5f) / n);
-                WallPiece(border, p, d, StripSide(p), m);
+                WallPiece(border, p, d, StripSide(p), m, border: true);
             }
         }
 
