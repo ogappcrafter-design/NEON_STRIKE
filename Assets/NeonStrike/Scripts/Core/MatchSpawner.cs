@@ -5,7 +5,8 @@
 //   1. FrontEnd stores the hero you picked (SelectedHeroIndex) and starts Host/Client.
 //   2. When your client connects it calls RequestSpawnServerRpc(heroIndex).
 //   3. The server spawns that hero as YOUR player object at your team's fountain.
-//   4. If bots are enabled, the server fills both teams up to teamSize with bot heroes.
+//   4. If bots are enabled, the server fills both teams up to TeamSize with bot heroes
+//      (3v3 until there are 10 operatives with models, then 5v5).
 //      Code matches (play a friend): the bots wait until the friend has joined, so you each
 //      get your own team: you + bots vs them + bots.
 //
@@ -32,6 +33,18 @@ public class MatchSpawner : NetworkBehaviour
 
     [Header("Match")]
     public int   teamSize          = 5;
+
+    /// <summary>Players per team this match: 3v3 until there are 10 operatives (enough for a 5v5 with no
+    /// repeats), then the full teamSize. Grows on its own as new hero models are added.</summary>
+    public int TeamSize
+    {
+        get
+        {
+            int ready = 0;
+            foreach (var p in heroPrefabs) if (p != null) ready++;
+            return ready >= teamSize * 2 ? teamSize : Mathf.Min(teamSize, 3);
+        }
+    }
     public float botFillDelay      = 4f;
 
     private readonly HashSet<ulong> spawnedClients = new HashSet<ulong>();
@@ -87,8 +100,9 @@ public class MatchSpawner : NetworkBehaviour
             if (h.Team == NeonTeam.Architecture) arch++;
             else if (h.Team == NeonTeam.TheStrip) strip++;
         }
-        for (int i = arch;  i < teamSize; i++) SpawnBot(NeonTeam.Architecture, i);
-        for (int i = strip; i < teamSize; i++) SpawnBot(NeonTeam.TheStrip, i);
+        int size = TeamSize;
+        for (int i = arch;  i < size; i++) SpawnBot(NeonTeam.Architecture, i);
+        for (int i = strip; i < size; i++) SpawnBot(NeonTeam.TheStrip, i);
     }
 
     void SpawnBot(NeonTeam team, int slot)

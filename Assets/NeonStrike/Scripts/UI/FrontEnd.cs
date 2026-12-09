@@ -320,7 +320,7 @@ public class FrontEnd : MonoBehaviour
         var body = Txt(R("Body", news, Vector2.zero, Vector2.one, new Vector2(0, -40), new Vector2(-60, -130)),
             "<color=#00F0FF><b>BUILD 0.2</b></color>  The Strip in 3D\n\n" +
             $"• {HeroCount()} operatives ready, more on the way\n" +
-            "• 5v5 vs bots on The Strip\n" +
+            $"• {MatchFormat()} vs bots on The Strip\n" +
             "• Play a friend anywhere with a code\n" +
             "• Corruption stages + Black Market\n\n" +
             "<color=#FF2D78><b>NEXT</b></color>\n" +
@@ -381,7 +381,7 @@ public class FrontEnd : MonoBehaviour
 
         float w = 520, h = 600, gap = 60;
         // VS BOTS
-        var bots = ModeCard(page, new Vector2(-(w + gap), -40), new Vector2(w, h), "VS BOTS", "5v5 against AI.\nPractice any hero.", Acid, true);
+        var bots = ModeCard(page, new Vector2(-(w + gap), -40), new Vector2(w, h), "VS BOTS", $"{MatchFormat()} against AI.\nPractice any hero.", Acid, true);
         MakeButton(bots, () => { mode = MatchMode.Bots; browseOnly = false; Go(Page.Heroes); });
 
         // PVP SAME WI-FI (host or join)
@@ -1028,6 +1028,9 @@ public class FrontEnd : MonoBehaviour
     //  HERO DATA
     // ─────────────────────────────────────────────────────────────────────────
     int HeroCount() => spawner != null ? spawner.heroPrefabs.Count : 0;
+
+    /// <summary>"3v3" or "5v5", whatever MatchSpawner will actually play.</summary>
+    string MatchFormat() { int n = spawner != null ? spawner.TeamSize : 5; return $"{n}v{n}"; }
 
     string HeroName(int i)
     {
