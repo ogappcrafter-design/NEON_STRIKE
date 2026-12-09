@@ -67,7 +67,10 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
   Minions are ~0.95 m (half a hero), animate on a child Rig (bouncy walk, melee lunge, ranged neon bolt, topple-and-
   sink death before removal), purple hue for the Strip and blue for the Architecture. Turrets lock onto one minion
   until it dies and only shoot champions once no enemy minion is in range (or at once if you hit an enemy champion
-  under them). Model slots: `Models/Map/MinionStrip/` and `Models/Map/MinionArchitecture/` (capsules until then).
+  under them). **Models:** the Strip minion is Kayla's red demon (Mixamo rig: hover, backhand, punch, taunt) pulled
+  toward purple; the Architecture minion is the LongLegs knight (run, idle, two sword attacks, death) pulled toward blue.
+  Files in `Models/Minions/`; imported as Legacy animation (only the used clips), team shader `Shaders/MinionTeam`
+  adds the hue and a neon rim. The demon has no death clip, so it topples procedurally.
 - **Turrets (Dec 9):** Kayla's purple spire is now every Strip turret (Tier 1, Tier 2, Inhibitor × 3 lanes) and
   the Architecture turrets use the same spire re-coloured blue until her crystal turret (`blueside.glb`) is attached;
   drop it in `Models/Map/TowerArchitecture/` and it replaces the stand-in. Turrets are scaled to 4.2 m across,

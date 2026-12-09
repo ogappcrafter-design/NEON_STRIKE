@@ -2,7 +2,9 @@
 // Neon Strike — how a minion moves on screen (every player, host included).
 //
 // The minion's root is moved by the server and synced by NetworkTransform; this only animates
-// the child "Rig" that holds the model, so it never fights the network:
+// the child "Rig" that holds the model, so it never fights the network.
+// With Kayla's animated models it plays their clips (move / idle / attack1 / attack2 / death);
+// any clip a model lacks falls back to the hand-made motion below:
 //   • walking:  a quick bouncy hop with a little side-to-side waddle, breathing when idle
 //   • melee:    a short lunge at the target
 //   • ranged:   a recoil and a neon bolt flying to the target
@@ -30,6 +32,14 @@ public class MinionVisual : MonoBehaviour
     LineRenderer bolt;
     Vector3 boltFrom, boltTo;
     float boltT = -1f;
+    float boltDelay = -1f;
+    Vector3 pendingBoltTarget;
+
+    // Clips from the model (legacy Animation)
+    Animation anim;
+    string playingAttack;
+    int attackFlip;
+    bool deathClip;
 
     const float AttackTime = 0.3f;
     const float DeathTime  = 1.1f;
@@ -45,11 +55,46 @@ public class MinionVisual : MonoBehaviour
         fallSide = Random.value < 0.5f ? -1f : 1f;
     }
 
+    /// <summary>The team model now showing (its Animation component, if any, drives the body).</summary>
+    public void SetModel(GameObject model)
+    {
+        anim = model != null ? model.GetComponent<Animation>() : null;
+        if (anim != null && anim.GetClipCount() == 0) anim = null;
+        if (anim != null)
+        {
+            string loop = Has("idle") ? "idle" : "move";
+            if (Has(loop)) anim.Play(loop);
+        }
+    }
+
+    bool Has(string clip) => anim != null && anim.GetClip(clip) != null;
+
     public void PlayAttack(Vector3 targetPos)
     {
         if (dead) return;
-        attackT = 0f;
-        if (type == MinionType.Ranged || type == MinionType.Siege) FireBolt(targetPos);
+        bool ranged = type == MinionType.Ranged || type == MinionType.Siege;
+
+        string pick = null;
+        if (anim != null)
+        {
+            attackFlip ^= 1;
+            pick = attackFlip == 0 && Has("attack2") ? "attack2" : Has("attack1") ? "attack1" : Has("attack2") ? "attack2" : null;
+        }
+        if (pick != null)
+        {
+            var state = anim[pick];
+            float fit = type == MinionType.Siege ? 1.1f : 0.85f;        // the swing fits inside the attack cooldown
+            state.speed = Mathf.Max(1f, state.length / fit);
+            anim.Rewind(pick);
+            anim.CrossFade(pick, 0.06f);
+            playingAttack = pick;
+            if (ranged) { pendingBoltTarget = targetPos; boltDelay = fit * 0.35f; }   // release mid-swing
+        }
+        else
+        {
+            attackT = 0f;
+            if (ranged) FireBolt(targetPos);
+        }
     }
 
     public void PlayDeath()
@@ -57,7 +102,10 @@ public class MinionVisual : MonoBehaviour
         if (dead) return;
         dead = true;
         deathT = 0f;
+        boltDelay = -1f;
         if (bolt != null) bolt.enabled = false;
+        deathClip = Has("death");
+        if (deathClip) { anim.Rewind("death"); anim.CrossFade("death", 0.08f); }
         Sfx.At("gen_impact_magic", transform.position, 0.35f, 1.6f);
     }
 
@@ -65,6 +113,11 @@ public class MinionVisual : MonoBehaviour
     {
         float dt = Time.deltaTime;
         UpdateBolt(dt);
+        if (boltDelay >= 0f)
+        {
+            boltDelay -= dt;
+            if (boltDelay < 0f && !dead) FireBolt(pendingBoltTarget);
+        }
         if (rig == null) return;
 
         if (dead) { AnimateDeath(dt); return; }
@@ -74,6 +127,8 @@ public class MinionVisual : MonoBehaviour
         lastPos = transform.position;
         float speed = dt > 0.0001f ? delta.magnitude / dt : 0f;
         moveBlend = Mathf.MoveTowards(moveBlend, Mathf.Clamp01(speed / 2.5f), dt * 6f);
+
+        if (anim != null) { AnimateClips(); return; }
 
         float stepRate = type == MinionType.Siege ? 7f : 11f;
         walkPhase += dt * stepRate * Mathf.Lerp(0.3f, 1f, moveBlend);
@@ -105,9 +160,38 @@ public class MinionVisual : MonoBehaviour
         rig.localScale = new Vector3(1f / Mathf.Sqrt(squash), breathe * squash, 1f / Mathf.Sqrt(squash));
     }
 
+    /// <summary>Model with clips: loop move/idle, let an attack finish first.</summary>
+    void AnimateClips()
+    {
+        rig.localPosition = Vector3.zero;
+        rig.localRotation = Quaternion.identity;
+        rig.localScale = Vector3.one;
+
+        if (playingAttack != null && anim.IsPlaying(playingAttack)) return;
+        playingAttack = null;
+
+        bool moving = moveBlend > 0.25f;
+        string loop = moving || !Has("idle") ? "move" : "idle";
+        if (!Has(loop)) return;
+        var state = anim[loop];
+        // A model with no idle clip hovers in place on a slowed move loop
+        state.speed = loop == "move" ? (moving ? Mathf.Lerp(0.8f, 1.25f, moveBlend) : 0.45f) : 1f;
+        if (!anim.IsPlaying(loop)) anim.CrossFade(loop, 0.18f);
+    }
+
     void AnimateDeath(float dt)
     {
         deathT += dt;
+        if (deathClip)
+        {
+            // Its own death animation plays first, then it sinks away
+            float sinkK = Mathf.Clamp01((deathT - 0.55f) / 0.55f);
+            rig.localPosition = new Vector3(0f, -sinkK * 0.6f * height, 0f);
+            float sc = 1f - sinkK * 0.85f;
+            rig.localScale = new Vector3(sc, sc, sc);
+            if (deathT >= DeathTime) rig.gameObject.SetActive(false);
+            return;
+        }
         float k = Mathf.Clamp01(deathT / DeathTime);
         float fall = Mathf.Clamp01(k / 0.45f);                 // topple in the first half
         fall = 1f - (1f - fall) * (1f - fall);

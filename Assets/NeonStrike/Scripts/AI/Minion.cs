@@ -114,6 +114,7 @@ public class Minion : NetworkBehaviour, ITargetable
         bool arch = TargetTeam == NeonTeam.Architecture;
         if (stripModel != null) stripModel.SetActive(!arch);
         if (architectureModel != null) architectureModel.SetActive(arch);
+        if (visual != null) visual.SetModel(arch ? architectureModel : stripModel);
         Color c = arch ? architectureTint : stripTint;
         if (visual != null) visual.teamColor = arch ? new Color(0.35f, 0.85f, 1f) : new Color(0.8f, 0.4f, 1f);
         if (teamTintRenderers == null) return;

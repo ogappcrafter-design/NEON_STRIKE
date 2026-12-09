@@ -243,7 +243,8 @@ public static class NeonStrikeSetup
     static GameObject[] BuildMinionPrefabs()
     {
         // Heights in metres. Heroes stand ~1.8 m, so minions are about half that (siege a bit bigger).
-        minionMats.Clear();
+        minionTeamMats.Clear();
+        minionArtConfigured = false;
         return new[]
         {
             Minion("Minion_Melee",  MinionType.Melee,  0.95f, 450f, 14f, 1.8f, 1.2f, 1f),
@@ -251,13 +252,6 @@ public static class NeonStrikeSetup
             Minion("Minion_Siege",  MinionType.Siege,  1.25f, 800f, 40f, 6.5f, 2.0f, 2.5f),
         };
     }
-
-    // Minion models: Models/Map/MinionStrip/ and Models/Map/MinionArchitecture/ (same drop-in format as map props).
-    // If only one team's model exists, the other team uses it too with its own colour.
-    static readonly Color MinionTintStrip = new Color(0.86f, 0.64f, 1f);   // purple hue
-    static readonly Color MinionTintArch  = new Color(0.70f, 0.86f, 1f);   // blue hue
-    static readonly Color MinionGlowStrip = new Color(0.75f, 0.30f, 1f);
-    static readonly Color MinionGlowArch  = new Color(0.30f, 0.80f, 1f);
 
     static GameObject Minion(string name, MinionType type, float height, float hp, float dmg, float range, float cd, float structMult)
     {
@@ -281,8 +275,8 @@ public static class NeonStrikeSetup
         rig.SetParent(go.transform, false);
         m.rig = rig;
 
-        m.stripModel = MinionModel("MinionStrip", "MinionArchitecture", rig, height, MinionTintStrip, MinionGlowStrip, "Model_Strip");
-        m.architectureModel = MinionModel("MinionArchitecture", "MinionStrip", rig, height, MinionTintArch, MinionGlowArch, "Model_Architecture");
+        m.stripModel = MinionRig(rig, true, height);
+        m.architectureModel = MinionRig(rig, false, height);
 
         if (m.stripModel == null || m.architectureModel == null)
         {
@@ -304,58 +298,181 @@ public static class NeonStrikeSetup
         return prefab;
     }
 
-    /// <summary>One team's minion model under the rig, standing on the floor, centred, scaled to height metres,
-    /// with that team's hue. Uses fallbackSlot's model when this team has none. Null when neither exists.</summary>
-    static GameObject MinionModel(string slot, string fallbackSlot, Transform rig, float height, Color tint, Color glow, string name)
-    {
-        string use = PropExists(slot) ? slot : PropExists(fallbackSlot) ? fallbackSlot : null;
-        if (use == null) return null;
-        var mesh = PropMesh(use, out float fix);
-        float modelHeight = mesh.bounds.size.y * fix;
-        if (modelHeight < 0.01f) return null;
-        float s = fix * height / modelHeight;
+    // ── Minion models (Kayla's, animated) ──────────────────────────────────────
+    // The Strip:        a little red demon (Mixamo rig) in Models/Minions/Demon/: Demon_Hover.fbx is the model and
+    //                   its hover loop; Demon_Taunt / Demon_Backhand / Demon_Punch hold one clip each.
+    // The Architecture: the LongLegs knight in Models/Minions/Knight/Knight.fbx (all clips in one file) + ChibiKnight.png.
+    // Both import as Legacy animation, so each minion carries an Animation component with named clips
+    // (move, idle, attack1, attack2, death, taunt) that MinionVisual plays. A team-colour shader adds the hue and a
+    // neon rim. Both models face +Z as imported (checked from the knight's toes/plume and Mixamo's convention).
+    const string MinionDir = Root + "/Models/Minions";
+    static readonly Color MinionTeamStrip = new Color(0.72f, 0.36f, 1f);   // purple
+    static readonly Color MinionTeamArch  = new Color(0.35f, 0.78f, 1f);   // blue
 
-        var go = new GameObject(name);
+    struct ClipPick
+    {
+        public string take, name; public WrapMode wrap;
+        public ClipPick(string t, string n, WrapMode w) { take = t; name = n; wrap = w; }
+    }
+
+    static readonly ClipPick[] KnightClips =
+    {
+        new ClipPick("LongLegsKnight_Rig|Knight_Armed_RunningA", "move", WrapMode.Loop),
+        new ClipPick("IdleArmed", "idle", WrapMode.Loop),
+        new ClipPick("LongLegsKnight_Rig|Knight_BasicAttack_2(Single)", "attack1", WrapMode.Once),
+        new ClipPick("Attack_Slice_1", "attack2", WrapMode.Once),
+        new ClipPick("LongLegsKnight_Rig|Knight_DeathA", "death", WrapMode.ClampForever),
+    };
+
+    static bool minionArtConfigured;
+
+    /// <summary>Sets the minion FBX files to Legacy animation, keeps only the clips the game uses, and names them.</summary>
+    static void ConfigureMinionArt()
+    {
+        if (minionArtConfigured) return;
+        minionArtConfigured = true;
+        ConfigureClips($"{MinionDir}/Knight/Knight.fbx", KnightClips);
+        ConfigureClips($"{MinionDir}/Demon/Demon_Hover.fbx",    new[] { new ClipPick("mixamo.com", "move", WrapMode.Loop) });
+        ConfigureClips($"{MinionDir}/Demon/Demon_Taunt.fbx",    new[] { new ClipPick("mixamo.com", "taunt", WrapMode.Once) });
+        ConfigureClips($"{MinionDir}/Demon/Demon_Backhand.fbx", new[] { new ClipPick("mixamo.com", "attack1", WrapMode.Once) });
+        ConfigureClips($"{MinionDir}/Demon/Demon_Punch.fbx",    new[] { new ClipPick("mixamo.com", "attack2", WrapMode.Once) });
+    }
+
+    static void ConfigureClips(string path, ClipPick[] picks)
+    {
+        var imp = AssetImporter.GetAtPath(path) as ModelImporter;
+        if (imp == null) return;
+        imp.animationType = ModelImporterAnimationType.Legacy;
+        imp.importAnimation = true;
+        imp.materialImportMode = ModelImporterMaterialImportMode.None;   // the game makes its own team materials
+        imp.clipAnimations = new ModelImporterClipAnimation[0];
+        imp.SaveAndReimport();
+
+        var takes = imp.defaultClipAnimations;
+        var chosen = new List<ModelImporterClipAnimation>();
+        foreach (var pick in picks)
+        {
+            var c = takes.FirstOrDefault(t => t.takeName == pick.take)
+                 ?? takes.FirstOrDefault(t => t.takeName.EndsWith(pick.take))
+                 ?? takes.FirstOrDefault(t => t.takeName.Contains(pick.take))
+                 ?? takes.FirstOrDefault(t => t.takeName.EndsWith(pick.take.Split('|').Last()));   // rig prefix dropped
+            if (c == null) { Debug.LogWarning($"[NeonStrike] {path}: no animation take '{pick.take}'"); continue; }
+            c.name = pick.name;
+            c.wrapMode = pick.wrap;
+            c.loopTime = pick.wrap == WrapMode.Loop;
+            chosen.Add(c);
+        }
+        imp.clipAnimations = chosen.ToArray();
+        imp.SaveAndReimport();
+    }
+
+    static IEnumerable<AnimationClip> ClipsIn(string path) =>
+        AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__"));
+
+    /// <summary>One team's animated minion under the rig: scaled to height metres, feet on the floor, team material,
+    /// and an Animation component holding its named clips. Null when the art isn't in the project.</summary>
+    static GameObject MinionRig(Transform rig, bool strip, float height)
+    {
+        ConfigureMinionArt();
+        string modelPath = strip ? $"{MinionDir}/Demon/Demon_Hover.fbx" : $"{MinionDir}/Knight/Knight.fbx";
+        var asset = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+        if (asset == null) return null;
+
+        var go = (GameObject)UnityEngine.Object.Instantiate(asset);
+        go.name = strip ? "Model_Strip" : "Model_Architecture";
         go.transform.SetParent(rig, false);
-        var rot = Quaternion.Euler(0f, PropYaw(use), 0f);
-        go.transform.localRotation = rot;
-        go.transform.localScale = Vector3.one * s;
-        Vector3 b = mesh.bounds.center;
-        go.transform.localPosition = rot * new Vector3(-b.x * s, -mesh.bounds.min.y * s, -b.z * s);
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var mr = go.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = MinionMaterial(use, name, tint, glow);
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // 60+ minions: skip their shadows on phones
+        go.transform.localPosition = Vector3.zero;
+        go.transform.localRotation = Quaternion.identity;
+
+        // Animation clips
+        var anim = go.GetComponent<Animation>();
+        if (anim == null) anim = go.AddComponent<Animation>();
+        anim.playAutomatically = false;
+        anim.cullingType = AnimationCullingType.AlwaysAnimate;   // never freezes from a bad bounds guess
+        IEnumerable<string> clipFiles = strip
+            ? new[] { "Demon_Hover", "Demon_Taunt", "Demon_Backhand", "Demon_Punch" }.Select(n => $"{MinionDir}/Demon/{n}.fbx")
+            : new[] { modelPath };
+        foreach (var path in clipFiles)
+            foreach (var clip in ClipsIn(path))
+                if (anim.GetClip(clip.name) == null) anim.AddClip(clip, clip.name);
+        var first = anim.GetClip("idle") ?? anim.GetClip("move");
+        if (first != null) { anim.clip = first; first.SampleAnimation(go, 0f); }   // stand in the first pose
+
+        // Team material on everything; the knight's sheathed spare sword stays hidden
+        var mat = MinionTeamMaterial(strip);
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r.name.Contains("(Pocket)")) { r.enabled = false; continue; }
+            int n = 1;
+            if (r is SkinnedMeshRenderer smr && smr.sharedMesh != null) n = Mathf.Max(1, smr.sharedMesh.subMeshCount);
+            else
+            {
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null) n = Mathf.Max(1, mf.sharedMesh.subMeshCount);
+            }
+            r.sharedMaterials = Enumerable.Repeat(mat, n).ToArray();
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // dozens of minions: no shadows on phones
+            if (r is SkinnedMeshRenderer s2) { s2.updateWhenOffscreen = false; s2.quality = SkinQuality.Bone2; }
+        }
+
+        // Size: height metres tall, feet on the floor, centred on the root
+        if (!ModelBounds(go, out Bounds b) || b.size.y < 0.0001f)
+        {
+            Debug.LogWarning($"[NeonStrike] {modelPath}: couldn't measure the model, using it as imported");
+            return go;
+        }
+        float k = height / b.size.y;
+        go.transform.localScale = Vector3.one * k;
+        ModelBounds(go, out b);
+        go.transform.position -= new Vector3(b.center.x, b.min.y, b.center.z);
+        Debug.Log($"[NeonStrike] minion {go.name}: {b.size.y:0.00} m tall after scale {k:0.####}, {anim.GetClipCount()} clips");
         return go;
     }
 
-    // One material per model+team, shared by all three minion prefabs (recreating it per prefab would leave
-    // the earlier prefabs pointing at a deleted asset)
-    static readonly Dictionary<string, Material> minionMats = new Dictionary<string, Material>();
-
-    static Material MinionMaterial(string slot, string name, Color tint, Color glow)
+    static bool ModelBounds(GameObject go, out Bounds b)
     {
-        string key = slot + "/" + name;
-        if (minionMats.TryGetValue(key, out var cached) && cached != null) return cached;
-        string dir = $"{MapArtDir}/{slot}";
-        var baseMat = PropMaterial(dir, slot);
-        string path = $"{dir}/_Generated/{name}.mat";
-        AssetDatabase.DeleteAsset(path);
-        var mat = new Material(baseMat) { name = name, enableInstancing = true };
-        mat.color = tint;
-        if (mat.GetTexture("_EmissionMap") != null) mat.SetColor("_EmissionColor", glow * 2f);   // team-coloured neon
-        AssetDatabase.CreateAsset(mat, path);
-        minionMats[key] = mat;
-        return mat;
+        b = default;
+        bool any = false;
+        foreach (var r in go.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled) continue;
+            Bounds rb = r.bounds;
+            if (r is SkinnedMeshRenderer smr && smr.sharedMesh != null && rb.size.sqrMagnitude < 1e-8f)
+            {
+                var mb = smr.sharedMesh.bounds;   // no live bounds yet: use the mesh's own, in world space
+                rb = new Bounds(smr.transform.TransformPoint(mb.center), Vector3.Scale(mb.size, smr.transform.lossyScale));
+            }
+            if (!any) { b = rb; any = true; } else b.Encapsulate(rb);
+        }
+        return any;
     }
 
-    /// <summary>Optional "yaw" in the slot's .json: turns a model that doesn't face +Z.</summary>
-    static float PropYaw(string slot)
+    static readonly Dictionary<bool, Material> minionTeamMats = new Dictionary<bool, Material>();
+
+    static Material MinionTeamMaterial(bool strip)
     {
-        var infoAsset = AssetDatabase.LoadAssetAtPath<TextAsset>($"{MapArtDir}/{slot}/{slot}.json");
-        if (infoAsset == null) return 0f;
-        var info = JsonUtility.FromJson<PropInfo>(infoAsset.text);
-        return info != null ? info.yaw : 0f;
+        if (minionTeamMats.TryGetValue(strip, out var cached) && cached != null) return cached;
+        string path = $"{MatDir}/{(strip ? "MinionStrip" : "MinionArchitecture")}.mat";
+        AssetDatabase.DeleteAsset(path);
+        var shader = Shader.Find("NeonStrike/MinionTeam");
+        if (shader == null) { Debug.LogWarning("[NeonStrike] MinionTeam shader missing, using Standard"); shader = Shader.Find("Standard"); }
+        var mat = new Material(shader) { name = strip ? "MinionStrip" : "MinionArchitecture", enableInstancing = true };
+        mat.SetColor("_TeamColor", strip ? MinionTeamStrip : MinionTeamArch);
+        if (strip)
+        {
+            mat.SetFloat("_UseVertexColor", 1f);       // the demon's colours live in its vertices
+            mat.SetFloat("_HueAmount", 0.55f);         // red demon pulled toward Strip purple
+        }
+        else
+        {
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{MinionDir}/Knight/ChibiKnight.png");
+            if (tex != null) mat.mainTexture = tex;
+            mat.SetFloat("_UseVertexColor", 0f);
+            mat.SetFloat("_HueAmount", 0.35f);         // knight pulled toward Architecture blue
+        }
+        AssetDatabase.CreateAsset(mat, path);
+        minionTeamMats[strip] = mat;
+        return mat;
     }
 
     static GameObject BuildProjectilePrefab(Mats mats)
