@@ -68,8 +68,11 @@ public class FrontEnd : MonoBehaviour
 
     // Heroes
     readonly List<Image> tileFrames = new List<Image>();
+    readonly List<Image> tileArt = new List<Image>();
+    readonly List<Sprite> portraits = new List<Sprite>();
     TMP_Text heroBigName, heroModeLabel, heroBlurb;
-    Image heroBigCard;
+    Image heroBigCard, heroBigArt;
+    Coroutine bigArtFade;
     Button lockInButton;
     bool browseOnly;
     int heroIndex;
@@ -433,14 +436,32 @@ public class FrontEnd : MonoBehaviour
         heroModeLabel = Txt(R("Mode", page, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-260, -70), new Vector2(460, 50)), "", 28, Cyan, true);
         heroModeLabel.alignment = TextAlignmentOptions.Right;
 
-        // Left: selected hero card
+        // Left: selected hero card — their full art, with name, stats and LOCK IN on a dark fade at the bottom
         var card = R("Selected", page, new Vector2(0, 0), new Vector2(0, 1), new Vector2(330, -60), new Vector2(560, -260));
         heroBigCard = Img(card, whiteSprite, Panel);
+        card.gameObject.AddComponent<RectMask2D>();
+        var bigArtRt = R("Art", card, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        bigArtRt.pivot = new Vector2(0.5f, 1f);                        // overflow drops off the bottom, never the head
+        heroBigArt = Img(bigArtRt, whiteSprite, Color.white);
+        heroBigArt.raycastTarget = false;
+        heroBigArt.enabled = false;                                    // until a hero with art is picked
+        var bigFit = bigArtRt.gameObject.AddComponent<AspectRatioFitter>();
+        bigFit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        bigFit.aspectRatio = 0.75f;
+        var deep = new Color(0.02f, 0.02f, 0.05f, 0.92f);
+        Img(R("Fade", card, new Vector2(0, 0.42f), new Vector2(1, 0.72f), Vector2.zero, Vector2.zero), gradSprite, deep).raycastTarget = false;
+        Img(R("Base", card, new Vector2(0, 0), new Vector2(1, 0.42f), Vector2.zero, Vector2.zero), whiteSprite, deep).raycastTarget = false;
         Frame(card, Pink, 3);
-        heroBigName = Txt(R("Name", card, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 120), new Vector2(-40, 200)), "", 90, Pink, true);
-        heroBigName.enableAutoSizing = true; heroBigName.fontSizeMin = 40; heroBigName.fontSizeMax = 100;
-        heroBlurb = Txt(R("Blurb", card, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -60), new Vector2(-60, 260)), "", 28, new Color(1, 1, 1, 0.75f), false);
-        heroBlurb.enableAutoSizing = true; heroBlurb.fontSizeMin = 16; heroBlurb.fontSizeMax = 28;
+
+        var nameRt = R("Name", card, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 288), new Vector2(-40, 80));
+        nameRt.pivot = new Vector2(0.5f, 0f); nameRt.anchoredPosition = new Vector2(0, 288);
+        heroBigName = Txt(nameRt, "", 80, Pink, true);
+        heroBigName.enableAutoSizing = true; heroBigName.fontSizeMin = 36; heroBigName.fontSizeMax = 84;
+        heroBigName.enableWordWrapping = false; heroBigName.overflowMode = TextOverflowModes.Ellipsis;
+        var blurbRt = R("Blurb", card, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 152), new Vector2(-60, 132));
+        blurbRt.pivot = new Vector2(0.5f, 0f); blurbRt.anchoredPosition = new Vector2(0, 152);
+        heroBlurb = Txt(blurbRt, "", 26, new Color(1, 1, 1, 0.82f), false);
+        heroBlurb.enableAutoSizing = true; heroBlurb.fontSizeMin = 15; heroBlurb.fontSizeMax = 26;
 
         lockInButton = MakeButton(R("LockIn", card, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 90), new Vector2(440, 110)), () => LockIn());
         var lockRt = lockInButton.GetComponent<RectTransform>();
@@ -456,33 +477,75 @@ public class FrontEnd : MonoBehaviour
         viewport.gameObject.AddComponent<RectMask2D>();
         var content = R("Content", viewport, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
         content.pivot = new Vector2(0.5f, 1);
-        var grid = content.gameObject.AddComponent<GridLayoutGroup>();
-        grid.cellSize = new Vector2(150, 150); grid.spacing = new Vector2(14, 14);
-        grid.padding = new RectOffset(10, 10, 10, 10);
-        grid.childAlignment = TextAnchor.UpperCenter;
-        var fitter = content.gameObject.AddComponent<ContentSizeFitter>();
-        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         var scroll = area.gameObject.AddComponent<ScrollRect>();
-        scroll.content = content; scroll.viewport = viewport; scroll.horizontal = false; scroll.vertical = true;
+        scroll.content = content; scroll.viewport = viewport; scroll.horizontal = false; scroll.vertical = false;
         scroll.movementType = ScrollRect.MovementType.Elastic;
+        var layout = content.gameObject.AddComponent<HeroGridLayout>();
+        layout.scroll = scroll;
+        const float nameStrip = 40f;
+        layout.nameHeight = nameStrip;
 
         for (int i = 0; i < HeroCount(); i++)
         {
             int idx = i;
             string name = HeroName(i);
             Color c = HeroColor(name);
-            var tile = R(name, content, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(150, 150));
-            Img(tile, whiteSprite, new Color(c.r * 0.25f, c.g * 0.25f, c.b * 0.3f, 0.95f));
-            var shade = Img(R("Shade", tile, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), gradSprite, new Color(c.r, c.g, c.b, 0.45f));
-            shade.raycastTarget = false; shade.rectTransform.localRotation = Quaternion.Euler(0, 0, 180);
-            Txt(R("Init", tile, Vector2.zero, Vector2.one, new Vector2(0, 14), Vector2.zero), Initials(name), 60, c, true);
-            var n = Txt(R("Name", tile, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 20), new Vector2(-8, 30)), name, 18, Color.white, true);
-            n.enableAutoSizing = true; n.fontSizeMin = 10; n.fontSizeMax = 18;
-            var frame = Frame(tile, Cyan, 4);
+            Sprite art = LoadPortrait(name);
+            portraits.Add(art);
+
+            // Card: portrait on top, name in its own strip underneath (never over the art)
+            var tile = R(name, content, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(195, 300));
+            Img(tile, whiteSprite, Ink);
+
+            var artRt = R("Art", tile, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            artRt.offsetMin = new Vector2(0, nameStrip); artRt.offsetMax = Vector2.zero;
+            if (art != null)
+            {
+                var a = Img(artRt, art, Color.white);
+                a.raycastTarget = false;
+                tileArt.Add(a);
+            }
+            else
+            {
+                // No portrait yet: the old coloured tile with initials
+                var a = Img(artRt, whiteSprite, new Color(c.r * 0.25f, c.g * 0.25f, c.b * 0.3f, 0.95f));
+                a.raycastTarget = false;
+                tileArt.Add(a);
+                var shade = Img(R("Shade", artRt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), gradSprite, new Color(c.r, c.g, c.b, 0.45f));
+                shade.raycastTarget = false; shade.rectTransform.localRotation = Quaternion.Euler(0, 0, 180);
+                Txt(artRt, Initials(name), 60, c, true);
+            }
+            // Soft dark lip where the art meets the name strip
+            var lip = R("Lip", artRt, new Vector2(0, 0), new Vector2(1, 0.22f), Vector2.zero, Vector2.zero);
+            Img(lip, gradSprite, new Color(0, 0, 0, 0.55f)).raycastTarget = false;
+
+            var strip = R("NameStrip", tile, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, nameStrip));
+            strip.pivot = new Vector2(0.5f, 0f); strip.anchoredPosition = Vector2.zero;
+            Img(strip, whiteSprite, new Color(0.02f, 0.02f, 0.05f, 0.96f)).raycastTarget = false;
+            var accent = R("Accent", strip, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 2));
+            accent.pivot = new Vector2(0.5f, 1f); accent.anchoredPosition = Vector2.zero;
+            Img(accent, whiteSprite, new Color(c.r, c.g, c.b, 0.9f)).raycastTarget = false;
+            var nRt = R("Name", strip, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-12, -6));
+            var n = Txt(nRt, name, 21, Color.white, true);
+            n.enableAutoSizing = true; n.fontSizeMin = 13; n.fontSizeMax = 21;
+            n.enableWordWrapping = false; n.overflowMode = TextOverflowModes.Ellipsis;
+            n.characterSpacing = 4;
+
+            Frame(tile, new Color(1, 1, 1, 0.14f), 1);                  // thin edge on every card
+            var frame = Frame(tile, Cyan, 4);                            // bright edge on the selected one
             tileFrames.Add(frame);
             MakeButton(tile, () => SelectHero(idx));
         }
         SelectHero(Mathf.Clamp(heroIndex, 0, Mathf.Max(0, HeroCount() - 1)));
+    }
+
+    /// <summary>Hero select art: Resources/Portraits/&lt;name&gt;.jpg ("Chef Kuro" → chefkuro.jpg). Null if not there yet.</summary>
+    static Sprite LoadPortrait(string heroName)
+    {
+        var tex = Resources.Load<Texture2D>("Portraits/" + Norm(heroName).ToLowerInvariant());
+        if (tex == null) return null;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
     }
 
     void SelectHero(int i)
@@ -490,6 +553,20 @@ public class FrontEnd : MonoBehaviour
         if (HeroCount() == 0) { if (heroBigName) heroBigName.text = "NO HEROES"; return; }
         heroIndex = i;
         for (int k = 0; k < tileFrames.Count; k++) tileFrames[k].enabled = k == i;
+        for (int k = 0; k < tileArt.Count; k++)
+            if (k < portraits.Count && portraits[k] != null)
+                tileArt[k].color = k == i ? Color.white : new Color(0.72f, 0.72f, 0.78f, 1f);   // picked card pops
+        if (heroBigArt != null)
+        {
+            Sprite big = i < portraits.Count ? portraits[i] : null;
+            heroBigArt.enabled = big != null;
+            if (big != null)
+            {
+                heroBigArt.sprite = big;
+                if (bigArtFade != null) StopCoroutine(bigArtFade);
+                bigArtFade = StartCoroutine(FadeIn(heroBigArt, 0.22f));
+            }
+        }
         string name = HeroName(i);
         heroBigName.text = name;
         heroBigName.color = HeroColor(name);
@@ -862,6 +939,13 @@ public class FrontEnd : MonoBehaviour
         while (t < dur) { t += Time.unscaledDeltaTime; a.volume = Mathf.Lerp(start, target, t / dur); yield return null; }
         a.volume = target;
         if (stopAfter) a.Stop();
+    }
+
+    static IEnumerator FadeIn(Image img, float dur)
+    {
+        float t = 0f;
+        while (t < dur) { t += Time.unscaledDeltaTime; img.color = new Color(1, 1, 1, Mathf.Clamp01(t / dur)); yield return null; }
+        img.color = Color.white;
     }
 
     static IEnumerator Punch(RectTransform rt, float scale, float dur)

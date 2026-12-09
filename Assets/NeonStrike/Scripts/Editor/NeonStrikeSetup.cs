@@ -232,7 +232,8 @@ public static class NeonStrikeSetup
             if (i > 0 && char.IsUpper(s[i]) && !char.IsUpper(s[i - 1])) sb.Append(' ');
             sb.Append(s[i]);
         }
-        return sb.ToString();
+        string pretty = sb.ToString();
+        return pretty.StartsWith("Dr ") ? "Dr. " + pretty.Substring(3) : pretty;   // DrRot → "Dr. Rot"
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -1163,6 +1164,7 @@ public static class NeonStrikeSetup
         var fe = launch.gameObject.AddComponent<FrontEnd>();
         fe.hudRoot = hud.gameObject;
         ConfigureFrontEndAudio();
+        ConfigurePortraits();
     }
 
     static RectTransform Rect(string name, RectTransform parent, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size)
@@ -1243,6 +1245,28 @@ public static class NeonStrikeSetup
         Fill(UnityEditor.Android.AndroidPlatformIconKind.Round, icon);
         Fill(UnityEditor.Android.AndroidPlatformIconKind.Legacy, icon);
 #endif
+    }
+
+    /// <summary>Hero select portraits (Resources/Portraits): keep their real size (no power-of-two squash),
+    /// smooth when shrunk onto the cards, and high-quality compression so they stay sharp.</summary>
+    static void ConfigurePortraits()
+    {
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/NeonStrike/Resources/Portraits" }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) continue;
+            if (ti.npotScale == TextureImporterNPOTScale.None && ti.mipmapEnabled && ti.filterMode == FilterMode.Trilinear &&
+                ti.textureCompression == TextureImporterCompression.CompressedHQ && ti.maxTextureSize == 1024) continue;
+            ti.textureType        = TextureImporterType.Default;
+            ti.npotScale          = TextureImporterNPOTScale.None;
+            ti.mipmapEnabled      = true;
+            ti.filterMode         = FilterMode.Trilinear;
+            ti.anisoLevel         = 2;
+            ti.wrapMode           = TextureWrapMode.Clamp;
+            ti.maxTextureSize     = 1024;
+            ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            ti.SaveAndReimport();
+        }
     }
 
     /// <summary>Stream the lobby song instead of decompressing all of it into memory.</summary>

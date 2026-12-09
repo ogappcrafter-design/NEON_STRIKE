@@ -55,6 +55,8 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
 - **Not playtested.** Numbers are first-pass. Expect "this hero is broken strong / useless" moments.
 - **Greybox only.** Capsules and cubes until 3D models exist.
 - **No ability VFX yet.** Every ability has a ClientRpc hook marked `/* hook */` where effects go.
+- **Hero select uses concept-art portraits** (`Resources/Portraits/<name>.jpg`, 600×800, 3:4). Cards auto-size into an even grid
+  (5 across on phones, max ~260 tall), names in their own strip, big art on the selected card. A hero with no portrait falls back to initials.
 - **Sound effects: first 26 clips in** (`Resources/Audio/Sfx`, Dec 9). `HeroSfx` plays each hero's attack, Q/W/E/R, death, heals,
   stuns/roots and level-ups; towers and nexus have shot/destroyed sounds. Names come from the sound sheet: drop a file
   with a sheet name into that folder and it plays on the next build (a hero's own sound replaces the shared one).
