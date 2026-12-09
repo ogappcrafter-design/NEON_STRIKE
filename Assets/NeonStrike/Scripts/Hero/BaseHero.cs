@@ -105,6 +105,26 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     [Tooltip("Seconds an attacker stays credited for an assist after hitting this hero")]
     public float assistWindow = 10f;
 
+    /// <summary>Every spawned hero, on every peer (fountains, towers and health bars use it).
+    /// Can briefly hold a destroyed hero, so null-check entries.</summary>
+    public static readonly System.Collections.Generic.List<BaseHero> All = new System.Collections.Generic.List<BaseHero>();
+
+    /// <summary>The hero with this NetworkObjectId, or null. Use NetworkObjectId (not OwnerClientId) to
+    /// remember a target: every bot and the host's hero share OwnerClientId 0.</summary>
+    public static BaseHero FindHero(ulong networkObjectId)
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm == null || nm.SpawnManager == null) return null;
+        return nm.SpawnManager.SpawnedObjects.TryGetValue(networkObjectId, out var no) && no != null ? no.GetComponent<BaseHero>() : null;
+    }
+
+    /// <summary>Q W E R cooldowns for the HUD, synced from the server: x,y,z,w = slots 0..3.</summary>
+    public NetworkVariable<Vector4> syncedCooldownRatio = new NetworkVariable<Vector4>(Vector4.zero,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    public NetworkVariable<Vector4> syncedCooldownSeconds = new NetworkVariable<Vector4>(Vector4.zero,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    private float cooldownSyncTimer;
+
     // ─────────────────────────────────────────────────────────────────────────
     //  COMPONENT REFERENCES
     // ─────────────────────────────────────────────────────────────────────────
@@ -144,6 +164,8 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         neonCurrency     = GetComponent<NeonCurrency>();
         buffManager      = GetComponent<BuffManager>();
         if (GetComponent<HeroSfx>() == null) gameObject.AddComponent<HeroSfx>();   // attack/ability/hurt/death sounds
+        if (!All.Contains(this)) All.Add(this);
+        WorldBars.TrackHero(this);
 
         if (IsServer && TeamManager.Instance != null)
             teamId.Value = (int)TeamManager.Instance.GetTeamForClient(OwnerClientId);
@@ -160,9 +182,17 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     /// Update() hide this one — that is fine; ServerTick is also called from
     /// HeroController so movement and regen keep running regardless.
     /// </summary>
+    public override void OnNetworkDespawn()
+    {
+        All.Remove(this);
+        base.OnNetworkDespawn();
+    }
+
     public void ServerTick(float dt)
     {
-        if (!IsServer || IsDead) return;
+        if (!IsServer) return;
+        SyncCooldowns(dt);
+        if (IsDead) return;
 
         // Regen once per second
         regenTimer += dt;
@@ -383,7 +413,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         CastAbility(slot, targetPosition);
         float after = GetCooldownRatio(slot);
         // Heroes report cooldowns; a cooldown that just started means the cast went off
-        if ((before < 0.05f && after > 0.05f) || (before == 0f && after == 0f))
+        if ((before < 0.05f && after > 0.05f) || (!ReportsCooldowns() && before == 0f && after == 0f))
             CastVisualClientRpc(slot, targetPosition);
     }
 
@@ -394,6 +424,44 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
 
     /// <summary>Remaining cooldown fraction 0..1 for the HUD. Heroes override to expose their timers.</summary>
     public virtual float GetCooldownRatio(int slot) => 0f;
+
+    /// <summary>Seconds left on a cooldown (0 = ready). Heroes override with their own timers.</summary>
+    public virtual float GetCooldownSeconds(int slot) => 0f;
+
+    /// <summary>HUD reads these: live on the host, server-synced on a client.</summary>
+    public float HudCooldownRatio(int slot)   => IsServer ? GetCooldownRatio(slot)   : Slot(syncedCooldownRatio.Value, slot);
+    public float HudCooldownSeconds(int slot) => IsServer ? GetCooldownSeconds(slot) : Slot(syncedCooldownSeconds.Value, slot);
+    static float Slot(Vector4 v, int i) => i == 0 ? v.x : i == 1 ? v.y : i == 2 ? v.z : v.w;
+
+    /// <summary>Server: send this hero's cooldowns to clients ~10 times a second (players only; bots have no HUD).</summary>
+    void SyncCooldowns(float dt)
+    {
+        if (isBot) return;
+        cooldownSyncTimer -= dt;
+        if (cooldownSyncTimer > 0f) return;
+        cooldownSyncTimer = 0.1f;
+        var r = new Vector4(GetCooldownRatio(0), GetCooldownRatio(1), GetCooldownRatio(2), GetCooldownRatio(3));
+        var sec = new Vector4(GetCooldownSeconds(0), GetCooldownSeconds(1), GetCooldownSeconds(2), GetCooldownSeconds(3));
+        if ((r - syncedCooldownRatio.Value).sqrMagnitude > 0.00001f) syncedCooldownRatio.Value = r;
+        if ((sec - syncedCooldownSeconds.Value).sqrMagnitude > 0.0001f) syncedCooldownSeconds.Value = sec;
+    }
+
+    /// <summary>The enemy hero that hit this one in the last 2 seconds (towers use it to defend their team).</summary>
+    public BaseHero RecentHeroAttacker => lastAttacker != null && Time.time - lastAttackTime <= 2f && !lastAttacker.IsDead ? lastAttacker : null;
+
+    // Heroes whose script reports cooldowns only show the cast effect when a cooldown actually started
+    static readonly System.Collections.Generic.Dictionary<Type, bool> reportsCooldowns = new System.Collections.Generic.Dictionary<Type, bool>();
+    bool ReportsCooldowns()
+    {
+        var t = GetType();
+        if (!reportsCooldowns.TryGetValue(t, out bool r))
+        {
+            var m = t.GetMethod(nameof(GetCooldownRatio), new[] { typeof(int) });
+            r = m != null && m.DeclaringType != typeof(BaseHero);
+            reportsCooldowns[t] = r;
+        }
+        return r;
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     //  MOVEMENT (server-authoritative)

@@ -105,7 +105,7 @@ public class GameManager : NetworkBehaviour
     private void EndGameClientRpc(string message, int winningTeamIndex)
     {
         Debug.Log($"GAME OVER — {message}");
-        // Hook into UI to display end screen
+        EndScreen.Show((NeonTeam)winningTeamIndex, message);
     }
 
     // ─────────────────────────────────────────────────────────────────────────

@@ -183,7 +183,7 @@ if (target == null) return;
 // Initial magic damage
 float dmg = (injectDamage + abilityPower * injectAPScaling) * GetDamageMultiplier();
 target.TakeDamageFrom(this, dmg, DamageType.Magic);
-ulong targetId = target.OwnerClientId;
+ulong targetId = target.NetworkObjectId;
 if (activePoisonsById.ContainsKey(targetId))
 {
 // MUTATION — second inject on already-poisoned target
@@ -207,7 +207,7 @@ InjectVFXClientRpc(target.GetComponent<NetworkObject>().NetworkObjectId);
 }
 private void ApplyPoison(BaseHero target, float dps, float duration, int stacks)
 {
-ulong id = target.OwnerClientId;
+ulong id = target.NetworkObjectId;
 activePoisonsById[id] = new PoisonData
 {
 dps = dps,
@@ -224,7 +224,7 @@ foreach (var col in hits)
 {
 BaseHero spreadTarget = col.GetComponent<BaseHero>();
 if (spreadTarget == null || !IsEnemy(spreadTarget)) continue;
-if (spreadTarget.OwnerClientId == originalTarget.OwnerClientId) continue;
+if (spreadTarget == originalTarget) continue;
 float dps = poisonDPS + abilityPower * poisonDPSAPScaling;
 ApplyPoison(spreadTarget, dps, GetPoisonDuration(), 1);
 SpreadVFXClientRpc(
@@ -266,7 +266,7 @@ if (enemy == null || !IsEnemy(enemy)) continue;
 float dps = (cloudDPS + abilityPower * cloudAPScaling) * Time.deltaTime;
 enemy.TakeDamageFrom(this, dps, DamageType.Magic);
 // Track who's inside for linger
-inCloudSet.Add(enemy.OwnerClientId);
+inCloudSet.Add(enemy.NetworkObjectId);
 }
 // Periodic poison application
 if (elapsed >= nextPoison)
@@ -301,10 +301,8 @@ float elapsed = 0f;
 while (elapsed < cloudLingerTime)
 {
 // Apply poison tick during linger
-if (NetworkManager.Singleton.ConnectedClients.TryGetValue(
-enemyClientId, out var client))
 {
-BaseHero enemy = client.PlayerObject?.GetComponent<BaseHero>();
+BaseHero enemy = BaseHero.FindHero(enemyClientId);
 if (enemy != null && IsEnemy(enemy))
 {
 float dps = (cloudDPS + abilityPower * cloudAPScaling) * Time.deltaTime;
@@ -383,7 +381,7 @@ foreach (var col in hits)
 {
 BaseHero enemy = col.GetComponent<BaseHero>();
 if (enemy == null || !IsEnemy(enemy)) continue;
-ulong id = enemy.OwnerClientId;
+ulong id = enemy.NetworkObjectId;
 if (!activePoisonsById.ContainsKey(id)) continue;
 var poison = activePoisonsById[id];
 int stacks = poison.stackCount;
@@ -433,9 +431,8 @@ ulong id = kvp.Key;
 PoisonData poison = kvp.Value;
 poison.remainingDuration -= Time.deltaTime;
 // Apply DPS tick
-if (NetworkManager.Singleton.ConnectedClients.TryGetValue(id, out var client))
 {
-BaseHero enemy = client.PlayerObject?.GetComponent<BaseHero>();
+BaseHero enemy = BaseHero.FindHero(id);
 if (enemy != null && IsEnemy(enemy))
 {
 enemy.TakeDamageFrom(this, poison.dps * Time.deltaTime, DamageType.Magic);
@@ -512,4 +509,11 @@ public int GetActivePoisonCount() => activePoisonsById.Count;
             default: return 0f;
         }
     }
+
+    // HUD: seconds left on each cooldown (0 = ready)
+    public override float GetCooldownSeconds(int slot)
+    {
+        switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
 }

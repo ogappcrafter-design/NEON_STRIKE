@@ -120,8 +120,8 @@ var nearby = Physics.OverlapSphere(transform.position, visionRadius);
 foreach (var c in nearby)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
-ulong id = e.OwnerClientId;
+if (e == null || !IsEnemy(e)) continue;
+ulong id = e.NetworkObjectId;
 Vector3 currentPos = e.transform.position;
 // Initialize tracking
 if (!enemyVelocityHistory.ContainsKey(id))
@@ -148,8 +148,8 @@ int filed = 0;
 foreach (var c in nearby)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
-ulong id = e.OwnerClientId;
+if (e == null || !IsEnemy(e)) continue;
+ulong id = e.NetworkObjectId;
 if (!filingTimers.ContainsKey(id)) filingTimers[id] = 0f;
 filingTimers[id] += Time.deltaTime;
 
@@ -171,7 +171,7 @@ filedEnemies.Value = filed;
 /// </summary>
 Vector3 PredictPosition(BaseHero enemy)
 {
-ulong id = enemy.OwnerClientId;
+ulong id = enemy.NetworkObjectId;
 if (!enemyVelocityHistory.ContainsKey(id))
 return enemy.transform.position;
 var history = enemyVelocityHistory[id];
@@ -241,7 +241,7 @@ yield return new WaitForSeconds(travelTime);
 // Check if prediction was accurate
 bool accurate = PredictionWasAccurate(enemy, predictedPos);
 float finalDmg = accurate ? baseDmg : baseDmg * 0.75f;
-float filedMult = FiledMultiplier(enemy.OwnerClientId);
+float filedMult = FiledMultiplier(enemy.NetworkObjectId);
 enemy.TakeDamageFrom(this, D(finalDmg * filedMult));
 if (accurate)
 enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
@@ -289,7 +289,7 @@ float trapLifetime = data != null ? data.ancestralTrapLifetime : 3f;
 float dmg = data != null ? data.ancestralDamage : 70f;
 float rootDur = data != null ? data.ancestralRootDur : 1.5f;
 float triggerRadius = data != null ? data.ancestralTriggerRadius : 1.5f;
-float filedMult = FiledMultiplier(enemy.OwnerClientId);
+float filedMult = FiledMultiplier(enemy.NetworkObjectId);
 AncestralTrapClientRpc(trapPos);
 float elapsed = 0f;
 while (elapsed < trapLifetime)
@@ -299,7 +299,7 @@ var hits = Physics.OverlapSphere(trapPos, triggerRadius);
 foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 e.TakeDamageFrom(this, D(dmg * filedMult));
 
 e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
@@ -348,14 +348,14 @@ IEnumerator AlreadyWritten(BaseHero enemy, Vector3 destination)
 {
 float baseDmg = data != null ? data.writtenDamage : 80f;
 float silenceDur = data != null ? data.writtenSilenceDur : 1.2f;
-float filedMult = FiledMultiplier(enemy.OwnerClientId);
+float filedMult = FiledMultiplier(enemy.NetworkObjectId);
 // Teleport Oracle to predicted position
 
 var cc = GetComponent<CharacterController>();
 if (cc != null)
 {
 cc.enabled = false;
-transform.position = destination;
+TeleportTo(destination);
 cc.enabled = true;
 }
 AlreadyWrittenClientRpc(destination);
@@ -425,8 +425,8 @@ while (elapsed < duration)
 var allHeroes = FindObjectsOfType<BaseHero>();
 foreach (var hero in allHeroes)
 {
-if (IsAlly(hero)) continue;
-seenDuringKnowing.Add(hero.OwnerClientId);
+if (!IsEnemy(hero)) continue;
+seenDuringKnowing.Add(hero.NetworkObjectId);
 }
 elapsed += Time.deltaTime;
 yield return null;
@@ -436,9 +436,9 @@ knowingActive.Value = false;
 var finalHeroes = FindObjectsOfType<BaseHero>();
 foreach (var hero in finalHeroes)
 {
-if (!seenDuringKnowing.Contains(hero.OwnerClientId)) continue;
-if (IsAlly(hero)) continue;
-float filedMult = FiledMultiplier(hero.OwnerClientId);
+if (!seenDuringKnowing.Contains(hero.NetworkObjectId)) continue;
+if (!IsEnemy(hero)) continue;
+float filedMult = FiledMultiplier(hero.NetworkObjectId);
 hero.TakeDamageFrom(this, D(detonDmg * filedMult));
 }
 TheKnowingDetonateClientRpc();
@@ -468,7 +468,7 @@ float nearestDist = Mathf.Infinity;
 foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 float dist = Vector3.Distance(pos, e.transform.position);
 if (dist < nearestDist) { nearestDist = dist; nearest = e; }
 }
@@ -510,4 +510,17 @@ public int GetFiledEnemies() => filedEnemies.Value;
 /// </summary>
 public Vector3 GetPredictedPosition(BaseHero enemy)
 => PredictPosition(enemy);
+
+    // HUD cooldown sweep (0 = ready, 1 = just used)
+    public override float GetCooldownRatio(int slot)
+    {
+        switch (slot) { case 0: return GetQCooldownPercent(); case 1: return GetWCooldownPercent(); case 2: return GetECooldownPercent(); case 3: return GetRCooldownPercent(); default: return 0f; }
+    }
+
+    // HUD: seconds left on each cooldown (0 = ready)
+    public override float GetCooldownSeconds(int slot)
+    {
+        switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
 }

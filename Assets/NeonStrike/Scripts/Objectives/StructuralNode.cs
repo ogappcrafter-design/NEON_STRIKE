@@ -48,6 +48,34 @@ public class StructuralNode : NetworkBehaviour, ITargetable
     // ── Internal ─────────────────────────────────────────────────────────────
 
     private float nextAttackTime;
+    private BaseHero aggroHero;      // enemy hero who attacked one of our heroes under this tower
+
+    /// <summary>Every tower on the map (both teams).</summary>
+    public static readonly System.Collections.Generic.List<StructuralNode> All = new System.Collections.Generic.List<StructuralNode>();
+
+    [Header("Damage")]
+    [Tooltip("Tower shots hurt minions this much more (a wave can't tank a tower forever)")]
+    public float minionDamageMult = 2f;
+
+    public override void OnNetworkSpawn()
+    {
+        if (!All.Contains(this)) All.Add(this);
+        WorldBars.Track(transform, WorldBars.Style.Structure, () => currentHP.Value, () => maxHP.Value, () => owningTeam,
+                        () => IsSpawned && !isDestroyed.Value, () => IsProtected());
+    }
+
+    public override void OnNetworkDespawn() { All.Remove(this); }
+
+    /// <summary>Like League: a lane's inner tower can't be damaged while the one in front of it stands.</summary>
+    public bool IsProtected()
+    {
+        if (nodeType == NodeType.Tier1) return false;
+        NodeType front = nodeType == NodeType.Tier2 ? NodeType.Tier1 : NodeType.Tier2;
+        foreach (var n in All)
+            if (n != null && n != this && n.owningTeam == owningTeam && n.lane == lane && n.nodeType == front && !n.isDestroyed.Value)
+                return true;
+        return false;
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     //  UPDATE — Attack Logic
@@ -78,7 +106,7 @@ public class StructuralNode : NetworkBehaviour, ITargetable
     /// <summary>Server-side damage entry point.</summary>
     public void ServerTakeDamage(float amount, ulong attackerClientId)
     {
-        if (!IsServer || isDestroyed.Value) return;
+        if (!IsServer || isDestroyed.Value || IsProtected()) return;
 
         currentHP.Value = Mathf.Max(0f, currentHP.Value - amount);
 
@@ -164,8 +192,27 @@ public class StructuralNode : NetworkBehaviour, ITargetable
 
     private ITargetable FindBestTargetT()
     {
-        // Towers protect allies: minions first, then heroes
+        // 1. Keep punishing a hero who attacked one of ours here, while they stay in range
+        if (aggroHero != null && (aggroHero.IsDead || !InRange(aggroHero.transform.position))) aggroHero = null;
+        if (aggroHero == null)
+        {
+            foreach (var ally in BaseHero.All)
+            {
+                if (ally == null || ally.IsDead || ally.Team != owningTeam || !InRange(ally.transform.position)) continue;
+                var attacker = ally.RecentHeroAttacker;
+                if (attacker != null && attacker.Team != owningTeam && InRange(attacker.transform.position)) { aggroHero = attacker; break; }
+            }
+        }
+        if (aggroHero != null) return aggroHero;
+
+        // 2. Otherwise protect the lane: minions first, then heroes
         return Targeting.FindTarget(transform.position, range, owningTeam, this, TargetKind.Minion, TargetKind.Hero);
+    }
+
+    bool InRange(Vector3 p)
+    {
+        Vector3 d = p - transform.position; d.y = 0f;
+        return d.sqrMagnitude <= range * range;
     }
 
     private void FireAt(ITargetable target)
@@ -175,6 +222,7 @@ public class StructuralNode : NetworkBehaviour, ITargetable
         else heroShotStacks = 0;
         lastHeroTarget = target.Kind == TargetKind.Hero ? target : null;
         float dmg = damage * (1f + 0.25f * Mathf.Min(heroShotStacks, 4)) * (attackSpeedBuffActive ? 1.2f : 1f);
+        if (target.Kind == TargetKind.Minion) dmg *= minionDamageMult;
         Targeting.Hit(target, dmg, null, DamageType.Physical);
         TowerShotClientRpc(target.TargetTransform.position + Vector3.up);
     }
@@ -210,7 +258,7 @@ public class StructuralNode : NetworkBehaviour, ITargetable
 
     // ── ITargetable ──────────────────────────────────────────────────────────
     public NeonTeam   TargetTeam      => owningTeam;
-    public bool       IsTargetAlive   => IsSpawned && !isDestroyed.Value;
+    public bool       IsTargetAlive   => IsSpawned && !isDestroyed.Value && !IsProtected();
     public Transform  TargetTransform => transform;
     public TargetKind Kind            => TargetKind.Structure;
     public void ReceiveHit(float amount, BaseHero sourceHero, DamageType type)

@@ -434,8 +434,8 @@ public static class NeonStrikeSetup
         matchSpawner.heroPrefabs = heroes;
 
         // Fountains (spawn points)
-        teams.stripSpawnPoints        = Fountain("Strip Fountain", world, StripNexus + new Vector3(-6, 0, -6), mats.strip);
-        teams.architectureSpawnPoints = Fountain("Architecture Fountain", world, ArchNexus + new Vector3(6, 0, 6), mats.arch);
+        teams.stripSpawnPoints        = Fountain("Strip Fountain", world, StripNexus + new Vector3(-6, 0, -6), mats.strip, NeonTeam.TheStrip);
+        teams.architectureSpawnPoints = Fountain("Architecture Fountain", world, ArchNexus + new Vector3(6, 0, 6), mats.arch, NeonTeam.Architecture);
         // Kayla's purple castle is the Strip base: it stands over the Strip spawn, behind the nexus, the same way the
         // Mainframe's round platform sits on the Architecture spawn. Art only, so heroes walk straight out of it.
         PlaceProp("StripCastle", world, StripNexus + new Vector3(-6, 0, -6), 0f);
@@ -559,9 +559,10 @@ public static class NeonStrikeSetup
         return go;
     }
 
-    static Transform[] Fountain(string name, Transform parent, Vector3 pos, Material m)
+    static Transform[] Fountain(string name, Transform parent, Vector3 pos, Material m, NeonTeam team)
     {
         var root = new GameObject(name).transform; root.SetParent(parent); root.position = pos;
+        root.gameObject.AddComponent<Fountain>().team = team;        // heals its team, burns enemies
         var pad = Block("Pad", root, pos + Vector3.up * -0.45f, new Vector3(8, 0.1f, 8), m, collider: false);
         pad.transform.SetParent(root);
         var points = new List<Transform>();

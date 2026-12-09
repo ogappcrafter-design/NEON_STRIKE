@@ -65,6 +65,111 @@ public class HUDManager : MonoBehaviour
 
     void Awake() { instance = this; }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    //  LOOK: round buttons, working fill bars, ability names
+    // ─────────────────────────────────────────────────────────────────────────
+
+    static readonly string[] Keys = { "Q", "W", "E", "R" };
+    private readonly TMP_Text[] keyLabels = new TMP_Text[4];
+    private readonly TMP_Text[] nameLabels = new TMP_Text[4];
+    private Image[] icons;
+    private TMP_Text[] cdTexts;
+    private Color[] readyColors;
+    private string namesFor;
+
+    void Start()
+    {
+        // Fill bars only shrink when the Image has a sprite: give every bar and sweep one
+        Sprite white = WorldBars.WhiteSprite();
+        foreach (var bar in new[] { hpBar, mpBar, corruptionBar, corruptionDebtBar })
+            if (bar != null && bar.sprite == null) bar.sprite = white;
+
+        Sprite circle = Circle();
+        icons   = new[] { qIcon, wIcon, eIcon, rIcon };
+        cdTexts = new[] { qCDText, wCDText, eCDText, rCDText };
+        readyColors = new Color[4];
+        for (int i = 0; i < 4; i++)
+        {
+            if (icons[i] == null) continue;
+            icons[i].sprite = circle;
+            icons[i].type = Image.Type.Filled; icons[i].fillMethod = Image.FillMethod.Radial360;
+            icons[i].fillOrigin = (int)Image.Origin360.Top; icons[i].fillClockwise = true;
+            readyColors[i] = icons[i].color;
+            var button = icons[i].transform.parent as RectTransform;
+            var bg = button != null ? button.GetComponent<Image>() : null;
+            if (bg != null) { bg.sprite = circle; bg.color = new Color(0.05f, 0.05f, 0.1f, 0.92f); }
+            if (button == null) continue;
+
+            foreach (var t in button.GetComponentsInChildren<TMP_Text>(true))
+                if (t != cdTexts[i] && t.text == Keys[i]) keyLabels[i] = t;
+            if (keyLabels[i] != null) { keyLabels[i].fontStyle = FontStyles.Bold; keyLabels[i].color = new Color(0.02f, 0.03f, 0.06f, 1f); }
+            if (cdTexts[i] != null)
+            {
+                var r = cdTexts[i].rectTransform; r.anchoredPosition = Vector2.zero;
+                cdTexts[i].fontSize = i == 3 ? 50 : 44; cdTexts[i].fontStyle = FontStyles.Bold; cdTexts[i].color = Color.white;
+            }
+
+            // Ability name under each button (filled in once we know the hero)
+            var nGo = new GameObject("Name", typeof(RectTransform));
+            var nrt = nGo.GetComponent<RectTransform>();
+            nrt.SetParent(button, false);
+            nrt.anchorMin = nrt.anchorMax = new Vector2(0.5f, 0f); nrt.pivot = new Vector2(0.5f, 1f);
+            nrt.anchoredPosition = new Vector2(0, -6); nrt.sizeDelta = new Vector2(150, 24);
+            var nt = nGo.AddComponent<TextMeshProUGUI>();
+            nt.fontSize = 17; nt.fontStyle = FontStyles.Bold; nt.alignment = TextAlignmentOptions.Center; nt.color = new Color(1, 1, 1, 0.9f);
+            nt.enableAutoSizing = true; nt.fontSizeMin = 11; nt.fontSizeMax = 17; nt.enableWordWrapping = false;
+            nt.raycastTarget = false; nt.outlineWidth = 0.25f; nt.outlineColor = new Color32(0, 0, 0, 255);
+            nameLabels[i] = nt;
+        }
+
+        // Round attack button and joystick
+        foreach (var atk in FindObjectsOfType<AttackButton>())
+        {
+            var img = atk.GetComponent<Image>();
+            if (img != null) img.sprite = circle;
+        }
+        foreach (var joy in FindObjectsOfType<VirtualJoystick>())
+        {
+            if (joy.joystickBackground != null && joy.joystickBackground.GetComponent<Image>() != null) joy.joystickBackground.GetComponent<Image>().sprite = circle;
+            if (joy.joystickHandle != null && joy.joystickHandle.GetComponent<Image>() != null) joy.joystickHandle.GetComponent<Image>().sprite = circle;
+        }
+    }
+
+    static Sprite circleSprite;
+    static Sprite Circle()
+    {
+        if (circleSprite != null) return circleSprite;
+        const int N = 256;
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        var px = new Color32[N * N];
+        float c = (N - 1) / 2f, rad = N / 2f - 1.5f;
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                byte a = (byte)(Mathf.Clamp01(rad - d + 0.5f) * 255f);   // smooth 1-pixel edge
+                px[y * N + x] = new Color32(255, 255, 255, a);
+            }
+        tex.SetPixels32(px); tex.Apply();
+        circleSprite = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100f);
+        return circleSprite;
+    }
+
+    /// <summary>Ability names under the buttons, from the hero's kit.</summary>
+    void UpdateAbilityNames()
+    {
+        string key = localHero.heroDisplayName;
+        if (key == namesFor) return;
+        namesFor = key;
+        var sb = new System.Text.StringBuilder();
+        foreach (char ch in key.ToUpperInvariant()) if (char.IsLetterOrDigit(ch)) sb.Append(ch);
+        var kit = HeroKits.Get(sb.ToString());
+        for (int i = 0; i < 4; i++)
+            if (nameLabels[i] != null)
+                nameLabels[i].text = kit != null && kit.abilities != null && kit.abilities.Length > i + 1 ? kit.abilities[i + 1].name.ToUpperInvariant() : "";
+    }
+
     public static HUDManager Instance => instance;
 
     /// <summary>Instance form used by heroes and the shop.</summary>
@@ -103,6 +208,8 @@ public class HUDManager : MonoBehaviour
         UpdateRespawn();
         UpdateGameClock();
         UpdateAbilityCooldowns();
+        UpdateAbilityNames();
+        UpdateTeamBanner();
         if (toastText != null && toastText.gameObject.activeSelf && Time.time > toastHideTime)
             toastText.gameObject.SetActive(false);
     }
@@ -127,9 +234,7 @@ public class HUDManager : MonoBehaviour
         respawnSystem    = playerObj.GetComponent<RespawnSystem>();
 
         // Set team color
-        NeonTeam team = TeamManager.Instance != null
-            ? TeamManager.Instance.GetTeamForClient(NetworkManager.Singleton.LocalClientId)
-            : NeonTeam.None;
+        NeonTeam team = localHero != null ? localHero.Team : NeonTeam.None;
 
         if (teamColorBand != null)
             teamColorBand.color = team == NeonTeam.Architecture ? architectureColor : stripColor;
@@ -227,18 +332,31 @@ public class HUDManager : MonoBehaviour
 
     private void UpdateAbilityCooldowns()
     {
-        SetCooldownUI(qIcon, qCDText, localHero.GetCooldownRatio(0));
-        SetCooldownUI(wIcon, wCDText, localHero.GetCooldownRatio(1));
-        SetCooldownUI(eIcon, eCDText, localHero.GetCooldownRatio(2));
-        SetCooldownUI(rIcon, rCDText, localHero.GetCooldownRatio(3));
+        if (icons == null) return;
+        for (int i = 0; i < 4; i++)
+            SetCooldownUI(i, localHero.HudCooldownRatio(i), localHero.HudCooldownSeconds(i));
     }
 
-    private void SetCooldownUI(Image icon, TMP_Text label, float ratio)
+    /// <summary>Ready: bright disc with the key letter. Cooling down: the disc refills clockwise,
+    /// dimmed, with the seconds left in the middle.</summary>
+    private void SetCooldownUI(int i, float ratio, float seconds)
     {
+        var icon = icons[i];
         if (icon == null) return;
         bool onCD = ratio > 0.001f;
-        icon.color = onCD ? new Color(0.3f, 0.3f, 0.35f) : Color.white;
-        icon.fillAmount = 1f - Mathf.Clamp01(ratio);       // radial sweep if the Image is set to Filled
-        if (label != null) label.text = onCD ? Mathf.CeilToInt(ratio * 100f) + "%" : "";
+        Color ready = readyColors != null ? readyColors[i] : Color.white;
+        icon.color = onCD ? new Color(ready.r * 0.45f, ready.g * 0.45f, ready.b * 0.45f, 0.9f) : ready;
+        icon.fillAmount = 1f - Mathf.Clamp01(ratio);
+        if (keyLabels[i] != null) keyLabels[i].enabled = !onCD;
+        var label = cdTexts[i];
+        if (label != null)
+            label.text = !onCD ? "" : seconds <= 0f ? "" : seconds < 1f ? seconds.ToString("0.0") : Mathf.CeilToInt(seconds).ToString();
+    }
+
+    private void UpdateTeamBanner()
+    {
+        NeonTeam team = localHero.Team;
+        if (teamColorBand != null) teamColorBand.color = team == NeonTeam.Architecture ? architectureColor : stripColor;
+        if (teamNameText != null) teamNameText.text = team == NeonTeam.Architecture ? "THE ARCHITECTURE" : team == NeonTeam.TheStrip ? "THE STRIP" : "";
     }
 }

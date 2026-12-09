@@ -119,7 +119,7 @@ var nearby = Physics.OverlapSphere(transform.position, slowRadius);
 foreach (var c in nearby)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Slow, 0.2f, slowAmt, OwnerClientId);
 }
@@ -168,7 +168,7 @@ var nearby = Physics.OverlapSphere(transform.position, interferenceRadius);
 foreach (var c in nearby)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 if (Random.value < interferenceChance)
 {
 // Brief ability interference — electrical disruption
@@ -240,7 +240,7 @@ var hits = Physics.OverlapSphere(transform.position, radius);
 foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 e.TakeDamageFrom(this, D(damage));
 // Pull toward Cathedral
 Vector3 pullDir = (transform.position - e.transform.position).normalized;
@@ -288,7 +288,7 @@ var hits = Physics.OverlapSphere(target, data != null ? data.architectureRadius 
 foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 // Bonus if they were recently pulled by Q
 float finalDmg = dmg;
 bool recentlyPulled = e.buffManager?.HasBuff("Signal_Pulled") ?? false;
@@ -469,4 +469,16 @@ public bool IsSurgeActive() => surgeActive.Value;
 public bool IsFullCathedralUsed() => fullCathedralUsed.Value;
 public int GetDrawingsLeft() => drawingsLeft.Value;
 public int GetResonance() => signalResonance.Value;
+
+    // HUD cooldown sweep (0 = ready, 1 = just used). FULL CATHEDRAL is once per match.
+    public override float GetCooldownRatio(int slot)
+    {
+        switch (slot) { case 0: return GetQCooldownPercent(); case 1: return GetWCooldownPercent(); case 2: return GetECooldownPercent(); case 3: return fullCathedralUsed.Value ? 1f : 0f; default: return 0f; }
+    }
+
+    public override float GetCooldownSeconds(int slot)
+    {
+        switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); default: return 0f; }
+    }
+
 }

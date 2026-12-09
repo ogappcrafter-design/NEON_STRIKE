@@ -57,6 +57,13 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
 - **No ability VFX yet.** Every ability has a ClientRpc hook marked `/* hook */` where effects go.
 - **Hero select uses concept-art portraits** (`Resources/Portraits/<name>.jpg`, 600×800, 3:4). Cards auto-size into an even grid
   (5 across on phones, max ~260 tall), names in their own strip, big art on the selected card. A hero with no portrait falls back to initials.
+- **Match systems audit (Dec 9):** fountains heal their team fast and burn enemies; health bars over every hero, minion,
+  tower, nexus and camp (grey = can't be damaged yet); towers fall outer → inner, defend a teammate being attacked, and
+  hit minions 2x; VICTORY/DEFEAT screen; HUD HP/MP bars and cooldown sweeps actually move now (they had no sprite);
+  round ability buttons with seconds left and the ability's name; cooldowns synced to joining players.
+  Fixed: targets tracked by player id (all bots share id 0) in Rot, Oracle, Widow, Kuro, Nana, Nine, Prism; Naught
+  Rewind / Oracle Already Written / Widow yank teleports; Cathedral/Naught/Nine/Oracle cooldown display.
+  **Still open:** abilities only damage heroes (not minions or camps) — basic attacks clear waves for now.
 - **Kit popup on hero select:** tapping a card opens their role, faction, stage, difficulty, playstyle, passive and Q/W/E/R
   with cooldowns (text in `UI/HeroKits.cs`, written from each hero's script) and a neon green LOCK IN. Add an entry there for each new hero.
 - **Sound effects: first 26 clips in** (`Resources/Audio/Sfx`, Dec 9). `HeroSfx` plays each hero's attack, Q/W/E/R, death, heals,

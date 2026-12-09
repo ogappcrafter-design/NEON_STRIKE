@@ -52,6 +52,8 @@ public class JungleCamp : NetworkBehaviour, ITargetable
 
     public override void OnNetworkSpawn()
     {
+        WorldBars.Track(transform, WorldBars.Style.Monster, () => campHP.Value, () => campMaxHP.Value, () => NeonTeam.None,
+                        () => IsSpawned && isAlive.Value);
         if (!IsServer) return;
 
         // Set camp HP based on difficulty

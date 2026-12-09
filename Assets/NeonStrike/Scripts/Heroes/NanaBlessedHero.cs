@@ -230,7 +230,7 @@ BuffType.ArmorBonus, shield / 150f, churchHatDuration);
 // STRIKE immunity for duration
 target.buffManager?.AddBuff("ChurchHat_StrikeImmune",
 BuffType.ArmorBonus, 0f, churchHatDuration);
-hatWearerId.Value = target.OwnerClientId;
+hatWearerId.Value = target.NetworkObjectId;
 StartCoroutine(ReturnHatAfter(churchHatDuration));
 ChurchHatClientRpc(target.GetComponent<NetworkObject>().NetworkObjectId);
 }
@@ -267,7 +267,7 @@ float dmg = (iveSeenWorseDamage + abilityPower * iveSeenWorseAPScaling)
 * GetDamageMultiplier();
 enemy.TakeDamageFrom(this, dmg, DamageType.Magic);
 // Fear — enemies flee away from Nana
-fearTimers[enemy.OwnerClientId] = fearDuration;
+fearTimers[enemy.NetworkObjectId] = fearDuration;
 // Slow applied after fear
 StartCoroutine(ApplyPostFearSlow(enemy));
 }
@@ -287,9 +287,7 @@ foreach (var kvp in fearTimers)
 {
 ulong id = kvp.Key;
 fearTimers[id] -= Time.deltaTime;
-if (!NetworkManager.Singleton.ConnectedClients.TryGetValue(id, out var client))
-{ toRemove.Add(id); continue; }
-BaseHero enemy = client.PlayerObject?.GetComponent<BaseHero>();
+BaseHero enemy = BaseHero.FindHero(id);
 if (enemy == null || enemy.currentHP.Value <= 0f)
 
 { toRemove.Add(id); continue; }
@@ -346,7 +344,7 @@ BuffType.ArmorBonus, 0f, 0.3f);
 }
 else if (IsEnemy(hero))
 {
-inZone.Add(hero.OwnerClientId);
+inZone.Add(hero.NetworkObjectId);
 // Unimpressed disapproval DPS — True damage, bypasses armor
 hero.TakeDamageFrom(this, enemyDPS * Time.deltaTime, DamageType.True);
 }
@@ -446,7 +444,7 @@ public float GetWCooldownRatio() => wCooldown > 0 ? wTimer / wCooldown : 0f;
 public float GetECooldownRatio() => eCooldown > 0 ? eTimer / eCooldown : 0f;
 
 public float GetRCooldownRatio() => rCooldown > 0 ? rTimer / rCooldown : 0f;
-public bool HasHatEquipped() => hatWearerId.Value == OwnerClientId;
+public bool HasHatEquipped() => hatWearerId.Value == NetworkObjectId;
 public ulong GetHatWearerId() => hatWearerId.Value;
 
     // HUD cooldown sweep (0 = ready, 1 = just used)
@@ -461,4 +459,11 @@ public ulong GetHatWearerId() => hatWearerId.Value;
             default: return 0f;
         }
     }
+
+    // HUD: seconds left on each cooldown (0 = ready)
+    public override float GetCooldownSeconds(int slot)
+    {
+        switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
 }

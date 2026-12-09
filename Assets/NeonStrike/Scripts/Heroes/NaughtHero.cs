@@ -240,7 +240,7 @@ var hits = Physics.OverlapSphere(transform.position, 2.2f);
 foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 e.TakeDamageFrom(this, D(damage));
 e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Stun, stunDuration, 0f, OwnerClientId);
@@ -254,7 +254,7 @@ var hits = Physics.OverlapSphere(transform.position, searchRadius);
 foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 
 if (e == exclude) continue;
 return e;
@@ -291,7 +291,7 @@ var cc = GetComponent<CharacterController>();
 if (cc != null)
 {
 cc.enabled = false;
-transform.position = destination;
+TeleportTo(destination);
 cc.enabled = true;
 }
 // Impact — damage enemies at destination
@@ -299,7 +299,7 @@ var hits = Physics.OverlapSphere(destination, impactR);
 foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 e.TakeDamageFrom(this, D(impactDmg));
 e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Slow, 1f, 0.4f, OwnerClientId);
@@ -347,7 +347,7 @@ var hits = Physics.OverlapSphere(center, radius);
 foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 // Damage
 e.TakeDamageFrom(this, dps * Time.deltaTime);
 // Frozen cooldowns — flag on StatusEffectSystem
@@ -487,4 +487,17 @@ public float GetRCooldownPercent() => rTimer > 0 ? rTimer / (data != null ? data
 public bool IsSpaceActive() => spaceActive.Value;
 public int GetStutterCharges() => stutterCharges.Value;
 public bool IsFlickering() => stutterFlickerActive;
+
+    // HUD cooldown sweep (0 = ready, 1 = just used)
+    public override float GetCooldownRatio(int slot)
+    {
+        switch (slot) { case 0: return GetQCooldownPercent(); case 1: return GetWCooldownPercent(); case 2: return GetECooldownPercent(); case 3: return GetRCooldownPercent(); default: return 0f; }
+    }
+
+    // HUD: seconds left on each cooldown (0 = ready)
+    public override float GetCooldownSeconds(int slot)
+    {
+        switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
 }

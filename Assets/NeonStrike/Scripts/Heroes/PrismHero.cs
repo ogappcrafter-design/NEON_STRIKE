@@ -237,8 +237,8 @@ foreach (var col in hits)
 {
 BaseHero enemy = col.GetComponent<BaseHero>();
 if (enemy == null || !IsEnemy(enemy)) continue;
-if (alreadyHit.Contains(enemy.OwnerClientId)) continue;
-alreadyHit.Add(enemy.OwnerClientId);
+if (alreadyHit.Contains(enemy.NetworkObjectId)) continue;
+alreadyHit.Add(enemy.NetworkObjectId);
 float dmg = (lanceDamage + abilityPower * lanceAPScaling)
 * GetPrismDamageMultiplier(enemy);
 enemy.TakeDamageFrom(this, dmg, DamageType.Magic);
@@ -453,7 +453,7 @@ private void FindHerBeamClientRpc(ulong targetNetId, bool isWidowEight)
 
 private void WidowRivalryClientRpc()
 {
-if (NetworkManager.Singleton.LocalClientId != OwnerClientId) return;
+if (isBot || NetworkManager.Singleton.LocalClientId != OwnerClientId) return;   // only the real player sees it
 HUDManager hud = FindObjectOfType<HUDManager>();
 // Subtle notification — no fanfare, no announcement
 // Just a quiet certainty. She knows she's here.
@@ -499,4 +499,11 @@ public float GetCurrentAPBonus() => abilityPower / prismBaseAP - 1f;
             default: return 0f;
         }
     }
+
+    // HUD: seconds left on each cooldown (0 = ready)
+    public override float GetCooldownSeconds(int slot)
+    {
+        switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
 }

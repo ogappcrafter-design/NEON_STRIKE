@@ -263,7 +263,7 @@ enemy.TakeDamageFrom(this, damage, DamageType.Magic);
 enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Burn, poisonDuration, poisonDPS, OwnerClientId);
 // Track for kill bonus
-poisonedTargets.Add(enemy.OwnerClientId);
+poisonedTargets.Add(enemy.NetworkObjectId);
 StartCoroutine(TrackPoisonKill(enemy));
 yield break; // Hit something — stop projectile
 }
@@ -279,13 +279,13 @@ if (enemy == null || enemy.currentHP.Value <= 0f)
 {
 // Enemy died — award team bonus Neon
 AwardTeamPoisonKillNeon();
-poisonedTargets.Remove(enemy != null ? enemy.OwnerClientId : 0);
+if (enemy != null) poisonedTargets.Remove(enemy.NetworkObjectId);
 yield break;
 }
 elapsed += 0.5f;
 yield return new WaitForSeconds(0.5f);
 }
-if (enemy != null) poisonedTargets.Remove(enemy.OwnerClientId);
+if (enemy != null) poisonedTargets.Remove(enemy.NetworkObjectId);
 }
 private void AwardTeamPoisonKillNeon()
 
@@ -492,4 +492,11 @@ public int GetDashesRemaining() => Mathf.Max(0, 5 - dashesUsed);
             default: return 0f;
         }
     }
+
+    // HUD: seconds left on each cooldown (0 = ready)
+    public override float GetCooldownSeconds(int slot)
+    {
+        switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
 }

@@ -38,6 +38,7 @@ public class Minion : NetworkBehaviour, ITargetable
     public Color stripTint        = new Color(1f, 0.18f, 0.6f);
 
     public NetworkVariable<float> health  = new NetworkVariable<float>(450f);
+    public NetworkVariable<float> healthMax = new NetworkVariable<float>(450f);
     public NetworkVariable<int>   teamNet = new NetworkVariable<int>(0);
 
     private NavMeshAgent agent;
@@ -47,6 +48,7 @@ public class Minion : NetworkBehaviour, ITargetable
     private float        nextAttack;
     private float        retargetTimer;
     private BaseHero     lastHeroHit;
+    private bool         chasing;
 
     // ── ITargetable ──────────────────────────────────────────────────────────
     public NeonTeam   TargetTeam      => (NeonTeam)teamNet.Value;
@@ -62,11 +64,14 @@ public class Minion : NetworkBehaviour, ITargetable
         teamNet.Value = (int)team;
         waypoints     = laneWaypoints;
         health.Value  = maxHealth + hpBonus;
+        healthMax.Value = health.Value;
         attackDamage += damageBonus;
     }
 
     public override void OnNetworkSpawn()
     {
+        WorldBars.Track(transform, WorldBars.Style.Minion, () => health.Value, () => healthMax.Value, () => TargetTeam,
+                        () => IsSpawned && health.Value > 0f);
         ApplyTint();
         teamNet.OnValueChanged += (a, b) => ApplyTint();
         if (!IsServer) { if (agent != null) agent.enabled = false; return; }
@@ -96,6 +101,7 @@ public class Minion : NetworkBehaviour, ITargetable
 
         if (target != null)
         {
+            chasing = true;
             float dist = Vector3.Distance(transform.position, target.TargetTransform.position);
             if (dist > attackRange)
             {
@@ -120,7 +126,13 @@ public class Minion : NetworkBehaviour, ITargetable
         else
         {
             agent.isStopped = false;
-            if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.5f) { waypointIndex++; MoveToWaypoint(); }
+            if (chasing) { chasing = false; MoveToWaypoint(); }            // fight's over: back to the lane, same waypoint
+            // Next waypoint once this one is reached (by distance, so a detour never skips one)
+            if (waypoints != null && waypointIndex < waypoints.Length && waypoints[waypointIndex] != null)
+            {
+                Vector3 d = waypoints[waypointIndex].position - transform.position; d.y = 0f;
+                if (d.sqrMagnitude < 2.5f * 2.5f && waypointIndex < waypoints.Length - 1) { waypointIndex++; MoveToWaypoint(); }
+            }
         }
     }
 
@@ -138,6 +150,7 @@ public class Minion : NetworkBehaviour, ITargetable
     {
         if (!IsServer) return;
         health.Value += hp;
+        healthMax.Value += hp;
         attackDamage += dmg;
     }
 

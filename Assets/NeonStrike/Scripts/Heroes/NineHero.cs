@@ -210,7 +210,7 @@ BaseHero firstHit = null;
 foreach (var c in primaryHits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 e.TakeDamageFrom(this, D(baseDmg * dmgMult));
 if (maxStacks)
 e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
@@ -227,7 +227,7 @@ var nearby = Physics.OverlapSphere(target, searchR);
 foreach (var c in nearby)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e) || e == firstHit) continue;
+if (e == null || !IsEnemy(e) || e == firstHit) continue;
 chainCandidates.Add(e);
 }
 // Shuffle — Nine doesn't fully control where luck goes
@@ -275,7 +275,7 @@ var hits = Physics.OverlapSphere(target, 1.5f);
 foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
+if (e == null || !IsEnemy(e)) continue;
 float baseDmg = data != null ? data.diceDamage : 50f;
 e.TakeDamageFrom(this, D(baseDmg));
 switch (outcome)
@@ -380,9 +380,9 @@ var hits = Physics.OverlapSphere(transform.position, 1.5f);
 foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
-if (e == null || IsAlly(e)) continue;
-if (hit.Contains(e.OwnerClientId)) continue;
-hit.Add(e.OwnerClientId);
+if (e == null || !IsEnemy(e)) continue;
+if (hit.Contains(e.NetworkObjectId)) continue;
+hit.Add(e.NetworkObjectId);
 e.TakeDamageFrom(this, D(dmg));
 // Perfect dash stuns briefly
 if (perfect)
@@ -512,5 +512,17 @@ public float GetRCooldownPercent() => rTimer > 0 ? rTimer / (data != null ? data
 public int GetLuckyStacks() => luckyStacks.Value;
 public bool IsElevenYearsActive() => elevenYearsActive.Value;
 public bool IsFatherOnTeam() => fatherOnTeam.Value;
-}
 
+    // HUD cooldown sweep (0 = ready, 1 = just used)
+    public override float GetCooldownRatio(int slot)
+    {
+        switch (slot) { case 0: return GetQCooldownPercent(); case 1: return GetWCooldownPercent(); case 2: return GetECooldownPercent(); case 3: return GetRCooldownPercent(); default: return 0f; }
+    }
+
+    // HUD: seconds left on each cooldown (0 = ready)
+    public override float GetCooldownSeconds(int slot)
+    {
+        switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
+}

@@ -148,7 +148,7 @@ if (h != null && h.GetType().Name == nameof(PrismHero) && IsEnemy(h))
 
 {
 prismIsEnemy = true;
-prismClientId = h.OwnerClientId;
+prismClientId = h.NetworkObjectId;
 PrismRivalryClientRpc();
 break;
 }
@@ -202,10 +202,10 @@ if (ses.isCharmed.Value) debuffCount++;
 if (ses.totalSlowAmount.Value > 0) debuffCount++;
 }
 // Venom stacks as debuffs
-if (venomStacks.ContainsKey(target.OwnerClientId))
-debuffCount += Mathf.Min(venomStacks[target.OwnerClientId], 3); // cap at 3 bonus
+if (venomStacks.ContainsKey(target.NetworkObjectId))
+debuffCount += Mathf.Min(venomStacks[target.NetworkObjectId], 3); // cap at 3 bonus
 // Prism rivalry: +1 extra stack when Prism is target
-if (prismIsEnemy && target.OwnerClientId == prismClientId)
+if (prismIsEnemy && target.NetworkObjectId == prismClientId)
 debuffCount += (int)prismExtraStack;
 float clarityMult = 1f + (debuffCount * damagePerDebuff);
 return GetDamageMultiplier() * (isDeployed.Value ? 1f + deployDamageBonus : 1f)
@@ -253,7 +253,7 @@ yield return new WaitForSeconds(0.08f); // rapid-fire cadence
 }
 private void AddVenomStack(BaseHero target)
 {
-ulong id = target.OwnerClientId;
+ulong id = target.NetworkObjectId;
 if (!venomStacks.ContainsKey(id)) venomStacks[id] = 0;
 venomStacks[id]++;
 venomTimers[id] = VENOM_DURATION;
@@ -300,7 +300,7 @@ wTimer = wCooldown;
 currentMP.Value -= 55f;
 var tether = new TetherData
 {
-targetClientId = target.OwnerClientId,
+targetClientId = target.NetworkObjectId,
 originPosition = target.transform.position,
 expiry = Time.time + tetherDuration,
 triggered = false
@@ -319,15 +319,13 @@ if (Time.time > tether.expiry || tether.triggered)
 activeTethers.RemoveAt(i);
 continue;
 }
-if (!NetworkManager.Singleton.ConnectedClients.TryGetValue(
-tether.targetClientId, out var client)) continue;
-BaseHero enemy = client.PlayerObject?.GetComponent<BaseHero>();
+BaseHero enemy = BaseHero.FindHero(tether.targetClientId);
 if (enemy == null) continue;
 float dist = Vector3.Distance(enemy.transform.position, tether.originPosition);
 if (dist >= tetherBreakDistance)
 {
 // YANK — pull back to origin
-enemy.transform.position = tether.originPosition;
+enemy.TeleportTo(tether.originPosition);
 float dmg = (yankDamage + abilityPower * yankAPScaling)
 * GetFullClarityMultiplier(enemy);
 enemy.TakeDamageFrom(this, dmg, DamageType.Magic);
@@ -412,8 +410,8 @@ foreach (var col in hits)
 {
 BaseHero enemy = col.GetComponent<BaseHero>();
 if (enemy == null || !IsEnemy(enemy)) continue;
-if (deployWebbed.Contains(enemy.OwnerClientId)) continue;
-deployWebbed.Add(enemy.OwnerClientId);
+if (deployWebbed.Contains(enemy.NetworkObjectId)) continue;
+deployWebbed.Add(enemy.NetworkObjectId);
 enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
 StatusEffectType.Root, deployWebDuration, 0f, OwnerClientId);
 AutoWebClientRpc(enemy.GetComponent<NetworkObject>().NetworkObjectId);
@@ -456,7 +454,7 @@ private void DeployClientRpc(bool deploying)
 [ClientRpc]
 private void PrismRivalryClientRpc()
 {
-if (NetworkManager.Singleton.LocalClientId != OwnerClientId) return;
+if (isBot || NetworkManager.Singleton.LocalClientId != OwnerClientId) return;   // only the real player sees it
 HUDManager hud = FindObjectOfType<HUDManager>();
 // Widow Eight knows Prism is here.
 // She knew before the match started.
@@ -520,4 +518,11 @@ public int GetVenomStacks(ulong id) => venomStacks.ContainsKey(id) ? venomStacks
             default: return 0f;
         }
     }
+
+    // HUD: seconds left on each cooldown (0 = ready)
+    public override float GetCooldownSeconds(int slot)
+    {
+        switch (slot) { case 0: return Mathf.Max(0f, qTimer); case 1: return Mathf.Max(0f, wTimer); case 2: return Mathf.Max(0f, eTimer); case 3: return Mathf.Max(0f, rTimer); default: return 0f; }
+    }
+
 }

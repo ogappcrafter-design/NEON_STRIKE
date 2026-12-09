@@ -44,6 +44,8 @@ public class NexusCore : NetworkBehaviour, ITargetable
     public override void OnNetworkSpawn()
     {
         isDestroyed.OnValueChanged += OnNexusDestroyedChanged;
+        WorldBars.Track(transform, WorldBars.Style.Nexus, () => currentHP.Value, () => maxHP.Value, () => owningTeam,
+                        () => IsSpawned && !isDestroyed.Value, () => !isVulnerable.Value);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
