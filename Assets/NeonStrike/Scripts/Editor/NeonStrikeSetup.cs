@@ -301,6 +301,7 @@ public static class NeonStrikeSetup
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         hideAfterBake.Clear();
         propMats.Clear();
+        InitWallPool();
 
         // Lighting — dark city, neon does the work
         RenderSettings.ambientLight = new Color(0.12f, 0.12f, 0.2f);
@@ -312,7 +313,20 @@ public static class NeonStrikeSetup
         var world = new GameObject("WORLD").transform;
         var ground = Block("Ground", world, new Vector3(0, -0.5f, 0), new Vector3(130, 1, 130), mats.ground, navStatic: true);
         // Kayla's painted map is the floor: 120 x 120 m, top of the image = +Z = Architecture side
-        var paintTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/NeonStrike/Art/Map/the_strip_ground.jpg");
+        const string paintPath = "Assets/NeonStrike/Art/Map/the_strip_ground.jpg";
+        // The camera looks at the floor at a slant: trilinear + 8x anisotropic keeps the painting crisp instead of
+        // smearing it, and a 4096 cap means a bigger painting dropped in later isn't shrunk back down.
+        if (AssetImporter.GetAtPath(paintPath) is TextureImporter paintImp &&
+            (paintImp.anisoLevel < 8 || paintImp.filterMode != FilterMode.Trilinear || paintImp.maxTextureSize < 4096 ||
+             paintImp.textureCompression != TextureImporterCompression.CompressedHQ))
+        {
+            paintImp.anisoLevel = 8;
+            paintImp.filterMode = FilterMode.Trilinear;
+            paintImp.maxTextureSize = 4096;
+            paintImp.textureCompression = TextureImporterCompression.CompressedHQ;
+            paintImp.SaveAndReimport();
+        }
+        var paintTex = AssetDatabase.LoadAssetAtPath<Texture2D>(paintPath);
         if (paintTex != null)
         {
             var paintMat = new Material(Shader.Find("Unlit/Texture")) { name = "TheStripGround", mainTexture = paintTex };
@@ -345,10 +359,11 @@ public static class NeonStrikeSetup
             DrawLane("Lane_Bot (The Strip Floor)", world, bot, 10f, mats.lane);
         }
 
-        // Jungle walls — break sightlines between lanes. Each half of the map gets its own team's crystals:
+        // Jungle walls — break sightlines inside the jungles. Each half of the map gets its own team's crystals:
         // purple on the Strip half (lower-left), blue on the Architecture half (upper-right). The two walls
-        // sitting on the centre line take the colour painted under them.
+        // sitting on the centre line take the colour painted under them. (Lane and border walls: ArenaWalls.)
         var walls = new GameObject("Jungle Walls").transform; walls.SetParent(world);
+        var jungleDir = new Vector2(0.7071f, -0.7071f);   // same 45° turn these walls always had
         var wallSpots = new (Vector3 pos, NeonTeam side)[]
         {
             (new Vector3(-22, 0, 10),  NeonTeam.TheStrip),     (new Vector3(-10, 0, 22), NeonTeam.Architecture),
@@ -357,16 +372,8 @@ public static class NeonStrikeSetup
             (new Vector3(16, 0, 30),   NeonTeam.Architecture), (new Vector3(30, 0, 16),  NeonTeam.Architecture),
             (new Vector3(-16, 0, -30), NeonTeam.TheStrip),     (new Vector3(-30, 0, -16), NeonTeam.TheStrip),
         };
-        for (int i = 0; i < wallSpots.Length; i++)
-        {
-            var (p, side) = wallSpots[i];
-            bool strip = side == NeonTeam.TheStrip;
-            var wall = Block(strip ? "Wall (Strip)" : "Wall (Architecture)", walls, p + Vector3.up * 1.5f, new Vector3(8, 3, 3),
-                             mats.wall, rotY: 45, navStatic: true, carve: true);
-            // every other wall is turned around so the same crystal cluster doesn't read as copy-paste
-            var art = AttachProp(wall, strip ? "WallStrip" : "WallArchitecture", yaw: i % 2 == 0 ? 0f : 180f);
-            if (art != null) GameObjectUtility.SetStaticEditorFlags(art, StaticEditorFlags.BatchingStatic);
-        }
+        foreach (var spot in wallSpots)
+            WallPiece(walls, spot.pos, jungleDir, spot.side == NeonTeam.TheStrip, mats.wall);
 
         // The Channel — follows the rainbow river in the painting (traced from the image, metres)
         var channelPath = new[] { new Vector3(-11,0,-33), new Vector3(3,0,-31), new Vector3(11,0,-29), new Vector3(15,0,-24),
@@ -455,6 +462,9 @@ public static class NeonStrikeSetup
         var nanaB = Zone<NanaBlock>("NANA'S BLOCK (east)", obj, new Vector3(-14, 0, 26), 5f, mats.glow);
         nanaA.siblingBlock = nanaB; nanaB.siblingBlock = nanaA;
         Zone<SupplyDrop>("SUPPLY DROP", obj, new Vector3(4, 0, -10), 3f, mats.glow);
+
+        // Rock walls along every lane and around the map edge (needs the objectives above to keep clear of)
+        ArenaWalls(world, mats.wall, top, mid, bot, channelPath, obj);
 
         // Neon accent lights at each base
         PointLight("Strip Neon", world, StripNexus + Vector3.up * 6, Pink, 40);
@@ -609,19 +619,8 @@ public static class NeonStrikeSetup
     static GameObject AttachProp(GameObject host, string slot, float yaw = 0f)
     {
         string dir = $"{MapArtDir}/{slot}";
-        var mesh = AssetDatabase.LoadAllAssetsAtPath(PropObjPath(slot)).OfType<Mesh>()
-                                .OrderByDescending(x => x.vertexCount).FirstOrDefault();
+        var mesh = PropMesh(slot, out float fix);
         if (mesh == null) return null;
-
-        // Size check against the converter's numbers, in case the importer applied a unit scale
-        float fix = 1f;
-        var infoAsset = AssetDatabase.LoadAssetAtPath<TextAsset>($"{dir}/{slot}.json");
-        if (infoAsset != null)
-        {
-            var info = JsonUtility.FromJson<PropInfo>(infoAsset.text);
-            if (info?.size != null && info.size.Length == 3 && info.size[0] > 0f && mesh.bounds.size.x > 0.0001f)
-                fix = info.size[0] / mesh.bounds.size.x;
-        }
 
         var go = new GameObject(slot + " (art)");
         go.transform.SetParent(host.transform, false);
@@ -644,7 +643,7 @@ public static class NeonStrikeSetup
     static Material PropMaterial(string dir, string slot)
     {
         if (propMats.TryGetValue(slot, out var cached) && cached != null) return cached;
-        var mat = new Material(Shader.Find("Standard")) { name = slot };
+        var mat = new Material(Shader.Find("Standard")) { name = slot, enableInstancing = true };
         var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{slot}.jpg");
         if (tex != null) mat.mainTexture = tex;
         mat.SetFloat("_Metallic", 0f);
@@ -677,6 +676,193 @@ public static class NeonStrikeSetup
         AssetDatabase.CreateAsset(mat, matPath);
         propMats[slot] = mat;
         return mat;
+    }
+
+    /// <summary>The slot's mesh (largest one in the OBJ), plus the scale that undoes any unit scale the importer
+    /// applied (checked against the converter's size in the .json). Null when no art is in the slot.</summary>
+    static Mesh PropMesh(string slot, out float fix)
+    {
+        fix = 1f;
+        var mesh = AssetDatabase.LoadAllAssetsAtPath(PropObjPath(slot)).OfType<Mesh>()
+                                .OrderByDescending(x => x.vertexCount).FirstOrDefault();
+        if (mesh == null) return null;
+        var infoAsset = AssetDatabase.LoadAssetAtPath<TextAsset>($"{MapArtDir}/{slot}/{slot}.json");
+        if (infoAsset != null)
+        {
+            var info = JsonUtility.FromJson<PropInfo>(infoAsset.text);
+            if (info?.size != null && info.size.Length == 3 && info.size[0] > 0f && mesh.bounds.size.x > 0.0001f)
+                fix = info.size[0] / mesh.bounds.size.x;
+        }
+        return mesh;
+    }
+
+    /// <summary>Stands the slot's model on the floor at <paramref name="pos"/>, turned <paramref name="yaw"/> degrees.
+    /// <paramref name="parent"/> must be unscaled. Returns null when the slot has no art.
+    /// <paramref name="staticBatch"/> false = leave it to GPU instancing (right for the 100+ repeated wall rocks:
+    /// static batching would copy every rock's mesh into memory again).</summary>
+    static GameObject PlaceProp(string slot, Transform parent, Vector3 pos, float yaw, float scale = 1f, bool staticBatch = true)
+    {
+        var mesh = PropMesh(slot, out float fix);
+        if (mesh == null) return null;
+        var go = new GameObject(slot + " (art)");
+        go.transform.SetParent(parent, false);
+        go.transform.position = new Vector3(pos.x, 0f, pos.z);
+        go.transform.rotation = Quaternion.Euler(0, yaw, 0);
+        go.transform.localScale = Vector3.one * (fix * scale);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        go.AddComponent<MeshRenderer>().sharedMaterial = PropMaterial($"{MapArtDir}/{slot}", slot);
+        if (staticBatch) GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
+        return go;
+    }
+
+    // ── rock walls ─────────────────────────────────────────────────────────────
+    // Every wall is a row of crystal-rock pieces set side by side: purple on the Strip half (x + z < 0), blue on
+    // the Architecture half. Each piece is picked at random from that team's variants — WallStrip, WallStrip2 …
+    // WallStrip9 and WallArchitecture, WallArchitecture2 … — then flipped, nudged and resized a touch so a row
+    // never reads as copy-paste. Drop a new variant in Models/Map/WallStrip2/ (etc.) and it joins the mix on the
+    // next build. The seed is fixed, so the same art always builds the same map.
+
+    const float WallStep    = 6.5f;   // metres between piece centres; pieces are ~9 m long, so neighbours overlap
+    const float WallDepth   = 3f;     // collider thickness
+    const float WallHeight  = 3f;
+    const float BorderEdge  = 61.5f;  // centre line of the border wall, just outside the 120 m painting
+    const float BaseClear   = 16f;    // no lane walls this close to a nexus: the base stays open
+    const float ChannelClear = 11f;   // ...or this close to The Channel's centre line (the river is ~14 m wide)
+
+    static System.Random wallRng;
+    static List<string> stripWalls, archWalls;
+
+    static void InitWallPool()
+    {
+        wallRng = new System.Random(8128);
+        stripWalls = WallVariants("WallStrip");
+        archWalls = WallVariants("WallArchitecture");
+    }
+
+    static List<string> WallVariants(string baseSlot)
+    {
+        var list = new List<string>();
+        for (int i = 1; i <= 9; i++)
+        {
+            string slot = i == 1 ? baseSlot : baseSlot + i;
+            if (PropExists(slot)) list.Add(slot);
+        }
+        return list;
+    }
+
+    /// <summary>One solid wall piece at <paramref name="pos"/> with its long side along <paramref name="dir"/> (x, z).
+    /// The collider matches the rock's length, so a gap you can see is a gap you can walk through.</summary>
+    static void WallPiece(Transform parent, Vector3 pos, Vector2 dir, bool strip, Material m)
+    {
+        float yaw = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg;   // turns local +X onto dir
+        var pool = strip ? stripWalls : archWalls;
+        string slot = pool != null && pool.Count > 0 ? pool[wallRng.Next(pool.Count)] : null;
+        float flip = wallRng.Next(2) * 180f;
+        float jitter = (float)(wallRng.NextDouble() * 12.0 - 6.0);
+        float scale = 0.9f + (float)wallRng.NextDouble() * 0.2f;
+
+        float length = 8f;
+        if (slot != null)
+        {
+            var mesh = PropMesh(slot, out float fix);
+            if (mesh != null) length = mesh.bounds.size.x * fix * scale;
+        }
+        var solid = Block(strip ? "Wall (Strip)" : "Wall (Architecture)", parent, pos + Vector3.up * (WallHeight * 0.5f),
+                          new Vector3(length, WallHeight, WallDepth), m, rotY: yaw, navStatic: true, carve: true);
+        if (slot == null) return;   // no art yet: the greybox block stays visible
+        if (PlaceProp(slot, parent, pos, yaw + flip + jitter, scale, staticBatch: false) != null)
+            hideAfterBake.Add(solid.GetComponent<Renderer>());
+    }
+
+    static void ArenaWalls(Transform world, Material m, Vector3[] top, Vector3[] mid, Vector3[] bot,
+                           Vector3[] channelPath, Transform objectives)
+    {
+        var root = new GameObject("ARENA WALLS").transform; root.SetParent(world);
+
+        // Keep walls off every objective (zones, landmarks, camps, Cathedral, supply drop) with walking room around it
+        var keepClear = new List<(Vector3 p, float r)>();
+        foreach (Transform t in objectives)
+            keepClear.Add((t.position, Mathf.Max(t.lossyScale.x, t.lossyScale.z) * 0.5f + 3.5f));
+        keepClear.Add((StripNexus, BaseClear));
+        keepClear.Add((ArchNexus, BaseClear));
+
+        // 1) Border all the way round
+        var border = new GameObject("Border").transform; border.SetParent(root);
+        float e = BorderEdge;
+        var ring = new[] { new Vector3(-e, 0, -e), new Vector3(e, 0, -e), new Vector3(e, 0, e), new Vector3(-e, 0, e) };
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 a = ring[i], b = ring[(i + 1) % 4];
+            int n = Mathf.Max(1, Mathf.RoundToInt(Vector3.Distance(a, b) / WallStep));
+            var d = new Vector2(b.x - a.x, b.z - a.z).normalized;
+            for (int k = 0; k < n; k++)
+            {
+                Vector3 p = Vector3.Lerp(a, b, (k + 0.5f) / n);
+                WallPiece(border, p, d, p.x + p.z < 0f, m);
+            }
+        }
+
+        // 2) Lanes: the jungle side of the outer lanes (the border closes their outer side), both sides of mid.
+        //    Every 4th piece is left out as a jungle entrance.
+        var lanes = new GameObject("Lane Walls").transform; lanes.SetParent(root);
+        LaneWall(lanes, top, 9f,  +1, 0, m, keepClear, channelPath);
+        LaneWall(lanes, mid, 7f,  +1, 0, m, keepClear, channelPath);
+        LaneWall(lanes, mid, 7f,  -1, 2, m, keepClear, channelPath);
+        LaneWall(lanes, bot, 10f, -1, 0, m, keepClear, channelPath);
+    }
+
+    /// <summary>A row of wall pieces running beside a lane. <paramref name="side"/> +1 = right of the walking
+    /// direction, -1 = left. Corners are mitred so the two legs of an outer lane meet cleanly.</summary>
+    static void LaneWall(Transform parent, Vector3[] lane, float width, int side, int phase, Material m,
+                         List<(Vector3 p, float r)> keepClear, Vector3[] channelPath)
+    {
+        float off = width * 0.5f + 2.5f;   // wall's inner face sits 1 m outside the lane's edge (clears the towers)
+        int count = lane.Length;
+        var right = new Vector3[count - 1];
+        for (int i = 0; i < count - 1; i++)
+        {
+            Vector3 d = (lane[i + 1] - lane[i]).normalized;
+            right[i] = new Vector3(d.z, 0, -d.x);
+        }
+        var line = new Vector3[count];
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 n;
+            if (i == 0) n = right[0];
+            else if (i == count - 1) n = right[count - 2];
+            else n = (right[i - 1] + right[i]) / (1f + Vector3.Dot(right[i - 1], right[i]));   // mitre
+            line[i] = lane[i] + n * (off * side);
+        }
+
+        int piece = 0;
+        for (int i = 0; i < count - 1; i++)
+        {
+            Vector3 a = line[i], b = line[i + 1];
+            int n = Mathf.Max(1, Mathf.RoundToInt(Vector3.Distance(a, b) / WallStep));
+            var d = new Vector2(b.x - a.x, b.z - a.z).normalized;
+            for (int k = 0; k < n; k++, piece++)
+            {
+                if ((piece + phase) % 4 == 3) continue;   // jungle entrance
+                Vector3 p = Vector3.Lerp(a, b, (k + 0.5f) / n);
+                if (keepClear.Any(c => (new Vector2(p.x - c.p.x, p.z - c.p.z)).magnitude < c.r)) continue;
+                if (DistanceToPath(p, channelPath) < ChannelClear) continue;
+                WallPiece(parent, p, d, p.x + p.z < 0f, m);
+            }
+        }
+    }
+
+    static float DistanceToPath(Vector3 p, Vector3[] path)
+    {
+        float best = float.MaxValue;
+        var q = new Vector2(p.x, p.z);
+        for (int i = 0; i < path.Length - 1; i++)
+        {
+            var a = new Vector2(path[i].x, path[i].z);
+            var ab = new Vector2(path[i + 1].x, path[i + 1].z) - a;
+            float t = Mathf.Clamp01(Vector2.Dot(q - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
+            best = Mathf.Min(best, (q - (a + ab * t)).magnitude);
+        }
+        return best;
     }
 
     static void Towers(LaneID lane, Vector3[] path, NeonTeam team, Transform parent, Material m)
