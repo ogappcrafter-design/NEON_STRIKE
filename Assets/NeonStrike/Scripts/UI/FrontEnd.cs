@@ -73,6 +73,16 @@ public class FrontEnd : MonoBehaviour
     TMP_Text heroBigName, heroModeLabel, heroBlurb;
     Image heroBigCard, heroBigArt;
     Coroutine bigArtFade;
+    readonly List<TMP_Text> lockLabels = new List<TMP_Text>();
+
+    // Kit popup (opens when a hero card is tapped)
+    CanvasGroup kitRoot;
+    RectTransform kitPanel;
+    Image kitArt;
+    TMP_Text kitName, kitTagline, kitMeta, kitDifficulty, kitPlaystyle;
+    readonly TMP_Text[] kitKey = new TMP_Text[5], kitAbilityName = new TMP_Text[5], kitCooldown = new TMP_Text[5], kitDesc = new TMP_Text[5];
+    readonly Image[] kitBadge = new Image[5];
+    Coroutine kitAnim;
     Button lockInButton;
     bool browseOnly;
     int heroIndex;
@@ -463,11 +473,8 @@ public class FrontEnd : MonoBehaviour
         heroBlurb = Txt(blurbRt, "", 26, new Color(1, 1, 1, 0.82f), false);
         heroBlurb.enableAutoSizing = true; heroBlurb.fontSizeMin = 15; heroBlurb.fontSizeMax = 26;
 
-        lockInButton = MakeButton(R("LockIn", card, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 90), new Vector2(440, 110)), () => LockIn());
-        var lockRt = lockInButton.GetComponent<RectTransform>();
-        Frame(lockRt, Gold, 4);
-        Img(R("Fill", lockRt, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-8, -8)), whiteSprite, new Color(0.12f, 0.09f, 0.02f, 0.95f)).raycastTarget = false;
-        Txt(lockRt, "LOCK IN", 50, Gold, true).characterSpacing = 8;
+        MakeButton(card, () => ShowKit(heroIndex));                       // tap the big card to see the full kit
+        lockInButton = NeonLockButton(R("LockIn", card, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 90), new Vector2(400, 100)), 46);
 
         // Right: scrolling grid
         var area = R("GridArea", page, new Vector2(0, 0), new Vector2(1, 1), new Vector2(340, -60), new Vector2(-760, -260));
@@ -534,9 +541,204 @@ public class FrontEnd : MonoBehaviour
             Frame(tile, new Color(1, 1, 1, 0.14f), 1);                  // thin edge on every card
             var frame = Frame(tile, Cyan, 4);                            // bright edge on the selected one
             tileFrames.Add(frame);
-            MakeButton(tile, () => SelectHero(idx));
+            MakeButton(tile, () => { SelectHero(idx); ShowKit(idx); });
         }
         SelectHero(Mathf.Clamp(heroIndex, 0, Mathf.Max(0, HeroCount() - 1)));
+        BuildKitPopup(page);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  KIT POPUP — everything about a hero before you take them in
+    // ─────────────────────────────────────────────────────────────────────────
+    Button NeonLockButton(RectTransform rt, float fontSize)
+    {
+        // Soft glow behind, solid neon green face, black label: impossible to miss, not shouting
+        Img(rt, whiteSprite, new Color(0, 0, 0, 0));                       // invisible: just catches the tap
+        var glow = R("Glow", rt, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(22, 22));
+        Img(glow, whiteSprite, new Color(Acid.r, Acid.g, Acid.b, 0.22f)).raycastTarget = false;
+        Img(R("Face", rt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), whiteSprite, Acid).raycastTarget = false;
+        var label = Txt(rt, "LOCK IN", fontSize, new Color(0.02f, 0.06f, 0.02f, 1f), true);
+        label.characterSpacing = 10;
+        lockLabels.Add(label);
+        return MakeButton(rt, () => LockIn());
+    }
+
+    void BuildKitPopup(RectTransform page)
+    {
+        var root = R("KitPopup", page, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        kitRoot = root.gameObject.AddComponent<CanvasGroup>();
+
+        // Dim everything behind; tapping outside the panel closes it
+        var dim = R("Dim", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Img(dim, whiteSprite, new Color(0, 0, 0, 0.74f));
+        var dimBtn = dim.gameObject.AddComponent<Button>();
+        dimBtn.transition = Selectable.Transition.None;
+        dimBtn.onClick.AddListener(() => HideKit());
+
+        kitPanel = R("Panel", root, new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.94f), Vector2.zero, Vector2.zero);
+        Img(kitPanel, whiteSprite, new Color(0.025f, 0.025f, 0.06f, 0.98f));
+        Frame(kitPanel, new Color(Cyan.r, Cyan.g, Cyan.b, 0.55f), 2);
+
+        // Left: the hero's art with name and tagline over a dark fade
+        var artCol = R("ArtCol", kitPanel, new Vector2(0, 0), new Vector2(0.3f, 1), Vector2.zero, Vector2.zero);
+        artCol.gameObject.AddComponent<RectMask2D>();
+        var artRt = R("Art", artCol, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        artRt.pivot = new Vector2(0.5f, 1f);
+        kitArt = Img(artRt, whiteSprite, Color.white);
+        kitArt.raycastTarget = false;
+        var fit = artRt.gameObject.AddComponent<AspectRatioFitter>();
+        fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        fit.aspectRatio = 0.75f;
+        var deep = new Color(0.025f, 0.025f, 0.06f, 0.95f);
+        Img(R("Fade", artCol, new Vector2(0, 0.18f), new Vector2(1, 0.5f), Vector2.zero, Vector2.zero), gradSprite, deep).raycastTarget = false;
+        Img(R("Base", artCol, new Vector2(0, 0), new Vector2(1, 0.18f), Vector2.zero, Vector2.zero), whiteSprite, deep).raycastTarget = false;
+        Img(R("Edge", artCol, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-1, 0), new Vector2(2, 0)), whiteSprite, new Color(1, 1, 1, 0.12f)).raycastTarget = false;
+        var nameRt = R("Name", artCol, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(-36, 76));
+        nameRt.pivot = new Vector2(0.5f, 0f); nameRt.anchoredPosition = new Vector2(0, 70);
+        kitName = Txt(nameRt, "", 64, Pink, true);
+        kitName.enableAutoSizing = true; kitName.fontSizeMin = 34; kitName.fontSizeMax = 68;
+        kitName.enableWordWrapping = false; kitName.overflowMode = TextOverflowModes.Ellipsis;
+        var tagRt = R("Tagline", artCol, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(-36, 52));
+        tagRt.pivot = new Vector2(0.5f, 0f); tagRt.anchoredPosition = new Vector2(0, 18);
+        kitTagline = Txt(tagRt, "", 22, new Color(1, 1, 1, 0.78f), false);
+        kitTagline.fontStyle = FontStyles.Italic;
+        kitTagline.enableAutoSizing = true; kitTagline.fontSizeMin = 15; kitTagline.fontSizeMax = 22;
+
+        // Right: role line, playstyle, then passive + Q W E R
+        var info = R("Info", kitPanel, new Vector2(0.3f, 0), new Vector2(1, 1), Vector2.zero, Vector2.zero);
+        info.offsetMin = new Vector2(44, 32); info.offsetMax = new Vector2(-40, -30);
+
+        var metaRt = R("Meta", info, new Vector2(0, 1), new Vector2(0.72f, 1), Vector2.zero, new Vector2(0, 40));
+        metaRt.pivot = new Vector2(0.5f, 1f); metaRt.anchoredPosition = Vector2.zero;
+        kitMeta = Txt(metaRt, "", 24, Cyan, true);
+        kitMeta.alignment = TextAlignmentOptions.Left; kitMeta.characterSpacing = 3;
+        kitMeta.enableAutoSizing = true; kitMeta.fontSizeMin = 15; kitMeta.fontSizeMax = 24;
+        kitMeta.enableWordWrapping = false; kitMeta.overflowMode = TextOverflowModes.Ellipsis;
+
+        var diffRt = R("Difficulty", info, new Vector2(0.72f, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 40));
+        diffRt.pivot = new Vector2(0.5f, 1f); diffRt.anchoredPosition = Vector2.zero;
+        kitDifficulty = Txt(diffRt, "", 21, new Color(1, 1, 1, 0.7f), true);
+        kitDifficulty.alignment = TextAlignmentOptions.Right;
+        kitDifficulty.enableWordWrapping = false;
+
+        var playRt = R("Playstyle", info, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 40));
+        playRt.pivot = new Vector2(0.5f, 1f); playRt.anchoredPosition = new Vector2(0, -44);
+        kitPlaystyle = Txt(playRt, "", 23, new Color(1, 1, 1, 0.88f), false);
+        kitPlaystyle.alignment = TextAlignmentOptions.Left; kitPlaystyle.fontStyle = FontStyles.Italic;
+        kitPlaystyle.enableAutoSizing = true; kitPlaystyle.fontSizeMin = 15; kitPlaystyle.fontSizeMax = 23;
+
+        var rule = R("Rule", info, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 2));
+        rule.pivot = new Vector2(0.5f, 1f); rule.anchoredPosition = new Vector2(0, -94);
+        Img(rule, whiteSprite, new Color(1, 1, 1, 0.12f)).raycastTarget = false;
+
+        // Five evenly spaced rows between the rule and the buttons
+        var list = R("Abilities", info, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        list.offsetMin = new Vector2(0, 118); list.offsetMax = new Vector2(0, -108);
+        for (int i = 0; i < 5; i++)
+        {
+            var row = R("Row" + i, list, new Vector2(0, 1f - (i + 1) / 5f), new Vector2(1, 1f - i / 5f), Vector2.zero, Vector2.zero);
+            row.offsetMin = new Vector2(0, 6); row.offsetMax = new Vector2(0, -6);
+
+            var badge = R("Badge", row, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(60, 60));
+            badge.pivot = new Vector2(0, 1); badge.anchoredPosition = Vector2.zero;
+            kitBadge[i] = Img(badge, whiteSprite, new Color(1, 1, 1, 0.08f));
+            kitBadge[i].raycastTarget = false;
+            Frame(badge, new Color(1, 1, 1, 0.35f), 2);
+            kitKey[i] = Txt(badge, i == 0 ? "P" : "QWER".Substring(i - 1, 1), 32, Color.white, true);
+
+            var head = R("Head", row, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
+            head.pivot = new Vector2(0, 1); head.offsetMin = new Vector2(80, -34); head.offsetMax = new Vector2(0, 0);
+            kitAbilityName[i] = Txt(head, "", 26, Color.white, true);
+            kitAbilityName[i].alignment = TextAlignmentOptions.Left;
+            kitAbilityName[i].enableWordWrapping = false; kitAbilityName[i].overflowMode = TextOverflowModes.Ellipsis;
+            kitAbilityName[i].margin = new Vector4(0, 0, 230, 0);                       // leave room for the cooldown
+            kitCooldown[i] = Txt(head, "", 19, Gold, true);
+            kitCooldown[i].alignment = TextAlignmentOptions.Right; kitCooldown[i].characterSpacing = 3;
+            kitCooldown[i].enableWordWrapping = false;
+
+            var desc = R("Desc", row, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            desc.offsetMin = new Vector2(80, 0); desc.offsetMax = new Vector2(0, -38);
+            kitDesc[i] = Txt(desc, "", 21, new Color(1, 1, 1, 0.8f), false);
+            kitDesc[i].alignment = TextAlignmentOptions.TopLeft;
+            kitDesc[i].enableAutoSizing = true; kitDesc[i].fontSizeMin = 14; kitDesc[i].fontSizeMax = 21;
+            kitDesc[i].lineSpacing = -6;
+        }
+
+        // Bottom right: BACK and the neon green LOCK IN
+        var lockRt = R("LockIn", info, new Vector2(1, 0), new Vector2(1, 0), Vector2.zero, new Vector2(380, 88));
+        lockRt.pivot = new Vector2(1, 0); lockRt.anchoredPosition = new Vector2(0, 4);
+        NeonLockButton(lockRt, 42);
+        var backRt = R("Back", info, new Vector2(1, 0), new Vector2(1, 0), Vector2.zero, new Vector2(200, 88));
+        backRt.pivot = new Vector2(1, 0); backRt.anchoredPosition = new Vector2(-410, 4);
+        Img(backRt, whiteSprite, new Color(1, 1, 1, 0.04f));
+        Frame(backRt, new Color(1, 1, 1, 0.45f), 2);
+        Txt(backRt, "BACK", 30, Color.white, true).characterSpacing = 6;
+        MakeButton(backRt, () => HideKit());
+
+        root.gameObject.SetActive(false);
+    }
+
+    void ShowKit(int i)
+    {
+        if (kitRoot == null || i < 0 || i >= HeroCount()) return;
+        string name = HeroName(i);
+        Color c = HeroColor(name);
+        var kit = HeroKits.Get(Norm(name));
+        var op = FindOperative(name);
+
+        Sprite art = i < portraits.Count ? portraits[i] : null;
+        kitArt.enabled = art != null;
+        if (art != null) kitArt.sprite = art;
+        kitName.text = name; kitName.color = c;
+        kitTagline.text = op != null ? op.tagline : "";
+
+        string role = kit != null ? kit.role : op != null ? op.role : "";
+        string faction = kit != null ? kit.faction : op != null ? op.faction : "";
+        string stage = kit != null ? kit.stage : op != null ? op.stage : "";
+        kitMeta.text = string.Join("   ·   ", new[] { role, faction, stage }).ToUpperInvariant().Trim(' ', '·');
+        int d = kit != null ? Mathf.Clamp(kit.difficulty, 1, 3) : 0;
+        kitDifficulty.text = d == 0 ? "" : "DIFFICULTY  " + (d == 1 ? "<color=#39FF14>EASY</color>" : d == 2 ? "<color=#FFD700>MEDIUM</color>" : "<color=#FF2D78>HARD</color>");
+        kitPlaystyle.text = kit != null ? kit.playstyle : "Full kit details are on the way for this operative.";
+
+        for (int k = 0; k < 5; k++)
+        {
+            var a = kit != null && kit.abilities != null && k < kit.abilities.Length ? kit.abilities[k] : null;
+            kitAbilityName[k].text = a != null ? a.name.ToUpperInvariant() : (k == 0 ? "PASSIVE" : "QWER".Substring(k - 1, 1));
+            kitCooldown[k].text = a == null ? "" : a.cooldown == "PASSIVE" ? "PASSIVE" : a.cooldown.EndsWith("s") ? a.cooldown + " COOLDOWN" : a.cooldown;
+            kitDesc[k].text = a != null ? a.desc : "";
+            kitKey[k].color = k == 4 ? Gold : c;                                              // ultimate in gold
+            kitBadge[k].color = new Color(c.r, c.g, c.b, 0.12f);
+        }
+
+        kitRoot.gameObject.SetActive(true);
+        kitRoot.transform.SetAsLastSibling();
+        if (kitAnim != null) StopCoroutine(kitAnim);
+        kitAnim = StartCoroutine(KitFade(true));
+    }
+
+    void HideKit(bool instant = false)
+    {
+        if (kitRoot == null || !kitRoot.gameObject.activeSelf) return;
+        if (kitAnim != null) StopCoroutine(kitAnim);
+        if (instant || !isActiveAndEnabled) { kitRoot.alpha = 0f; kitRoot.gameObject.SetActive(false); return; }
+        kitAnim = StartCoroutine(KitFade(false));
+    }
+
+    IEnumerator KitFade(bool show)
+    {
+        float t = 0f, dur = show ? 0.18f : 0.12f;
+        kitRoot.blocksRaycasts = show;
+        while (t < dur)
+        {
+            t += Time.unscaledDeltaTime;
+            float k = Mathf.SmoothStep(0, 1, t / dur);
+            kitRoot.alpha = show ? k : 1f - k;
+            kitPanel.localScale = Vector3.one * (show ? Mathf.Lerp(0.95f, 1f, k) : Mathf.Lerp(1f, 0.97f, k));
+            yield return null;
+        }
+        kitRoot.alpha = show ? 1f : 0f;
+        kitPanel.localScale = Vector3.one;
+        if (!show) kitRoot.gameObject.SetActive(false);
     }
 
     /// <summary>Hero select art: Resources/Portraits/&lt;name&gt;.jpg ("Chef Kuro" → chefkuro.jpg). Null if not there yet.</summary>
@@ -578,6 +780,7 @@ public class FrontEnd : MonoBehaviour
     void LockIn()
     {
         if (busy) return;
+        HideKit(true);
         if (browseOnly) { browseOnly = false; Go(Page.Mode); return; }
         StartCoroutine(StartMatchRoutine());
     }
@@ -837,7 +1040,8 @@ public class FrontEnd : MonoBehaviour
         {
             heroModeLabel.text = browseOnly ? "BROWSING" : mode == MatchMode.Bots ? "VS BOTS" : mode == MatchMode.LanHost ? "PVP · HOSTING"
                                : mode == MatchMode.LanJoin ? "PVP · JOINING" : mode == MatchMode.CodeHost ? "VS A FRIEND · YOUR CODE" : "VS A FRIEND · JOINING";
-            lockInButton.GetComponentInChildren<TMP_Text>().text = browseOnly ? "PLAY" : "LOCK IN";
+            foreach (var l in lockLabels) l.text = browseOnly ? "PLAY" : "LOCK IN";
+            HideKit(true);
             SelectHero(heroIndex);
         }
         to.gameObject.SetActive(true); to.alpha = 0; to.blocksRaycasts = false;
