@@ -242,30 +242,120 @@ public static class NeonStrikeSetup
 
     static GameObject[] BuildMinionPrefabs()
     {
+        // Heights in metres. Heroes stand ~1.8 m, so minions are about half that (siege a bit bigger).
+        minionMats.Clear();
         return new[]
         {
-            Minion("Minion_Melee",  MinionType.Melee,  0.55f, 450f, 14f, 1.8f, 1.2f, 1f),
-            Minion("Minion_Ranged", MinionType.Ranged, 0.45f, 300f, 22f, 5.5f, 1.4f, 1f),
-            Minion("Minion_Siege",  MinionType.Siege,  0.80f, 800f, 40f, 6.5f, 2.0f, 2.5f),
+            Minion("Minion_Melee",  MinionType.Melee,  0.95f, 450f, 14f, 1.8f, 1.2f, 1f),
+            Minion("Minion_Ranged", MinionType.Ranged, 0.85f, 300f, 22f, 5.5f, 1.4f, 1f),
+            Minion("Minion_Siege",  MinionType.Siege,  1.25f, 800f, 40f, 6.5f, 2.0f, 2.5f),
         };
     }
 
-    static GameObject Minion(string name, MinionType type, float scale, float hp, float dmg, float range, float cd, float structMult)
+    // Minion models: Models/Map/MinionStrip/ and Models/Map/MinionArchitecture/ (same drop-in format as map props).
+    // If only one team's model exists, the other team uses it too with its own colour.
+    static readonly Color MinionTintStrip = new Color(0.86f, 0.64f, 1f);   // purple hue
+    static readonly Color MinionTintArch  = new Color(0.70f, 0.86f, 1f);   // blue hue
+    static readonly Color MinionGlowStrip = new Color(0.75f, 0.30f, 1f);
+    static readonly Color MinionGlowArch  = new Color(0.30f, 0.80f, 1f);
+
+    static GameObject Minion(string name, MinionType type, float height, float hp, float dmg, float range, float cd, float structMult)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        go.name = name;
-        go.transform.localScale = Vector3.one * scale;
+        // Root: physics + networking (never animated, so NetworkTransform stays clean)
+        var go = new GameObject(name);
+        var col = go.AddComponent<CapsuleCollider>();
+        col.height = height; col.radius = Mathf.Max(0.22f, height * 0.3f); col.center = Vector3.up * (height * 0.5f);
         var agent = go.AddComponent<NavMeshAgent>();
-        agent.speed = 3.3f; agent.radius = 0.4f; agent.angularSpeed = 540f; agent.acceleration = 14f;
+        agent.speed = 3.3f; agent.radius = 0.35f; agent.height = height; agent.angularSpeed = 540f; agent.acceleration = 14f;
+        agent.baseOffset = 0f;
         go.AddComponent<NetworkObject>();
         go.AddComponent<NetworkTransform>();
         var m = go.AddComponent<Minion>();
         m.type = type; m.maxHealth = hp; m.attackDamage = dmg; m.attackRange = range;
         m.attackCooldown = cd; m.structureDamageMult = structMult;
-        m.teamTintRenderers = new[] { go.GetComponent<Renderer>() };
+        m.visualHeight = height;
+        m.boltMaterial = TowerBeamMat();
+
+        // Rig: everything you see hangs off this, so walking bob / attack lunge / death fall can move it
+        var rig = new GameObject("Rig").transform;
+        rig.SetParent(go.transform, false);
+        m.rig = rig;
+
+        m.stripModel = MinionModel("MinionStrip", "MinionArchitecture", rig, height, MinionTintStrip, MinionGlowStrip, "Model_Strip");
+        m.architectureModel = MinionModel("MinionArchitecture", "MinionStrip", rig, height, MinionTintArch, MinionGlowArch, "Model_Architecture");
+
+        if (m.stripModel == null || m.architectureModel == null)
+        {
+            // No art yet: a team-tinted capsule
+            var cap = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            cap.name = "Capsule";
+            UnityEngine.Object.DestroyImmediate(cap.GetComponent<Collider>());
+            cap.transform.SetParent(rig, false);
+            cap.transform.localScale = new Vector3(height * 0.55f, height * 0.5f, height * 0.55f);
+            cap.transform.localPosition = Vector3.up * (height * 0.5f);
+            m.teamTintRenderers = new[] { cap.GetComponent<Renderer>() };
+            if (m.stripModel != null) UnityEngine.Object.DestroyImmediate(m.stripModel);
+            if (m.architectureModel != null) UnityEngine.Object.DestroyImmediate(m.architectureModel);
+            m.stripModel = m.architectureModel = null;
+        }
+
         var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{PrefabDir}/{name}.prefab");
         UnityEngine.Object.DestroyImmediate(go);
         return prefab;
+    }
+
+    /// <summary>One team's minion model under the rig, standing on the floor, centred, scaled to height metres,
+    /// with that team's hue. Uses fallbackSlot's model when this team has none. Null when neither exists.</summary>
+    static GameObject MinionModel(string slot, string fallbackSlot, Transform rig, float height, Color tint, Color glow, string name)
+    {
+        string use = PropExists(slot) ? slot : PropExists(fallbackSlot) ? fallbackSlot : null;
+        if (use == null) return null;
+        var mesh = PropMesh(use, out float fix);
+        float modelHeight = mesh.bounds.size.y * fix;
+        if (modelHeight < 0.01f) return null;
+        float s = fix * height / modelHeight;
+
+        var go = new GameObject(name);
+        go.transform.SetParent(rig, false);
+        var rot = Quaternion.Euler(0f, PropYaw(use), 0f);
+        go.transform.localRotation = rot;
+        go.transform.localScale = Vector3.one * s;
+        Vector3 b = mesh.bounds.center;
+        go.transform.localPosition = rot * new Vector3(-b.x * s, -mesh.bounds.min.y * s, -b.z * s);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = MinionMaterial(use, name, tint, glow);
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // 60+ minions: skip their shadows on phones
+        return go;
+    }
+
+    // One material per model+team, shared by all three minion prefabs (recreating it per prefab would leave
+    // the earlier prefabs pointing at a deleted asset)
+    static readonly Dictionary<string, Material> minionMats = new Dictionary<string, Material>();
+
+    static Material MinionMaterial(string slot, string name, Color tint, Color glow)
+    {
+        string key = slot + "/" + name;
+        if (minionMats.TryGetValue(key, out var cached) && cached != null) return cached;
+        string dir = $"{MapArtDir}/{slot}";
+        var baseMat = PropMaterial(dir, slot);
+        string path = $"{dir}/_Generated/{name}.mat";
+        AssetDatabase.DeleteAsset(path);
+        var mat = new Material(baseMat) { name = name, enableInstancing = true };
+        mat.color = tint;
+        if (mat.GetTexture("_EmissionMap") != null) mat.SetColor("_EmissionColor", glow * 2f);   // team-coloured neon
+        AssetDatabase.CreateAsset(mat, path);
+        minionMats[key] = mat;
+        return mat;
+    }
+
+    /// <summary>Optional "yaw" in the slot's .json: turns a model that doesn't face +Z.</summary>
+    static float PropYaw(string slot)
+    {
+        var infoAsset = AssetDatabase.LoadAssetAtPath<TextAsset>($"{MapArtDir}/{slot}/{slot}.json");
+        if (infoAsset == null) return 0f;
+        var info = JsonUtility.FromJson<PropInfo>(infoAsset.text);
+        return info != null ? info.yaw : 0f;
     }
 
     static GameObject BuildProjectilePrefab(Mats mats)
@@ -626,7 +716,7 @@ public static class NeonStrikeSetup
     static readonly List<Renderer> hideAfterBake = new List<Renderer>();
     static readonly Dictionary<string, Material> propMats = new Dictionary<string, Material>();
 
-    [Serializable] class PropInfo { public float[] size; }
+    [Serializable] class PropInfo { public float[] size; public float yaw; }
 
     static string PropObjPath(string slot) => $"{MapArtDir}/{slot}/{slot}.obj";
 

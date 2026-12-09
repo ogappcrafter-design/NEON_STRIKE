@@ -2,7 +2,7 @@
 // Neon Strike — sends minion waves down Top (The Elevated), Mid (Grid 9) and Bot (The Strip Floor).
 //
 // One spawner per team. Waypoints run FROM this team's base TO the enemy base.
-// First wave at 0:30, then every 30s. Every 3rd wave adds a Siege minion.
+// First wave at 0:30, then every 30s: 2 melee in front, 1 ranged behind, and every 3rd wave a Siege minion.
 // Waves grow stronger over time and when enemy Structural Nodes fall (Empowerment).
 
 using System.Collections;
@@ -35,10 +35,10 @@ public class MinionSpawner : NetworkBehaviour
     [Header("Timing")]
     public float firstWaveTime  = 30f;
     public float waveInterval   = 30f;
-    public int   meleePerWave   = 3;
-    public int   rangedPerWave  = 3;
+    public int   meleePerWave   = 2;
+    public int   rangedPerWave  = 1;
     public int   siegeEveryNth  = 3;
-    public float spawnSpacing   = 0.6f;
+    public float spawnSpacing   = 0.8f;
 
     [Header("Scaling")]
     [Tooltip("HP added to every minion per minute of game time")]

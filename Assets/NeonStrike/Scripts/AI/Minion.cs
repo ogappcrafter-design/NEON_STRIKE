@@ -7,6 +7,8 @@
 // • Structural Node destruction empowers the attacking team's minions (Empower()).
 //
 // Prefab needs: NetworkObject, NetworkTransform, NavMeshAgent, CapsuleCollider, this.
+// Everything visible hangs off a child "Rig" (team models or a capsule) that MinionVisual animates:
+// walking bob, attack lunge / ranged bolt, and a topple-and-sink death before the minion is removed.
 
 using UnityEngine;
 using UnityEngine.AI;
@@ -33,9 +35,17 @@ public class Minion : NetworkBehaviour, ITargetable
     public float xpShareRadius = 12f;
 
     [Header("Visual")]
-    public Renderer[] teamTintRenderers;
+    public Renderer[] teamTintRenderers;                       // capsule stand-in only
     public Color architectureTint = new Color(0.55f, 0.85f, 1f);
-    public Color stripTint        = new Color(1f, 0.18f, 0.6f);
+    public Color stripTint        = new Color(0.72f, 0.36f, 1f); // purple
+    public Transform  rig;                                     // animated; holds the models
+    public GameObject stripModel, architectureModel;           // one shown per team
+    public Material   boltMaterial;                            // ranged minion shot
+    public float      visualHeight = 0.95f;
+
+    /// <summary>Seconds a dead minion stays to play its fall before it's removed.</summary>
+    const float DeathLinger = 1.2f;
+    private MinionVisual visual;
 
     public NetworkVariable<float> health  = new NetworkVariable<float>(450f);
     public NetworkVariable<float> healthMax = new NetworkVariable<float>(450f);
@@ -88,6 +98,9 @@ public class Minion : NetworkBehaviour, ITargetable
     {
         WorldBars.Track(transform, WorldBars.Style.Minion, () => health.Value, () => healthMax.Value, () => TargetTeam,
                         () => IsSpawned && health.Value > 0f);
+        visual = GetComponent<MinionVisual>();
+        if (visual == null) visual = gameObject.AddComponent<MinionVisual>();
+        visual.Setup(rig, visualHeight, type, boltMaterial);
         ApplyTint();
         teamNet.OnValueChanged += (a, b) => ApplyTint();
         if (!IsServer) { if (agent != null) agent.enabled = false; return; }
@@ -98,8 +111,12 @@ public class Minion : NetworkBehaviour, ITargetable
 
     void ApplyTint()
     {
+        bool arch = TargetTeam == NeonTeam.Architecture;
+        if (stripModel != null) stripModel.SetActive(!arch);
+        if (architectureModel != null) architectureModel.SetActive(arch);
+        Color c = arch ? architectureTint : stripTint;
+        if (visual != null) visual.teamColor = arch ? new Color(0.35f, 0.85f, 1f) : new Color(0.8f, 0.4f, 1f);
         if (teamTintRenderers == null) return;
-        Color c = TargetTeam == NeonTeam.Architecture ? architectureTint : stripTint;
         foreach (var r in teamTintRenderers) if (r != null) r.material.color = c;
     }
 
@@ -192,10 +209,27 @@ public class Minion : NetworkBehaviour, ITargetable
             var h = col.GetComponent<BaseHero>();
             if (h != null && h != killer && !h.IsDead && h.Team != TargetTeam) h.AddXP(xpReward * 0.6f);
         }
+        // Stop, stop blocking, play the fall on every screen, then remove it
+        if (agent != null && agent.enabled) { agent.isStopped = true; agent.enabled = false; }
+        foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
         DeathVisualClientRpc();
-        NetworkObject.Despawn(true);
+        StartCoroutine(DespawnAfter(DeathLinger));
     }
 
-    [ClientRpc] void AttackVisualClientRpc(Vector3 targetPos) { /* hook: swing / muzzle flash */ }
-    [ClientRpc] void DeathVisualClientRpc() { /* hook: neon burst */ }
+    System.Collections.IEnumerator DespawnAfter(float seconds)
+    {
+        yield return new WaitForSeconds(seconds);
+        if (IsSpawned) NetworkObject.Despawn(true);
+    }
+
+    [ClientRpc] void AttackVisualClientRpc(Vector3 targetPos)
+    {
+        if (visual != null) visual.PlayAttack(targetPos);
+    }
+
+    [ClientRpc] void DeathVisualClientRpc()
+    {
+        foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
+        if (visual != null) visual.PlayDeath();
+    }
 }

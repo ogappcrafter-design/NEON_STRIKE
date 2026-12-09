@@ -63,6 +63,11 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
   round ability buttons with seconds left and the ability's name; cooldowns synced to joining players.
   Fixed: targets tracked by player id (all bots share id 0) in Rot, Oracle, Widow, Kuro, Nana, Nine, Prism; Naught
   Rewind / Oracle Already Written / Widow yank teleports; Cathedral/Naught/Nine/Oracle cooldown display.
+- **Minions (Dec 9):** waves are 2 melee + 1 ranged per lane every 30 s (a siege minion joins every 3rd wave).
+  Minions are ~0.95 m (half a hero), animate on a child Rig (bouncy walk, melee lunge, ranged neon bolt, topple-and-
+  sink death before removal), purple hue for the Strip and blue for the Architecture. Turrets lock onto one minion
+  until it dies and only shoot champions once no enemy minion is in range (or at once if you hit an enemy champion
+  under them). Model slots: `Models/Map/MinionStrip/` and `Models/Map/MinionArchitecture/` (capsules until then).
 - **Turrets (Dec 9):** Kayla's purple spire is now every Strip turret (Tier 1, Tier 2, Inhibitor × 3 lanes) and
   the Architecture turrets use the same spire re-coloured blue until her crystal turret (`blueside.glb`) is attached;
   drop it in `Models/Map/TowerArchitecture/` and it replaces the stand-in. Turrets are scaled to 4.2 m across,

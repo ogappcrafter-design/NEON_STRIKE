@@ -148,7 +148,7 @@ public static class WorldBars
     {
         float top = float.MinValue;
         foreach (var r in e.anchor.GetComponentsInChildren<Renderer>())
-            if (r.enabled && !(r is ParticleSystemRenderer)) top = Mathf.Max(top, r.bounds.max.y);
+            if (r.enabled && !(r is ParticleSystemRenderer) && !(r is LineRenderer) && !(r is TrailRenderer)) top = Mathf.Max(top, r.bounds.max.y);
         float fallback = e.style == Style.Hero ? 2.2f : e.style == Style.Minion ? 0.9f : e.style == Style.Nexus ? 4f : e.style == Style.Structure ? 3f : 1.6f;
         if (top == float.MinValue) return fallback;
         return Mathf.Max(0.6f, top - e.anchor.position.y) + (e.style == Style.Minion ? 0.25f : 0.45f);

@@ -218,9 +218,19 @@ public class StructuralNode : NetworkBehaviour, ITargetable
         }
         if (aggroHero != null) return aggroHero;
 
-        // 2. Otherwise protect the lane: minions first, then heroes
-        return Targeting.FindTarget(transform.position, range, owningTeam, this, TargetKind.Minion, TargetKind.Hero);
+        // 2. Keep shooting the minion it's already on until that one dies or walks out (focus fire, like League)
+        if (lockedMinion != null && ((lockedMinion as Object) == null || !lockedMinion.IsTargetAlive
+                                     || !InRange(lockedMinion.TargetTransform.position)))
+            lockedMinion = null;
+        if (lockedMinion != null) return lockedMinion;
+
+        // 3. Otherwise protect the lane: minions first, champions only once no enemy minion is in range
+        var t = Targeting.FindTarget(transform.position, range, owningTeam, this, TargetKind.Minion, TargetKind.Hero);
+        if (t != null && t.Kind == TargetKind.Minion) lockedMinion = t;
+        return t;
     }
+
+    private ITargetable lockedMinion;
 
     bool InRange(Vector3 p)
     {
