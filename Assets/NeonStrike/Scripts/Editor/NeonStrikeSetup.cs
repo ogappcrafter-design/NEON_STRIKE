@@ -321,7 +321,9 @@ public static class NeonStrikeSetup
             paint.name = "Map Painting";
             UnityEngine.Object.DestroyImmediate(paint.GetComponent<Collider>());
             paint.transform.SetParent(world);
-            paint.transform.position = new Vector3(0, -0.46f, 0);
+            // Just above the Ground block's top face (y = 0, where heroes stand). At -0.46 it sat inside the
+            // block and the dark ground drew over it, so the painting never showed.
+            paint.transform.position = new Vector3(0, 0.02f, 0);
             paint.transform.rotation = Quaternion.Euler(90, 0, 0);
             paint.transform.localScale = new Vector3(120, 120, 1);
             paint.GetComponent<MeshRenderer>().sharedMaterial = paintMat;
@@ -387,6 +389,10 @@ public static class NeonStrikeSetup
             if (paintTex == null)
                 Block("Channel (visual)", world, (a0 + b0) * 0.5f + Vector3.down * 0.45f, new Vector3(8f, 0.05f, segLen), mats.channel, rotY: segYaw, collider: false);
         }
+        // Kayla's 3D river, already bent along this path in world metres (so the root stays at the origin).
+        // Heroes wade ~30 cm deep; both ends dip under the floor into the painted river.
+        var river = AttachProp(channelRoot.gameObject, "Channel");
+        if (river != null) GameObjectUtility.SetStaticEditorFlags(river, StaticEditorFlags.BatchingStatic);
 
         // Managers
         var managers = new GameObject("MANAGERS").transform;
@@ -441,8 +447,10 @@ public static class NeonStrikeSetup
         foreach (var p in new[] { new Vector3(29,0,-35), new Vector3(36,0,-18), new Vector3(25,0,-21) })
             Camp($"Dead Zone Camp {++c}", obj, p, NeonTeam.TheStrip, mats.neutral, c == 1 ? CampBuff.StripBuff : CampBuff.None);
 
-        Zone<LullabyCorner>("LULLABY'S CORNER", obj, new Vector3(-37, 0, -3), 6f, mats.glow);
-        Zone<ChefKuros>("KURO'S RESTAURANT",   obj, new Vector3(20, 0, -38), 6f, mats.glow);
+        var lullaby = Zone<LullabyCorner>("LULLABY'S CORNER", obj, new Vector3(-37, 0, -3), 6f, mats.glow);
+        var kuros   = Zone<ChefKuros>("KURO'S RESTAURANT",   obj, new Vector3(20, 0, -38), 6f, mats.glow);
+        Landmark(lullaby, "LullabysCorner", new Vector3(6f, 3f, 6f), mats.wall);      // 7.5 m stage, stalls ~6 m
+        Landmark(kuros,   "KurosRestaurant", new Vector3(5.6f, 6f, 5.6f), mats.wall); // 7 m with lanterns, walls ~5.6 m
         var nanaA = Zone<NanaBlock>("NANA'S BLOCK (west)", obj, new Vector3(-26, 0, 14), 5f, mats.glow);
         var nanaB = Zone<NanaBlock>("NANA'S BLOCK (east)", obj, new Vector3(-14, 0, 26), 5f, mats.glow);
         nanaA.siblingBlock = nanaB; nanaB.siblingBlock = nanaA;
@@ -562,8 +570,29 @@ public static class NeonStrikeSetup
     //   <Slot>_normal.jpg   optional normal map
     //   <Slot>_emit.jpg     optional glow map (the neon parts)
     //   <Slot>.json         optional {"size":[x,y,z]} in metres, so import scale can never shrink it
-    // Slots the scene asks for: StripNexus, ArchNexus, WallStrip, WallArchitecture.
+    // Slots the scene asks for: StripNexus, ArchNexus, WallStrip, WallArchitecture, Channel, KurosRestaurant,
+    // LullabysCorner.
     // The greybox keeps its collider and scripts; only its mesh is hidden.
+    // Slot notes:
+    //   ArchNexus        origin = the Mainframe tower (on the nexus); its round platform points at the Architecture
+    //                    fountain, toward the corner. The platform top is level with the floor; the slab under it
+    //                    is buried ~0.6 m.
+    //   Channel          world-space: already bent along THE CHANNEL path, so it is placed at the origin.
+    //   KurosRestaurant, LullabysCorner   stand in the middle of their zone with a solid footprint (see Landmark).
+    // OBJ files are right-handed; Unity negates X on import. A Unity position (x, z) is (-x, z) in the file.
+
+    /// <summary>Stands a landmark building in the middle of its zone. The zone stays the capture circle; the
+    /// building gets a solid footprint so heroes and minions walk around it, leaving a ring to stand in.
+    /// Does nothing until art has been dropped in for the slot.</summary>
+    static void Landmark(Component zone, string slot, Vector3 footprint, Material m)
+    {
+        if (!PropExists(slot)) return;
+        Vector3 p = zone.transform.position;
+        var solid = Block(slot + " (solid)", zone.transform.parent, new Vector3(p.x, footprint.y * 0.5f, p.z), footprint, m,
+                          navStatic: true, carve: true);
+        var art = AttachProp(solid, slot);
+        if (art != null) GameObjectUtility.SetStaticEditorFlags(art, StaticEditorFlags.BatchingStatic);
+    }
 
     static readonly List<Renderer> hideAfterBake = new List<Renderer>();
     static readonly Dictionary<string, Material> propMats = new Dictionary<string, Material>();
