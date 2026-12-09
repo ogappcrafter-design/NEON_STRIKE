@@ -762,7 +762,7 @@ public static class NeonStrikeSetup
     /// the corner's leg, so the first rock overlaps the leg's cut end by under a metre.</summary>
     static float CornerTrim(Vector3 corner)
     {
-        float reach = corner.x + corner.z < 0f ? stripCornerReach : archCornerReach;
+        float reach = StripSide(corner) ? stripCornerReach : archCornerReach;
         return reach > 0f ? reach + 0.75f : 0f;
     }
 
@@ -771,7 +771,7 @@ public static class NeonStrikeSetup
     /// corner art for that side, so the straight rocks simply run on into the corner as before.</summary>
     static bool WallCorner(Transform parent, Vector3 corner, Vector2 back, Vector2 fwd, Material m)
     {
-        bool strip = corner.x + corner.z < 0f;
+        bool strip = StripSide(corner);
         var pool = strip ? stripCorners : archCorners;
         if (pool == null || pool.Count == 0) return false;
         string slot = pool[wallRng.Next(pool.Count)];
@@ -866,7 +866,7 @@ public static class NeonStrikeSetup
             for (int k = 0; k < n; k++)
             {
                 Vector3 p = Vector3.Lerp(a, b, (k + 0.5f) / n);
-                WallPiece(border, p, d, p.x + p.z < 0f, m);
+                WallPiece(border, p, d, StripSide(p), m);
             }
         }
 
@@ -928,9 +928,18 @@ public static class NeonStrikeSetup
                 Vector3 p = Vector3.Lerp(a, b, (k + 0.5f) / n);
                 if (keepClear.Any(c => (new Vector2(p.x - c.p.x, p.z - c.p.z)).magnitude < c.r)) continue;
                 if (DistanceToPath(p, channelPath) < ChannelClear) continue;
-                WallPiece(parent, p, d, p.x + p.z < 0f, m);
+                WallPiece(parent, p, d, StripSide(p), m);
             }
         }
+    }
+
+    /// <summary>Purple (Strip) or blue (Architecture) for a wall at <paramref name="p"/>. The map splits on the
+    /// diagonal x + z = 0. Corners sitting right on that line go with the jungle they belong to: the Dead Zone side
+    /// (bottom-right, the Strip's jungle) is purple, the Maintenance Level side (top-left) is blue.</summary>
+    static bool StripSide(Vector3 p)
+    {
+        float s = p.x + p.z;
+        return Mathf.Abs(s) < 0.5f ? p.x > p.z : s < 0f;
     }
 
     /// <summary>Direction of <paramref name="v"/> on the floor, as (x, z).</summary>
