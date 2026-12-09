@@ -143,6 +143,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         respawnSystem    = GetComponent<RespawnSystem>();
         neonCurrency     = GetComponent<NeonCurrency>();
         buffManager      = GetComponent<BuffManager>();
+        if (GetComponent<HeroSfx>() == null) gameObject.AddComponent<HeroSfx>();   // attack/ability/hurt/death sounds
 
         if (IsServer && TeamManager.Instance != null)
             teamId.Value = (int)TeamManager.Instance.GetTeamForClient(OwnerClientId);

@@ -183,7 +183,12 @@ public class StructuralNode : NetworkBehaviour, ITargetable
     private int heroShotStacks;
     [HideInInspector] public bool attackSpeedBuffActive;   // set by MapEvents during Corporate Lockdown
 
-    [ClientRpc] private void TowerShotClientRpc(Vector3 hitPoint) { /* hook: neon beam from tower top to hitPoint */ }
+    [ClientRpc] private void TowerShotClientRpc(Vector3 hitPoint)
+    {
+        Sfx.At("tower_shot", transform.position, 0.8f);
+        Sfx.At("gen_impact_magic", hitPoint, 0.6f, 0.8f);
+        /* hook: neon beam from tower top to hitPoint */
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     //  VISUAL
@@ -199,6 +204,7 @@ public class StructuralNode : NetworkBehaviour, ITargetable
     private void NodeDestroyedClientRpc()
     {
         // Trigger destruction VFX, audio, STRIKE energy burst particles
+        Sfx.AtFirst("tower_destroyed|gen_explosion", transform.position);
         Debug.Log($"{displayName} destruction sequence — STRIKE energy released.");
     }
 

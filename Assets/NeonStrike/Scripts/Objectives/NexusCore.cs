@@ -146,7 +146,11 @@ public class NexusCore : NetworkBehaviour, ITargetable
 
     private void OnNexusDestroyedChanged(bool prev, bool next)
     {
-        if (next) Debug.Log($"{displayName} has been destroyed!");
+        if (next)
+        {
+            Sfx.AtFirst("nexus_destroyed|gen_death_boss", transform.position);
+            Debug.Log($"{displayName} has been destroyed!");
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

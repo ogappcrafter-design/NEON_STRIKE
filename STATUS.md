@@ -54,7 +54,10 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
 
 - **Not playtested.** Numbers are first-pass. Expect "this hero is broken strong / useless" moments.
 - **Greybox only.** Capsules and cubes until 3D models exist.
-- **No ability VFX/SFX yet.** Every ability has a ClientRpc hook marked `/* hook */` where effects go.
+- **No ability VFX yet.** Every ability has a ClientRpc hook marked `/* hook */` where effects go.
+- **Sound effects: first 26 clips in** (`Resources/Audio/Sfx`, Dec 9). `HeroSfx` plays each hero's attack, Q/W/E/R, death, heals,
+  stuns/roots and level-ups; towers and nexus have shot/destroyed sounds. Names come from the sound sheet: drop a file
+  with a sheet name into that folder and it plays on the next build (a hero's own sound replaces the shared one).
 - **Online = same Wi-Fi only** until Unity Relay/Lobby is added (one focused session).
 - **Projectile/trap/turret slots** (e.g. Widget's sentry, Pockets' traps) get a generic projectile so nothing silently fails. Proper prefabs come with art.
 - **Bot kills on towers/camps credit the host's Neon**, because bots are server-owned. Cosmetic for testing; fix with real matchmaking.

@@ -151,6 +151,7 @@ void NearDeathClientRpc()
 {
 // Burst of golden sparkles — the probability field protecting him
 GetComponent<Animator>()?.SetTrigger("NearDeath");
+Sfx.At("nine_lucky_break", transform.position);   // he laughs it off
 }
 [ClientRpc]
 void FatherResonanceClientRpc()
