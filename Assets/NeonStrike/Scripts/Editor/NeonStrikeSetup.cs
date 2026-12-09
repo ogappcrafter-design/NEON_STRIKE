@@ -730,13 +730,72 @@ public static class NeonStrikeSetup
     const float ChannelClear = 11f;   // ...or this close to The Channel's centre line (the river is ~14 m wide)
 
     static System.Random wallRng;
-    static List<string> stripWalls, archWalls;
+    static List<string> stripWalls, archWalls, stripCorners, archCorners;
+    static float stripCornerReach, archCornerReach;
 
     static void InitWallPool()
     {
         wallRng = new System.Random(8128);
         stripWalls = WallVariants("WallStrip");
         archWalls = WallVariants("WallArchitecture");
+        // Corner pieces (from Kayla's stone wall ring): same naming, WallCornerStrip … WallCornerStrip9 etc.
+        stripCorners = WallVariants("WallCornerStrip");
+        archCorners = WallVariants("WallCornerArchitecture");
+        stripCornerReach = CornerReach(stripCorners);
+        archCornerReach = CornerReach(archCorners);
+    }
+
+    /// <summary>How far a corner piece's legs run from the corner (longest of the set), 0 when there are none.
+    /// Corner art is posed with its legs along local +X and +Z and its rounded outside toward -X/-Z.</summary>
+    static float CornerReach(List<string> pool)
+    {
+        float reach = 0f;
+        foreach (var slot in pool)
+        {
+            var mesh = PropMesh(slot, out float fix);
+            if (mesh != null) reach = Mathf.Max(reach, Mathf.Min(mesh.bounds.max.x, mesh.bounds.max.z) * fix);
+        }
+        return reach;
+    }
+
+    /// <summary>Where a straight run of rocks should start when a stone corner sits at its end: just short of
+    /// the corner's leg, so the first rock overlaps the leg's cut end by under a metre.</summary>
+    static float CornerTrim(Vector3 corner)
+    {
+        float reach = corner.x + corner.z < 0f ? stripCornerReach : archCornerReach;
+        return reach > 0f ? reach + 0.75f : 0f;
+    }
+
+    /// <summary>A rounded stone corner where a wall turns 90°. <paramref name="back"/> and <paramref name="fwd"/>
+    /// are the two directions the wall leaves the corner in. Returns false (and places nothing) when there is no
+    /// corner art for that side, so the straight rocks simply run on into the corner as before.</summary>
+    static bool WallCorner(Transform parent, Vector3 corner, Vector2 back, Vector2 fwd, Material m)
+    {
+        bool strip = corner.x + corner.z < 0f;
+        var pool = strip ? stripCorners : archCorners;
+        if (pool == null || pool.Count == 0) return false;
+        string slot = pool[wallRng.Next(pool.Count)];
+        var mesh = PropMesh(slot, out float fix);
+        if (mesh == null) return false;
+
+        // Local +Z is always local +X turned by -90° of yaw, so exactly one of the two legs can take +X.
+        float yaw = Mathf.Atan2(-back.y, back.x) * Mathf.Rad2Deg;
+        var zDir = new Vector2(Mathf.Sin(yaw * Mathf.Deg2Rad), Mathf.Cos(yaw * Mathf.Deg2Rad));
+        if (Vector2.Dot(zDir, fwd) < 0.5f) yaw = Mathf.Atan2(-fwd.y, fwd.x) * Mathf.Rad2Deg;
+        if (PlaceProp(slot, parent, corner, yaw, 1f, staticBatch: false) == null) return false;
+
+        // Solid legs: each runs from just behind the corner (covering the corner square) to the end of its leg
+        float leg = Mathf.Min(mesh.bounds.max.x, mesh.bounds.max.z) * fix;
+        foreach (var d in new[] { back, fwd })
+        {
+            float legYaw = Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg;
+            Vector3 dir = new Vector3(d.x, 0f, d.y);
+            var solid = Block(strip ? "Wall Corner (Strip)" : "Wall Corner (Architecture)", parent,
+                              corner + dir * ((leg - WallDepth * 0.5f) * 0.5f) + Vector3.up * (WallHeight * 0.5f),
+                              new Vector3(leg + WallDepth * 0.5f, WallHeight, WallDepth), m, rotY: legYaw, navStatic: true, carve: true);
+            hideAfterBake.Add(solid.GetComponent<Renderer>());
+        }
+        return true;
     }
 
     static List<string> WallVariants(string baseSlot)
@@ -790,11 +849,20 @@ public static class NeonStrikeSetup
         var border = new GameObject("Border").transform; border.SetParent(root);
         float e = BorderEdge;
         var ring = new[] { new Vector3(-e, 0, -e), new Vector3(e, 0, -e), new Vector3(e, 0, e), new Vector3(-e, 0, e) };
+        var ringCorner = new bool[4];
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 c = ring[i], prev = ring[(i + 3) % 4], next = ring[(i + 1) % 4];
+            ringCorner[i] = WallCorner(border, c, Flat(prev - c), Flat(next - c), m);
+        }
         for (int i = 0; i < 4; i++)
         {
             Vector3 a = ring[i], b = ring[(i + 1) % 4];
+            var d = Flat(b - a);
+            Vector3 dir = new Vector3(d.x, 0f, d.y);
+            if (ringCorner[i]) a += dir * CornerTrim(ring[i]);
+            if (ringCorner[(i + 1) % 4]) b -= dir * CornerTrim(ring[(i + 1) % 4]);
             int n = Mathf.Max(1, Mathf.RoundToInt(Vector3.Distance(a, b) / WallStep));
-            var d = new Vector2(b.x - a.x, b.z - a.z).normalized;
             for (int k = 0; k < n; k++)
             {
                 Vector3 p = Vector3.Lerp(a, b, (k + 0.5f) / n);
@@ -834,12 +902,26 @@ public static class NeonStrikeSetup
             line[i] = lane[i] + n * (off * side);
         }
 
+        // Stone corners where the wall turns (the outer lanes turn 90°)
+        var cornerAt = new bool[count];
+        for (int i = 1; i < count - 1; i++)
+        {
+            Vector3 c = line[i];
+            Vector2 back = Flat(line[i - 1] - c), fwd = Flat(line[i + 1] - c);
+            if (Mathf.Abs(Vector2.Dot(back, fwd)) > 0.3f) continue;
+            if (keepClear.Any(kc => (new Vector2(c.x - kc.p.x, c.z - kc.p.z)).magnitude < kc.r)) continue;
+            cornerAt[i] = WallCorner(parent, c, back, fwd, m);
+        }
+
         int piece = 0;
         for (int i = 0; i < count - 1; i++)
         {
             Vector3 a = line[i], b = line[i + 1];
+            var d = Flat(b - a);
+            Vector3 dir = new Vector3(d.x, 0f, d.y);
+            if (cornerAt[i]) a += dir * CornerTrim(line[i]);
+            if (cornerAt[i + 1]) b -= dir * CornerTrim(line[i + 1]);
             int n = Mathf.Max(1, Mathf.RoundToInt(Vector3.Distance(a, b) / WallStep));
-            var d = new Vector2(b.x - a.x, b.z - a.z).normalized;
             for (int k = 0; k < n; k++, piece++)
             {
                 if ((piece + phase) % 4 == 3) continue;   // jungle entrance
@@ -850,6 +932,9 @@ public static class NeonStrikeSetup
             }
         }
     }
+
+    /// <summary>Direction of <paramref name="v"/> on the floor, as (x, z).</summary>
+    static Vector2 Flat(Vector3 v) => new Vector2(v.x, v.z).normalized;
 
     static float DistanceToPath(Vector3 p, Vector3[] path)
     {
