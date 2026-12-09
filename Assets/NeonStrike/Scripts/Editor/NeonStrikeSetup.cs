@@ -163,6 +163,15 @@ public static class NeonStrikeSetup
             .Where(t => !HiddenHeroes.Contains(t.Name.Replace("Hero", "")))
             .OrderBy(t => t.Name).ToList();
 
+        // Only operatives that have their 3D model are in the game: menu, hero select, featured rotation and bots.
+        // Dropping a model in Models/Heroes/<Name>/ unlocks that hero on the next build. (If no hero has a model
+        // yet, everyone stays in so the game is still playable.)
+        if (OnlyHeroesWithModels)
+        {
+            var ready = types.Where(t => AssetDatabase.IsValidFolder($"{AutoRigger.ModelRoot}/{t.Name.Replace("Hero", "")}")).ToList();
+            if (ready.Count > 0) types = ready;
+        }
+
         var prefabs = new List<GameObject>();
         for (int i = 0; i < types.Count; i++)
         {
@@ -1209,6 +1218,9 @@ public static class NeonStrikeSetup
 
     /// <summary>Heroes left out of this build (code kept, not selectable, no bots). Remove a name to bring them back.</summary>
     static readonly HashSet<string> HiddenHeroes = new HashSet<string> { "Static" };
+
+    /// <summary>true = heroes without a 3D model yet are left out of the build (their code stays).</summary>
+    const bool OnlyHeroesWithModels = true;
 
     /// <summary>App icon: the square art everywhere, plus Android adaptive/round layers.</summary>
     static void ConfigureIcons()

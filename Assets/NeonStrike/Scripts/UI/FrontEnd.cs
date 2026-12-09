@@ -268,7 +268,9 @@ public class FrontEnd : MonoBehaviour
         Img(who, whiteSprite, Panel);
         Frame(who, new Color(Pink.r, Pink.g, Pink.b, 0.85f), 3);
         Img(R("Shade", who, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), gradSprite, new Color(Purple.r, Purple.g, Purple.b, 0.25f)).raycastTarget = false;
-        Txt(R("Title", who, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -70), new Vector2(-30, 90)), "WHO ARE YOU?", 62, Cyan, true);
+        var whoTitle = Txt(R("Title", who, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -70), new Vector2(-30, 90)), "WHO ARE YOU?", 62, Cyan, true);
+        whoTitle.enableWordWrapping = false;   // one line; it used to wrap onto "TAKE THE FIT TEST"
+        whoTitle.enableAutoSizing = true; whoTitle.fontSizeMin = 36; whoTitle.fontSizeMax = 62;
         Txt(R("Sub", who, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -140), new Vector2(-30, 50)), "TAKE THE FIT TEST", 32, Color.white, true).characterSpacing = 6;
         whoResult = Txt(R("Result", who, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -195), new Vector2(-40, 60)), "Discover your operative", 26, new Color(1, 1, 1, 0.65f), false);
         var start = R("Start", who, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 75), new Vector2(330, 88));
@@ -316,13 +318,13 @@ public class FrontEnd : MonoBehaviour
         var nl = Txt(R("Label", news, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -45), new Vector2(-40, 40)), "PATCH NOTES & NEWS", 28, Purple, true);
         nl.characterSpacing = 6;
         var body = Txt(R("Body", news, Vector2.zero, Vector2.one, new Vector2(0, -40), new Vector2(-60, -130)),
-            "<color=#00F0FF><b>BUILD 0.1</b></color>  First playable\n\n" +
-            "• 50 operatives, every kit live\n" +
+            "<color=#00F0FF><b>BUILD 0.2</b></color>  The Strip in 3D\n\n" +
+            $"• {HeroCount()} operatives ready, more on the way\n" +
             "• 5v5 vs bots on The Strip\n" +
-            "• PvP on the same Wi-Fi\n" +
+            "• Play a friend anywhere with a code\n" +
             "• Corruption stages + Black Market\n\n" +
             "<color=#FF2D78><b>NEXT</b></color>\n" +
-            "• Online PvP\n• 3D operatives + VFX\n• Ranked", 26, new Color(1, 1, 1, 0.8f), false);
+            "• New operatives as they're finished\n• Ability VFX\n• Ranked", 26, new Color(1, 1, 1, 0.8f), false);
         body.alignment = TextAlignmentOptions.TopLeft;
 
         featuredIndex = HeroCount() > 0 ? UnityEngine.Random.Range(0, HeroCount()) : 0;
@@ -673,7 +675,10 @@ public class FrontEnd : MonoBehaviour
 
     IEnumerator RevealFit()
     {
+        // Only operatives that are in this build can be your result (falls back to everyone if none match)
         var ranked = FitTestData.Rank(fitScores);
+        var playable = ranked.FindAll(kv => FindHeroIndex(kv.Key.name) >= 0);
+        if (playable.Count > 0) ranked = playable;
         fitBest = ranked[0].Key;
         var second = ranked.Count > 1 ? ranked[1].Key : null;
         PlayerPrefs.SetString("ns_operative", fitBest.name);
