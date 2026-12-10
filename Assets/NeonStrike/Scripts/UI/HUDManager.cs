@@ -162,6 +162,16 @@ public class HUDManager : MonoBehaviour
 
         // In-match shop (built after the polish pass so it isn't styled twice)
         shopUI = ShopUI.Create((RectTransform)transform);
+
+        // League-style minimap (top-right) and RECALL button; the kill feed moves under the minimap
+        MinimapUI.Create((RectTransform)transform);
+        RecallButtonUI.Create((RectTransform)transform);
+        if (killFeedText != null)
+        {
+            killFeedText.rectTransform.anchoredPosition = new Vector2(-260, -470);
+            killFeedText.rectTransform.sizeDelta = new Vector2(480, 150);
+        }
+        shopUI.transform.SetAsLastSibling();   // the market opens over everything
     }
 
     ShopUI shopUI;

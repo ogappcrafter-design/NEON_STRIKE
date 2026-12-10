@@ -115,6 +115,70 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     private float deflectReadyAt, detectTimer;
     public const float DeflectBlock = 0.6f, DeflectCooldown = 10f, DetectRadius = 10f;
 
+    // ── RECALL (League "B"): channel 8s, then teleport to your fountain ─────────
+    public const float RecallTime = 8f;
+    public NetworkVariable<bool> recalling = new NetworkVariable<bool>(false,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    public NetworkVariable<double> recallEndsAt = new NetworkVariable<double>(0,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    private Vector3 recallStartPos;
+    /// <summary>Clients: fires when a recall finishes (from, to).</summary>
+    public event Action<Vector3, Vector3> RecallCompleted;
+
+    /// <summary>0..1 progress of the current recall (any client).</summary>
+    public float RecallProgress
+    {
+        get
+        {
+            if (!recalling.Value || NetworkManager == null) return 0f;
+            double left = recallEndsAt.Value - NetworkManager.ServerTime.Time;
+            return Mathf.Clamp01(1f - (float)(left / RecallTime));
+        }
+    }
+
+    /// <summary>Owner: press RECALL. Tapping again cancels.</summary>
+    public void RequestRecall()
+    {
+        if (IsServer) ServerToggleRecall(); else RecallServerRpc();
+    }
+
+    [ServerRpc] private void RecallServerRpc() => ServerToggleRecall();
+
+    void ServerToggleRecall()
+    {
+        if (!IsServer) return;
+        if (recalling.Value) { ServerCancelRecall(); return; }
+        if (IsDead || (statusEffects != null && (statusEffects.isStunned.Value || statusEffects.isRooted.Value))) return;
+        recallStartPos = transform.position;
+        recallEndsAt.Value = NetworkManager.ServerTime.Time + RecallTime;
+        recalling.Value = true;
+        attackHeld = false;
+    }
+
+    public void ServerCancelRecall()
+    {
+        if (IsServer && recalling.Value) recalling.Value = false;
+    }
+
+    void ServerTickRecall()
+    {
+        if (!recalling.Value) return;
+        bool interrupted = serverMoveInput.sqrMagnitude > 0.04f || attackHeld ||
+                           (statusEffects != null && (statusEffects.isStunned.Value || statusEffects.isCharmed.Value)) ||
+                           (transform.position - recallStartPos).sqrMagnitude > 0.5f;     // knocked back / pulled
+        if (interrupted) { ServerCancelRecall(); return; }
+        if (NetworkManager.ServerTime.Time < recallEndsAt.Value) return;
+
+        recalling.Value = false;
+        Transform home = TeamManager.Instance != null ? TeamManager.Instance.GetSpawnPoint(Team) : null;
+        if (home == null) return;
+        Vector3 from = transform.position;
+        TeleportTo(home.position);
+        RecallDoneClientRpc(from, home.position);
+    }
+
+    [ClientRpc] private void RecallDoneClientRpc(Vector3 from, Vector3 to) => RecallCompleted?.Invoke(from, to);
+
     /// <summary>Stealth heroes override these so DETECT items can reveal them.</summary>
     public virtual bool IsStealthed => false;
     public virtual void RevealFromStealth() { }
@@ -185,6 +249,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         if (GetComponent<HeroSfx>() == null) gameObject.AddComponent<HeroSfx>();   // attack/ability/hurt/death sounds
         if (!All.Contains(this)) All.Add(this);
         WorldBars.TrackHero(this);
+        if (GetComponent<RecallFX>() == null) gameObject.AddComponent<RecallFX>();
         DamageNumbers.EnsureHandler();
 
         if (IsServer && TeamManager.Instance != null)
@@ -225,6 +290,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
 
         ApplyServerMovement(dt);
         if (attackHeld) TryBasicAttack();
+        ServerTickRecall();
 
         // DETECT: knock nearby enemies out of stealth
         if (detectStacks > 0 && (detectTimer -= dt) <= 0f)
@@ -460,6 +526,8 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         if (type == DamageType.Physical) amount *= 100f / (100f + Mathf.Max(0f, (armor + BuffStat(BuffType.ArmorBonus) * 100f) * (1f - pen)));
         if (type == DamageType.Magic)    amount *= 100f / (100f + Mathf.Max(0f, magicResist + BuffStat(BuffType.MagicResistBonus) * 100f));
 
+        if (recalling.Value) ServerCancelRecall();   // any hit breaks a recall
+
         // DEFLECT item: soak most of one enemy hero hit, then recharge
         if (deflectStacks > 0 && source != null && Time.time >= deflectReadyAt)
         {
@@ -559,6 +627,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     {
         if (!IsServer || IsDead || slot < 0 || slot > 3) return;
         if (statusEffects != null && !statusEffects.CanCastAbilities()) return;
+        ServerCancelRecall();
 
         // Anti-cheat: clamp the target to a sane distance from the caster
         Vector3 offset = targetPosition - transform.position;
@@ -721,6 +790,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     protected virtual void Die()
     {
         if (!IsServer) return;
+        ServerCancelRecall();
 
         BaseHero killer = (lastAttacker != null && Time.time - lastAttackTime <= assistWindow) ? lastAttacker : null;
 

@@ -154,7 +154,32 @@ public static class CISmoke
                          $"atkBuff={h.buffManager != null && h.buffManager.HasBuff("Jungle_ATK")} defBuff={h.buffManager != null && h.buffManager.HasBuff("Jungle_DEF_Armor")}");
                 phase = 6;
             }
-            else if (phase == 6 && t > lockAt + MatchSeconds)
+            else if (phase == 6 && t > lockAt + 17f)
+            {
+                // Recall: step out of base, press B, wait 8s, should be home
+                var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
+                var h = po != null ? po.GetComponent<BaseHero>() : null;
+                Note($"MINIMAP: {(UnityEngine.Object.FindObjectOfType<MinimapUI>() != null ? "present" : "MISSING")} RECALL BUTTON: {(UnityEngine.Object.FindObjectOfType<RecallButtonUI>() != null ? "present" : "MISSING")}");
+                if (h != null && !h.IsDead)
+                {
+                    var home = TeamManager.Instance != null ? TeamManager.Instance.GetSpawnPoint(h.Team) : null;
+                    Vector3 away = home != null ? Vector3.MoveTowards(home.position, Vector3.zero, 14f) : new Vector3(-35, 0, -35);
+                    h.TeleportTo(away);
+                    h.RequestRecall();
+                    Note($"RECALL START: recalling={h.recalling.Value} at {away}");
+                }
+                phase = 7;
+            }
+            else if (phase == 7 && t > lockAt + 27f)
+            {
+                var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
+                var h = po != null ? po.GetComponent<BaseHero>() : null;
+                var home = h != null && TeamManager.Instance != null ? TeamManager.Instance.GetSpawnPoint(h.Team) : null;
+                if (h != null && home != null)
+                    Note($"RECALL END: recalling={h.recalling.Value} distanceFromFountain={Vector3.Distance(h.transform.position, home.position):0.0}m");
+                phase = 8;
+            }
+            else if (phase == 8 && t > lockAt + MatchSeconds)
             {
                 var nm = NetworkManager.Singleton;
                 Note($"AFTER {MatchSeconds}s: spawned={(nm != null && nm.SpawnManager != null ? nm.SpawnManager.SpawnedObjectsList.Count : -1)}");

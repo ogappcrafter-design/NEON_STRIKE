@@ -50,6 +50,9 @@ public class HeroController : NetworkBehaviour
         if (hero == null) return;
 
         if (IsOwner && !hero.isBot) SendMovementInput();
+#if UNITY_EDITOR
+        if (IsOwner && !hero.isBot && Input.GetKeyDown(KeyCode.B)) OnRecallButton();
+#endif
         if (IsServer) hero.ServerTick(Time.deltaTime);
     }
 
@@ -89,6 +92,13 @@ public class HeroController : NetworkBehaviour
     {
         if (!IsOwner || hero == null || IsDead()) return;
         CastAbilityAt(slot, FindQuickCastTarget());
+    }
+
+    /// <summary>RECALL button (League's B): channel home; tap again to cancel.</summary>
+    public void OnRecallButton()
+    {
+        if (!IsOwner || hero == null || IsDead()) return;
+        hero.RequestRecall();
     }
 
     /// <summary>Attack button: wire PointerDown → (true), PointerUp → (false).</summary>
