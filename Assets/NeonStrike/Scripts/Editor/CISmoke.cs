@@ -1,0 +1,134 @@
+#if UNITY_EDITOR
+// ─────────────────────────────────────────────────────────────────────────────
+//  CISmoke — a robot playtester for the cloud build.
+//
+//  After the APK is built, CI opens the editor again, presses Play, picks a
+//  hero, hits LOCK IN against bots exactly like a player would, and lets the
+//  match run for a while. Every error or exception goes into smoke.txt, which
+//  the workflow turns into warnings on the build page. So a "tap LOCK IN and
+//  nothing happens" bug shows up with its real error message, no phone needed.
+// ─────────────────────────────────────────────────────────────────────────────
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using Unity.Netcode;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+public static class CISmoke
+{
+    const string ScenePath = "Assets/NeonStrike/Scenes/TheStrip.unity";
+    const double HardTimeout = 360;     // seconds of editor time before we give up
+    const float MatchSeconds = 40f;     // how long to let the match run after LOCK IN
+
+    static readonly List<string> report = new List<string>();
+    static readonly HashSet<string> seen = new HashSet<string>();
+    static double started;
+    static float playStart = -1f, lockAt = -1f;
+    static int phase;
+    static string OutPath => Path.GetFullPath("smoke.txt");
+
+    public static void Run()
+    {
+        File.WriteAllText(OutPath, "");
+        try
+        {
+            EditorSceneManager.OpenScene(ScenePath);
+            EditorSettings.enterPlayModeOptionsEnabled = true;
+            EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;   // keep our hooks alive
+            Application.logMessageReceivedThreaded += OnLog;
+            started = EditorApplication.timeSinceStartup;
+            EditorApplication.update += Tick;
+            EditorApplication.EnterPlaymode();
+            Debug.Log("[SMOKE] entering play mode");
+        }
+        catch (Exception e)
+        {
+            Note("SETUP FAILED: " + e.GetType().Name + ": " + e.Message);
+            Finish();
+        }
+    }
+
+    static void OnLog(string msg, string stack, LogType type)
+    {
+        if (type != LogType.Exception && type != LogType.Error && type != LogType.Assert) return;
+        if (msg.StartsWith("[SMOKE]")) return;
+        string first = msg.Split('\n')[0];
+        if (!seen.Add(first)) return;
+        var lines = (stack ?? "").Split('\n').Where(l => l.Trim().Length > 0).Take(4);
+        lock (report) report.Add($"{type.ToString().ToUpper()}: {first} @ {string.Join(" <- ", lines.Select(l => l.Trim()))}");
+    }
+
+    static void Tick()
+    {
+        if (EditorApplication.timeSinceStartup - started > HardTimeout) { Note("TIMEOUT: smoke test ran out of time in phase " + phase); Finish(); return; }
+        if (!EditorApplication.isPlaying) return;
+        if (playStart < 0f) { playStart = Time.realtimeSinceStartup; return; }
+        float t = Time.realtimeSinceStartup - playStart;
+
+        try
+        {
+            if (phase == 0 && t > 3f)
+            {
+                // Press LOCK IN the same way the player does: bots mode, first hero
+                var fe = UnityEngine.Object.FindObjectOfType<FrontEnd>(true);
+                if (fe == null) { Note("NO FrontEnd IN SCENE"); phase = 9; return; }
+                var type = typeof(FrontEnd);
+                var modeField = type.GetField("mode", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                if (modeField != null) modeField.SetValue(fe, Enum.Parse(modeField.FieldType, "Bots"));
+                var lockIn = type.GetMethod("LockIn", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                if (lockIn == null) { Note("NO LockIn METHOD"); phase = 9; return; }
+                Debug.Log("[SMOKE] pressing LOCK IN");
+                lockIn.Invoke(fe, null);
+                lockAt = t; phase = 1;
+            }
+            else if (phase == 1 && t > lockAt + 6f)
+            {
+                var fe = UnityEngine.Object.FindObjectOfType<FrontEnd>(true);
+                var nm = NetworkManager.Singleton;
+                Note($"AFTER LOCK IN (6s): frontEndActive={(fe != null && fe.gameObject.activeInHierarchy)} listening={(nm != null && nm.IsListening)} " +
+                     $"spawned={(nm != null && nm.SpawnManager != null ? nm.SpawnManager.SpawnedObjectsList.Count : -1)} " +
+                     $"hud={(UnityEngine.Object.FindObjectOfType<HUDManager>() != null)}");
+                phase = 2;
+            }
+            else if (phase == 2 && t > lockAt + MatchSeconds)
+            {
+                var nm = NetworkManager.Singleton;
+                Note($"AFTER {MatchSeconds}s: spawned={(nm != null && nm.SpawnManager != null ? nm.SpawnManager.SpawnedObjectsList.Count : -1)}");
+                phase = 9;
+            }
+            else if (phase == 9)
+            {
+                Finish();
+            }
+        }
+        catch (Exception e)
+        {
+            var inner = e is TargetInvocationException && e.InnerException != null ? e.InnerException : e;
+            Note($"THROWN IN PHASE {phase}: {inner.GetType().Name}: {inner.Message} @ {string.Join(" <- ", (inner.StackTrace ?? "").Split('\n').Take(4).Select(l => l.Trim()))}");
+            phase = 9;
+        }
+    }
+
+    static void Note(string s) { lock (report) report.Add(s); Debug.Log("[SMOKE] " + s); }
+
+    static bool finished;
+    static void Finish()
+    {
+        if (finished) return;
+        finished = true;
+        EditorApplication.update -= Tick;
+        Application.logMessageReceivedThreaded -= OnLog;
+        var sb = new StringBuilder();
+        lock (report) foreach (var r in report) sb.AppendLine(r.Replace("\r", " ").Replace("\n", " "));
+        if (report.Count == 0) sb.AppendLine("CLEAN: no errors");
+        File.WriteAllText(OutPath, sb.ToString());
+        Debug.Log("[SMOKE] done\n" + sb);
+        EditorApplication.Exit(0);
+    }
+}
+#endif

@@ -83,6 +83,27 @@ jobs:
             -executeMethod CIBuild.BuildAndroid
             -customBuildPath ${{ github.workspace }}/build/Android/NeonStrike.apk
 
+      - name: Robot playtest (press LOCK IN vs bots, watch for errors)
+        id: smoke
+        continue-on-error: true
+        timeout-minutes: 15
+        uses: buildalon/unity-action@v4
+        with:
+          build-target: Android
+          log-name: NeonStrike-Smoke
+          args: >-
+            -batchmode -nographics
+            -executeMethod CISmoke.Run
+
+      - name: Report playtest results
+        if: always()
+        run: |
+          if [ ! -s smoke.txt ]; then echo "::warning title=Smoke::playtest produced no report"; exit 0; fi
+          while IFS= read -r line; do
+            esc=$(printf '%s' "$line" | sed 's/%/%25/g' | cut -c1-900)
+            echo "::warning title=Smoke::$esc"
+          done < smoke.txt
+
       - name: Upload APK
         if: success()
         uses: actions/upload-artifact@v4

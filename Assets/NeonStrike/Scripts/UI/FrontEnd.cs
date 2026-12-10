@@ -793,6 +793,14 @@ public class FrontEnd : MonoBehaviour
         StartCoroutine(StartMatchRoutine());
     }
 
+    // A crash while spawning the match must never leave the menu frozen with busy stuck on
+    static bool SafeStart(Func<bool> start, out string error)
+    {
+        error = null;
+        try { return start(); }
+        catch (Exception e) { Debug.LogException(e); error = e.GetType().Name + ": " + e.Message; return false; }
+    }
+
     IEnumerator StartMatchRoutine()
     {
         busy = true;
@@ -808,6 +816,7 @@ public class FrontEnd : MonoBehaviour
         if (nm == null) { ShowToast("No NetworkManager in the scene."); busy = false; yield break; }
         var transport = nm.GetComponent<UnityTransport>();
         bool ok;
+        string startError = null;
         string hostCode = null;
         if (codeMatch)
         {
@@ -822,21 +831,26 @@ public class FrontEnd : MonoBehaviour
                 busy = false; yield break;
             }
             if (hostTask != null) hostCode = hostTask.Result;
-            ok = mode == MatchMode.CodeHost ? nm.StartHost() : nm.StartClient();
+            ok = SafeStart(mode == MatchMode.CodeHost ? (Func<bool>)nm.StartHost : nm.StartClient, out startError);
         }
         else if (mode == MatchMode.LanJoin)
         {
             string ip = ipField != null && !string.IsNullOrWhiteSpace(ipField.text) ? ipField.text.Trim() : "127.0.0.1";
             PlayerPrefs.SetString("ns_last_ip", ip);
             if (transport != null) transport.SetConnectionData(ip, port);
-            ok = nm.StartClient();
+            ok = SafeStart(nm.StartClient, out startError);
         }
         else
         {
             if (transport != null) transport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
-            ok = nm.StartHost();
+            ok = SafeStart(nm.StartHost, out startError);
         }
-        if (!ok) { ShowToast(mode == MatchMode.LanJoin ? "Couldn't connect. Check the host's IP." : "Couldn't start the match."); busy = false; yield break; }
+        if (!ok)
+        {
+            if (nm.IsListening || nm.IsClient || nm.IsServer) nm.Shutdown();
+            ShowToast(startError != null ? "Match failed to start: " + startError : mode == MatchMode.LanJoin ? "Couldn't connect. Check the host's IP." : "Couldn't start the match.");
+            busy = false; yield break;
+        }
         if (hostCode != null) JoinCodeBanner.Show(hostCode);
 
         if (music != null) StartCoroutine(FadeAudio(music, 0f, 1.2f, stopAfter: true));
