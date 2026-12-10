@@ -18,7 +18,11 @@ public class AbilityButton : MonoBehaviour, IPointerDownHandler, IDragHandler, I
     private Vector2 dragVec;
     private bool    aiming;
 
-    public void OnPointerDown(PointerEventData e) { pressPos = e.position; dragVec = Vector2.zero; aiming = false; }
+    public void OnPointerDown(PointerEventData e)
+    {
+        pressPos = e.position; dragVec = Vector2.zero; aiming = false;
+        NeonZap.Fire((RectTransform)transform, slot == 3 ? new Color(1f, 0.84f, 0f) : NeonStyle.Cyan, 0.85f);
+    }
 
     public void OnDrag(PointerEventData e)
     {

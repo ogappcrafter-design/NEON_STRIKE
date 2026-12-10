@@ -84,6 +84,7 @@ public static class NeonStrikeSetup
         {
             Step("Folders", 0.02f);       EnsureFolders();
             Step("Materials", 0.05f);     var mats = BuildMaterials();
+            Step("UI fonts", 0.07f);      UiFontBuilder.Build();
             Step("Hero prefabs", 0.10f);  var heroes = BuildHeroPrefabs(mats);
             Step("Minion prefabs", 0.45f);var minions = BuildMinionPrefabs();
             Step("Projectile", 0.50f);    var projectile = BuildProjectilePrefab(mats);

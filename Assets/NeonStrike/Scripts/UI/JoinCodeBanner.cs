@@ -42,12 +42,16 @@ public class JoinCodeBanner : MonoBehaviour
         panel.sizeDelta = new Vector2(760, 190);
         panel.GetComponent<Image>().color = new Color(0.03f, 0.03f, 0.07f, 0.9f);
         panel.GetComponent<Button>().onClick.AddListener(Copy);
+        panel.gameObject.AddComponent<PressScale>();
+        NeonStyle.Glassify(panel.GetComponent<Image>(), Cyan);
+        NeonStyle.AddRim(panel, Cyan, 3);
 
         var edge = new GameObject("Edge", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
         edge.SetParent(panel, false);
         edge.anchorMin = new Vector2(0, 0); edge.anchorMax = new Vector2(1, 0);
         edge.sizeDelta = new Vector2(0, 5); edge.anchoredPosition = new Vector2(0, 2);
         var edgeImg = edge.GetComponent<Image>(); edgeImg.color = Cyan; edgeImg.raycastTarget = false;
+        edge.gameObject.SetActive(false);                       // the neon rim replaces the flat underline
 
         label = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
         var lrt = label.rectTransform;
@@ -57,6 +61,7 @@ public class JoinCodeBanner : MonoBehaviour
         label.fontSize = 28;
         label.color = Color.white;
         label.raycastTarget = false;
+        NeonStyle.StyleText(label, false);
         SetWaiting("TAP TO COPY");
     }
 

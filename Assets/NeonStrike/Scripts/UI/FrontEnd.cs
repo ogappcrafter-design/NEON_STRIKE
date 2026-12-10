@@ -262,6 +262,8 @@ public class FrontEnd : MonoBehaviour
         var play = R("Play", bar, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(150, 0), new Vector2(250, 84));
         playGlow = Img(R("Glow", play, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(22, 22)), whiteSprite, new Color(Pink.r, Pink.g, Pink.b, 0.25f));
         playGlow.raycastTarget = false;
+        playGlow.sprite = NeonStyle.Rim; playGlow.type = Image.Type.Sliced; playGlow.pixelsPerUnitMultiplier = 0.7f;
+        playGlow.rectTransform.sizeDelta = new Vector2(NeonStyle.RimPad * 2 / 0.7f, NeonStyle.RimPad * 2 / 0.7f);
         Img(R("Fill", play, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), whiteSprite, new Color(0.1f, 0.03f, 0.12f, 0.96f)).raycastTarget = false;
         Frame(play, Pink, 3);
         Txt(play, "PLAY", 50, Color.white, true).characterSpacing = 8;
@@ -306,6 +308,7 @@ public class FrontEnd : MonoBehaviour
         MakeButton(find, () => Go(Page.Mode));
         var training = R("Training", quick, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 55), new Vector2(460, 66));
         Img(training, whiteSprite, new Color(1, 1, 1, 0.06f));
+        Frame(training, new Color(1, 1, 1, 0.4f), 1);
         Txt(training, "TRAINING  (VS BOTS)", 30, new Color(1, 1, 1, 0.85f), true);
         MakeButton(training, () => { mode = MatchMode.Bots; browseOnly = false; Go(Page.Heroes); });
 
@@ -539,8 +542,9 @@ public class FrontEnd : MonoBehaviour
             n.characterSpacing = 4;
 
             Frame(tile, new Color(1, 1, 1, 0.14f), 1);                  // thin edge on every card
-            var frame = Frame(tile, Cyan, 4);                            // bright edge on the selected one
+            var frame = Frame(tile, Cyan, 2.5f);                           // bright edge on the selected one
             tileFrames.Add(frame);
+            NeonStyle.AddGloss(tile);
             MakeButton(tile, () => { SelectHero(idx); ShowKit(idx); });
         }
         SelectHero(Mathf.Clamp(heroIndex, 0, Mathf.Max(0, HeroCount() - 1)));
@@ -555,8 +559,11 @@ public class FrontEnd : MonoBehaviour
         // Soft glow behind, solid neon green face, black label: impossible to miss, not shouting
         Img(rt, whiteSprite, new Color(0, 0, 0, 0));                       // invisible: just catches the tap
         var glow = R("Glow", rt, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(22, 22));
-        Img(glow, whiteSprite, new Color(Acid.r, Acid.g, Acid.b, 0.22f)).raycastTarget = false;
-        Img(R("Face", rt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), whiteSprite, Acid).raycastTarget = false;
+        var gi = Img(glow, whiteSprite, new Color(Acid.r, Acid.g, Acid.b, 0.5f)); gi.raycastTarget = false;
+        gi.sprite = NeonStyle.Rim; gi.type = Image.Type.Sliced; gi.pixelsPerUnitMultiplier = 0.8f;
+        var face = Img(R("Face", rt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), whiteSprite, Acid); face.raycastTarget = false;
+        NeonStyle.Glassify(face, Acid);
+        NeonStyle.AddRim(rt, new Color(0.75f, 1f, 0.65f, 1f), 2);
         var label = Txt(rt, "LOCK IN", fontSize, new Color(0.02f, 0.06f, 0.02f, 1f), true);
         label.characterSpacing = 10;
         lockLabels.Add(label);
@@ -1207,10 +1214,11 @@ public class FrontEnd : MonoBehaviour
     void Header(RectTransform page, string title, Action onBack)
     {
         var bar = R("Header", page, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -70), new Vector2(0, 140));
-        Img(bar, whiteSprite, new Color(0.02f, 0.02f, 0.05f, 0.88f));
+        NeonStyle.Glassify(Img(bar, whiteSprite, new Color(0.02f, 0.02f, 0.05f, 0.88f)), Pink);
         Img(R("Line", bar, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(0, 2)), whiteSprite, new Color(Pink.r, Pink.g, Pink.b, 0.6f)).raycastTarget = false;
         Txt(bar, title, 56, Color.white, true).characterSpacing = 12;
         var back = R("Back", bar, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(130, 0), new Vector2(200, 84));
+        Img(back, whiteSprite, new Color(0.05f, 0.05f, 0.1f, 0.9f));
         Frame(back, new Color(1, 1, 1, 0.5f), 2);
         Txt(back, "< BACK", 30, Color.white, true);
         MakeButton(back, onBack);
@@ -1228,12 +1236,14 @@ public class FrontEnd : MonoBehaviour
     TMP_InputField InputBox(RectTransform parent, Vector2 pos, Vector2 size, string value, string caption = "HOST IP")
     {
         var rt = R("IP", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size);
-        Img(rt, whiteSprite, new Color(1, 1, 1, 0.08f));
+        Img(rt, whiteSprite, new Color(0.03f, 0.05f, 0.1f, 0.9f));
+        Frame(rt, new Color(Cyan.r, Cyan.g, Cyan.b, 0.6f), 2);
         var label = Txt(R("Label", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(-90, 0), new Vector2(160, 50)), caption, 22, new Color(1, 1, 1, 0.5f), true);
         label.alignment = TextAlignmentOptions.Right;
         var textRt = R("Text", rt, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-30, 0));
         var text = textRt.gameObject.AddComponent<TextMeshProUGUI>();
         text.fontSize = 32; text.alignment = TextAlignmentOptions.Center; text.color = Color.white;
+        NeonStyle.StyleText(text, false);
         var field = rt.gameObject.AddComponent<TMP_InputField>();
         field.textViewport = rt; field.textComponent = text; field.text = value;
         field.contentType = TMP_InputField.ContentType.Standard;
@@ -1254,21 +1264,16 @@ public class FrontEnd : MonoBehaviour
 
     Image Frame(RectTransform parent, Color c, float thickness)
     {
-        // Four thin edges in one container so the whole frame can be toggled
-        var holder = R("Frame", parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-        var marker = holder.gameObject.AddComponent<Image>(); marker.sprite = whiteSprite; marker.color = new Color(0, 0, 0, 0); marker.raycastTarget = false;
-        void Edge(Vector2 aMin, Vector2 aMax, Vector2 size)
-        {
-            var e = R("Edge", holder, aMin, aMax, Vector2.zero, size);
-            e.pivot = new Vector2(Mathf.Approximately(aMin.x, 1) ? 1 : 0, Mathf.Approximately(aMin.y, 1) ? 1 : 0);
-            e.anchoredPosition = Vector2.zero;
-            Img(e, whiteSprite, c).raycastTarget = false;
-        }
-        Edge(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, thickness));
-        Edge(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, thickness));
-        Edge(new Vector2(0, 0), new Vector2(0, 1), new Vector2(thickness, 0));
-        Edge(new Vector2(1, 0), new Vector2(1, 1), new Vector2(thickness, 0));
-        return marker.GetComponent<Image>().gameObject.AddComponent<FrameToggle>().Init(marker);
+        // Glass slab (the panel's own fill, or its Fill/Face child) + a glowing neon rim.
+        // The rim Image is returned so callers can show/hide or recolour it.
+        var body = parent.GetComponent<Image>();
+        if (body == null || body.color.a < 0.01f)
+            foreach (Transform ch in parent)
+                if ((ch.name == "Fill" || ch.name == "Face") && ch.GetComponent<Image>() != null) { body = ch.GetComponent<Image>(); break; }
+        if (body != null && (body.sprite == whiteSprite || body.sprite == null)) NeonStyle.Glassify(body, c);
+        var rim = NeonStyle.AddRim(parent, c, thickness);
+        NeonStyle.MatchCorners(body, rim.pixelsPerUnitMultiplier);
+        return rim;
     }
 
     void Fill(RectTransform page, Sprite s, Color tint)
@@ -1309,6 +1314,7 @@ public class FrontEnd : MonoBehaviour
         t.text = text; t.fontSize = size; t.color = color; t.alignment = TextAlignmentOptions.Center;
         t.raycastTarget = false; t.enableWordWrapping = true;
         if (bold) t.fontStyle = FontStyles.Bold;
+        NeonStyle.StyleText(t);
         return t;
     }
 

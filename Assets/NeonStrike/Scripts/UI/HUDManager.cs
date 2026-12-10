@@ -156,6 +156,9 @@ public class HUDManager : MonoBehaviour
             if (joy.joystickBackground != null && joy.joystickBackground.GetComponent<Image>() != null) joy.joystickBackground.GetComponent<Image>().sprite = circle;
             if (joy.joystickHandle != null && joy.joystickHandle.GetComponent<Image>() != null) joy.joystickHandle.GetComponent<Image>().sprite = circle;
         }
+
+        // Glass orbs, glossy bars and word-art labels over the whole HUD
+        NeonStyle.PolishHud(transform);
     }
 
     static Sprite circleSprite;

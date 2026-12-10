@@ -42,7 +42,7 @@ public class EndScreen : MonoBehaviour
         Img(dim, new Color(0.01f, 0.01f, 0.03f, 0.84f));
 
         var band = Rect("Band", root, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 60), new Vector2(0, 260));
-        Img(band, new Color(accent.r * 0.12f, accent.g * 0.12f, accent.b * 0.12f, 0.92f));
+        NeonStyle.Glassify(Img(band, new Color(accent.r * 0.12f, accent.g * 0.12f, accent.b * 0.12f, 0.92f)), accent);
         Img(Rect("Top", band, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 3)), accent);
         Img(Rect("Bottom", band, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 3)), accent);
 
@@ -52,10 +52,12 @@ public class EndScreen : MonoBehaviour
         Label(Rect("Message", band, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 40), new Vector2(0, 50)), message, 30, new Color(1, 1, 1, 0.85f)).fontStyle = FontStyles.Italic;
 
         var btn = Rect("MainMenu", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -190), new Vector2(420, 96));
-        Img(btn, accent);
+        NeonStyle.Glassify(Img(btn, accent), accent);
+        NeonStyle.AddRim(btn, Color.Lerp(accent, Color.white, 0.4f), 3);
         var label = Label(btn, "MAIN MENU", 44, new Color(0.02f, 0.03f, 0.05f, 1f));
         label.characterSpacing = 8;
         var b = btn.gameObject.AddComponent<Button>();
+        btn.gameObject.AddComponent<PressScale>();
         b.onClick.AddListener(() => StartCoroutine(BackToMenu()));
 
         Sfx.UI(spectator || won ? "match_victory" : "match_defeat");
@@ -115,6 +117,7 @@ public class EndScreen : MonoBehaviour
         t.text = s; t.fontSize = size; t.color = c; t.fontStyle = FontStyles.Bold;
         t.alignment = TextAlignmentOptions.Center; t.raycastTarget = false;
         t.enableAutoSizing = true; t.fontSizeMin = size * 0.4f; t.fontSizeMax = size;
+        NeonStyle.StyleText(t);
         return t;
     }
 }
