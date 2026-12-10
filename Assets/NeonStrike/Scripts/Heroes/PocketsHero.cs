@@ -539,6 +539,8 @@ public float GetWCooldownRatio() => wCooldown > 0 ? wTimer / wCooldown : 0f;
 public float GetECooldownRatio() => eCooldown > 0 ? eTimer / eCooldown : 0f;
 public float GetRCooldownRatio() => rCooldown > 0 ? rTimer / rCooldown : 0f;
 public bool IsInStealth() => isInStealth.Value;
+public override bool IsStealthed => isInStealth.Value;
+public override void RevealFromStealth() => BreakStealth();
 public int GetStolenItemCount() => windbreaker?.stolenItemCount.Value ?? 0;
 public int GetActiveTripwires() => activeTripwires.Count;
 

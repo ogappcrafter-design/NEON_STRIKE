@@ -660,6 +660,8 @@ public float GetECooldownPercent() => eTimer > 0 ? eTimer / (data != null ? data
 public float GetRCooldownPercent() => rTimer > 0 ? rTimer / (data != null ? data.whichSideCooldown : 130f)
 : 0f;
 public bool IsInStealth() => inStealth.Value;
+public override bool IsStealthed => inStealth.Value;
+public override void RevealFromStealth() { if (inStealth.Value) ExitStealth(); }
 public bool IsUltimateActive() => ultimateActive.Value;
 public int GetActiveContract() => activeContract.Value;
 public bool IsContractSwitchUsed() => contractSwitchUsed.Value;

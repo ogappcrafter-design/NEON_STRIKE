@@ -65,6 +65,11 @@ public class StatusEffectSystem : NetworkBehaviour
     public void ApplyEffect(StatusEffectType type, float duration, float magnitude, ulong sourceClientId)
     {
         if (!IsServer || hero == null || hero.IsDead || duration <= 0f) return;
+        // Shop items: HARDENED shortens crowd control, slow resist weakens slows
+        if (type == StatusEffectType.Root || type == StatusEffectType.Stun || type == StatusEffectType.Silence ||
+            type == StatusEffectType.Charm || type == StatusEffectType.Blind)
+            duration *= 1f - Mathf.Clamp(hero.tenacity, 0f, 0.6f);
+        if (type == StatusEffectType.Slow) magnitude *= 1f - Mathf.Clamp(hero.slowResist, 0f, 0.8f);
         float until = Time.time + duration;
 
         switch (type)

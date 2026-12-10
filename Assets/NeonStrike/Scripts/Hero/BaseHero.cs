@@ -99,6 +99,25 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
 
     [Header("Regeneration (per second)")]
     public float hpRegen = 2f;
+
+    // ── Shop item stats (server; ShopManager adds/removes these) ──────────────
+    [Header("Item Stats (from the shop)")]
+    [Tooltip("0.15 = +15% attack speed")]        public float attackSpeedBonus;
+    [Tooltip("0.12 = 12% chance to crit")]       public float critChance;
+    [Tooltip("Added on top of the 1.5x crit")]   public float critDamageBonus;
+    [Tooltip("0.2 = ignore 20% of armor")]       public float armorPen;
+    [Tooltip("0.2 = +20% basic attack range")]   public float attackRangeBonus;
+    [Tooltip("0.1 = +10% ability damage")]       public float abilityDamageBonus;
+    [Tooltip("0.1 = dodge 10% of basic attacks")] public float evasion;
+    [Tooltip("0.1 = slows on you 10% weaker")]   public float slowResist;
+    [Tooltip("0.3 = crowd control 30% shorter")] public float tenacity;
+    [HideInInspector] public int deflectStacks, detectStacks;
+    private float deflectReadyAt, detectTimer;
+    public const float DeflectBlock = 0.6f, DeflectCooldown = 10f, DetectRadius = 10f;
+
+    /// <summary>Stealth heroes override these so DETECT items can reveal them.</summary>
+    public virtual bool IsStealthed => false;
+    public virtual void RevealFromStealth() { }
     public float mpRegen = 4f;
 
     [Header("Kill Credit")]
@@ -206,6 +225,16 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
 
         ApplyServerMovement(dt);
         if (attackHeld) TryBasicAttack();
+
+        // DETECT: knock nearby enemies out of stealth
+        if (detectStacks > 0 && (detectTimer -= dt) <= 0f)
+        {
+            detectTimer = 0.5f;
+            foreach (var h in All)
+                if (h != null && h != this && h.IsEnemy(this) && h.IsStealthed &&
+                    (h.transform.position - transform.position).sqrMagnitude <= DetectRadius * DetectRadius)
+                    h.RevealFromStealth();
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -227,15 +256,16 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         if (!IsServer || IsDead || Time.time < nextBasicAttack) return false;
         if (statusEffects != null && (statusEffects.isStunned.Value || statusEffects.isBlinded.Value)) return false;
 
-        ITargetable t = Targeting.FindTarget(transform.position, attackRange + 0.6f, Team, this,
+        ITargetable t = Targeting.FindTarget(transform.position, attackRange * (1f + attackRangeBonus) + 0.6f, Team, this,
             TargetKind.Hero, TargetKind.Minion, TargetKind.Monster, TargetKind.Objective, TargetKind.Structure, TargetKind.Nexus);
         if (t == null) return false;
 
-        nextBasicAttack = Time.time + 1f / Mathf.Max(0.2f, attackSpeed);
+        nextBasicAttack = Time.time + 1f / Mathf.Max(0.2f, attackSpeed * (1f + attackSpeedBonus));
         Vector3 look = t.TargetTransform.position - transform.position; look.y = 0f;
         if (look.sqrMagnitude > 0.01f) transform.forward = look.normalized;
 
         float dmg = (autoAttackDamage + autoAttackPerLevel * (level.Value - 1)) * OutgoingDamageMultiplier;
+        if (critChance > 0f && UnityEngine.Random.value < Mathf.Min(critChance, 1f)) dmg *= 1.5f + critDamageBonus;   // CRIT
         DamageNumbers.BasicAttack = true;
         try
         {
@@ -342,7 +372,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     protected void HitUnit(ITargetable t, float amount, DamageType type = DamageType.Physical)
     {
         if (!IsServer || t == null || !t.IsTargetAlive) return;
-        Targeting.Hit(t, amount * UnitDamageScale, this, type);
+        Targeting.Hit(t, amount * UnitDamageScale * (1f + abilityDamageBonus), this, type);
     }
 
     /// <summary>Server: damage over time on a minion/monster (poison, bleed). Stops if it dies.</summary>
@@ -423,8 +453,19 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         }
         if (source != null && source.corruptionSystem != null) amount *= source.corruptionSystem.GetDamageMultiplier();
         if (source != null) amount *= 1f + (source.baseAttackDamage + source.bonusAbilityPower) / 300f;
-        if (type == DamageType.Physical) amount *= 100f / (100f + Mathf.Max(0f, armor + BuffStat(BuffType.ArmorBonus) * 100f));
+        bool basic = DamageNumbers.BasicAttack;
+        if (source != null && !basic) amount *= 1f + source.abilityDamageBonus;                       // ability damage items
+        if (source != null && basic && evasion > 0f && UnityEngine.Random.value < Mathf.Min(evasion, 0.4f)) return; // EVADED
+        float pen = source != null ? Mathf.Clamp(source.armorPen, 0f, 0.6f) : 0f;
+        if (type == DamageType.Physical) amount *= 100f / (100f + Mathf.Max(0f, (armor + BuffStat(BuffType.ArmorBonus) * 100f) * (1f - pen)));
         if (type == DamageType.Magic)    amount *= 100f / (100f + Mathf.Max(0f, magicResist + BuffStat(BuffType.MagicResistBonus) * 100f));
+
+        // DEFLECT item: soak most of one enemy hero hit, then recharge
+        if (deflectStacks > 0 && source != null && Time.time >= deflectReadyAt)
+        {
+            amount *= 1f - DeflectBlock;
+            deflectReadyAt = Time.time + DeflectCooldown;
+        }
 
         // Hero-specific interception: shields, dodges, deflection, cheat-death
         amount = ModifyIncomingDamage(amount, source, type);

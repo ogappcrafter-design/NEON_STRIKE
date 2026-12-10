@@ -95,7 +95,35 @@ public static class CISmoke
                      $"hud={(UnityEngine.Object.FindObjectOfType<HUDManager>() != null)}");
                 phase = 2;
             }
-            else if (phase == 2 && t > lockAt + MatchSeconds)
+            else if (phase == 2 && t > lockAt + 9f)
+            {
+                // Shop: open the market UI, give the hero money, buy a weapon and a consumable
+                var shopUi = UnityEngine.Object.FindObjectOfType<ShopUI>(true);
+                if (shopUi == null) Note("SHOP: no ShopUI in HUD");
+                else typeof(ShopUI).GetMethod("Open", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(shopUi, null);
+                var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
+                var nc = po != null ? po.GetComponent<NeonCurrency>() : null;
+                if (nc == null || ShopManager.Instance == null) Note("SHOP: no local hero / NeonCurrency / ShopManager");
+                else
+                {
+                    Note($"SHOP: starting Neon {nc.neon.Value}");
+                    nc.neon.Value = 6000f;
+                    ShopManager.Instance.PurchaseItemServerRpc("thermal_plasma_cannon");
+                    ShopManager.Instance.PurchaseItemServerRpc("bio_foam_injector");
+                }
+                phase = 3;
+            }
+            else if (phase == 3 && t > lockAt + 12f)
+            {
+                var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
+                var h = po != null ? po.GetComponent<BaseHero>() : null;
+                var nc = po != null ? po.GetComponent<NeonCurrency>() : null;
+                Note($"SHOP RESULT: inventory=[{string.Join(",", ShopManager.LocalInventory)}] neonLeft={(nc != null ? nc.neon.Value : -1)} " +
+                     $"atk={(h != null ? h.baseAttackDamage : -1)} rangeBonus={(h != null ? h.attackRangeBonus : -1)} items={(ItemDatabase.Instance != null ? ItemDatabase.Instance.AllItems.Count : -1)} " +
+                     $"icons={(ItemDatabase.Instance != null ? ItemDatabase.Instance.AllItems.Count(i => i.icon != null) : -1)}");
+                phase = 4;
+            }
+            else if (phase == 4 && t > lockAt + MatchSeconds)
             {
                 var nm = NetworkManager.Singleton;
                 Note($"AFTER {MatchSeconds}s: spawned={(nm != null && nm.SpawnManager != null ? nm.SpawnManager.SpawnedObjectsList.Count : -1)}");

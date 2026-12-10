@@ -159,7 +159,12 @@ public class HUDManager : MonoBehaviour
 
         // Glass orbs, glossy bars and word-art labels over the whole HUD
         NeonStyle.PolishHud(transform);
+
+        // In-match shop (built after the polish pass so it isn't styled twice)
+        shopUI = ShopUI.Create((RectTransform)transform);
     }
+
+    ShopUI shopUI;
 
     static Sprite circleSprite;
     static Sprite Circle()
@@ -290,7 +295,8 @@ public class HUDManager : MonoBehaviour
     private void UpdateNeon()
     {
         if (neonText == null || neonCurrency == null) return;
-        neonText.text = $"NEON {Mathf.FloorToInt(neonCurrency.neon.Value)}";
+        neonText.text = $"{Mathf.FloorToInt(neonCurrency.neon.Value):N0} ¢";
+        if (shopUI != null) shopUI.TickPip();
     }
 
     private void UpdateCorruption()

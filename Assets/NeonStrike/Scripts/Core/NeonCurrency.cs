@@ -21,6 +21,10 @@ public class NeonCurrency : NetworkBehaviour
     public float passiveIncomePerSecond    = 2.5f;
     public float zoneControlIncomeBonus    = 0.5f;   // when controlling Data Nodes etc.
 
+    [Header("Match Start")]
+    [Tooltip("Neon every hero starts the match with (enough for a couple of consumables)")]
+    public float startingNeon = 500f;
+
     [Header("Kill Rewards")]
     public float minionKillReward          = 20f;
     public float lastHitBonusReward        = 8f;
@@ -45,6 +49,11 @@ public class NeonCurrency : NetworkBehaviour
     // ─────────────────────────────────────────────────────────────────────────
     //  LIFECYCLE
     // ─────────────────────────────────────────────────────────────────────────
+
+    public override void OnNetworkSpawn()
+    {
+        if (IsServer && neon.Value <= 0f) neon.Value = startingNeon;
+    }
 
     void Update()
     {

@@ -17,6 +17,11 @@ public static ShopManager Instance { get; private set; }
 public NeonTeam owningTeam;
 [Tooltip("ACQUISITION for Architecture, THE MARKET for Strip")]
 public string shopName = "THE MARKET";
+// ── Local player's view of their own items (client side, for the shop UI) ──
+public static readonly List<string> LocalInventory = new List<string>();
+public static event System.Action LocalInventoryChanged;
+public static event System.Action<string> LocalPurchased;
+static void RaiseLocal() { try { LocalInventoryChanged?.Invoke(); } catch (System.Exception e) { Debug.LogException(e); } }
 // ── Player inventory tracking ─────────────────────────────────────────────
 // 6 item slots per player
 private const int MAX_ITEM_SLOTS = 6;
@@ -31,6 +36,12 @@ private Dictionary<ulong, (string itemId, float purchaseTime)> lastPurchase
 public override void OnNetworkSpawn()
 {
 if (Instance == null) Instance = this;
+LocalInventory.Clear(); RaiseLocal();
+}
+public override void OnNetworkDespawn()
+{
+if (Instance == this) Instance = null;
+LocalInventory.Clear(); RaiseLocal();
 }
 // ─────────────────────────────────────────────────────────────────────────
 // PURCHASE
@@ -61,9 +72,26 @@ if (nc == null || nc.neon.Value < item.cost)
 PurchaseFailedClientRpc("Not enough Neon.", clientId);
 return;
 }
-// Check inventory space
 if (!playerInventories.ContainsKey(clientId))
 playerInventories[clientId] = new List<string>();
+// Consumables: used instantly, no slot
+if (item.consumable)
+{
+if (item.restoreHP > 0f && hero.currentHP.Value >= hero.maxHP.Value && item.restoreMP <= 0f) { PurchaseFailedClientRpc("Already at full HP.", clientId); return; }
+if (item.restoreMP > 0f && hero.currentMP.Value >= hero.maxMP.Value && item.restoreHP <= 0f) { PurchaseFailedClientRpc("Already at full MP.", clientId); return; }
+nc.SpendNeon(item.cost);
+if (item.restoreHP > 0f) hero.Heal(item.restoreHP);
+if (item.restoreMP > 0f) hero.RestoreMana(item.restoreMP);
+PurchaseSuccessClientRpc(itemId, nc.neon.Value, clientId);
+return;
+}
+// One of each permanent item
+if (playerInventories[clientId].Contains(itemId))
+{
+PurchaseFailedClientRpc("You already own that.", clientId);
+return;
+}
+// Check inventory space
 if (playerInventories[clientId].Count >= MAX_ITEM_SLOTS)
 {
 PurchaseFailedClientRpc("Inventory full.", clientId);
@@ -142,45 +170,60 @@ UndoSuccessClientRpc(itemId, clientId);
 // ─────────────────────────────────────────────────────────────────────────
 // STAT APPLICATION
 // ─────────────────────────────────────────────────────────────────────────
-private void ApplyItemStats(BaseHero hero, ItemDefinition item)
+private void ApplyItemStats(BaseHero hero, ItemDefinition item) => ChangeItemStats(hero, item, +1f);
+private void RemoveItemStats(BaseHero hero, ItemDefinition item) => ChangeItemStats(hero, item, -1f);
+
+/// <summary>Adds (sign +1) or removes (sign -1) every stat and passive an item gives.</summary>
+private void ChangeItemStats(BaseHero hero, ItemDefinition item, float sign)
 {
-if (item.stats == null) return;
+if (item.stats == null || item.consumable) return;
 var s = item.stats;
-if (s.maxHP > 0) hero.maxHP.Value += s.maxHP;
-if (s.maxMP > 0) hero.maxMP.Value += s.maxMP;
-if (s.attackDamage > 0) hero.baseAttackDamage+= s.attackDamage;
-if (s.abilityPower > 0) hero.bonusAbilityPower += s.abilityPower;
-if (s.armor > 0) hero.armor += s.armor;
-if (s.magicResist > 0) hero.magicResist += s.magicResist;
-if (s.moveSpeed > 0) hero.moveSpeed += s.moveSpeed;
-if (s.moveSpeedPct > 0)
-hero.buffManager?.AddPermanentBuff($"Item_{item.itemId}_Speed",
-BuffType.MoveSpeedBonus, s.moveSpeedPct);
-if (s.healingBonus > 0)
-hero.buffManager?.AddPermanentBuff($"Item_{item.itemId}_Heal",
-BuffType.HealingBonus, s.healingBonus);
-if (s.neonGenBonus > 0)
-hero.buffManager?.AddPermanentBuff($"Item_{item.itemId}_Neon",
-BuffType.NeonGenerationBonus, s.neonGenBonus);
-if (s.cooldownReduction > 0)
-hero.buffManager?.AddPermanentBuff($"Item_{item.itemId}_CDR",
-BuffType.CooldownReduction, s.cooldownReduction);
+if (s.maxHP != 0)
+{
+hero.maxHP.Value += s.maxHP * sign;
+// Buying HP fills it; selling it can't leave you above the new max
+hero.currentHP.Value = sign > 0 ? hero.currentHP.Value + s.maxHP : Mathf.Min(hero.currentHP.Value, hero.maxHP.Value);
 }
-private void RemoveItemStats(BaseHero hero, ItemDefinition item)
+if (s.maxMP != 0)
 {
-if (item.stats == null) return;
-var s = item.stats;
-if (s.maxHP > 0) hero.maxHP.Value -= s.maxHP;
-if (s.maxMP > 0) hero.maxMP.Value -= s.maxMP;
-if (s.attackDamage > 0) hero.baseAttackDamage-= s.attackDamage;
-if (s.abilityPower > 0) hero.bonusAbilityPower -= s.abilityPower;
-if (s.armor > 0) hero.armor -= s.armor;
-if (s.magicResist > 0) hero.magicResist -= s.magicResist;
-if (s.moveSpeed > 0) hero.moveSpeed -= s.moveSpeed;
-hero.buffManager?.RemoveBuff($"Item_{item.itemId}_Speed");
-hero.buffManager?.RemoveBuff($"Item_{item.itemId}_Heal");
-hero.buffManager?.RemoveBuff($"Item_{item.itemId}_Neon");
-hero.buffManager?.RemoveBuff($"Item_{item.itemId}_CDR");
+hero.maxMP.Value += s.maxMP * sign;
+hero.currentMP.Value = sign > 0 ? hero.currentMP.Value + s.maxMP : Mathf.Min(hero.currentMP.Value, hero.maxMP.Value);
+}
+hero.baseAttackDamage   += s.attackDamage * sign;
+hero.bonusAbilityPower  += s.abilityPower * sign;
+hero.armor              += s.armor * sign;
+hero.magicResist        += s.magicResist * sign;
+hero.moveSpeed          += s.moveSpeed * sign;
+hero.hpRegen            += s.hpRegen * sign;
+hero.attackSpeedBonus   += s.attackSpeedPct * sign;
+hero.critChance         += s.critChance * sign;
+hero.critDamageBonus    += s.critDamage * sign;
+hero.armorPen           += s.armorPen * sign;
+hero.attackRangeBonus   += s.attackRangePct * sign;
+hero.abilityDamageBonus += s.abilityDamagePct * sign;
+hero.evasion            += s.evasion * sign;
+hero.slowResist         += s.slowResist * sign;
+switch (item.passive)
+{
+case ItemPassive.Deflect:  hero.deflectStacks += (int)sign; break;
+case ItemPassive.Detect:   hero.detectStacks  += (int)sign; break;
+case ItemPassive.Hardened: hero.tenacity      += 0.3f * sign; break;
+}
+string key = $"Item_{item.itemId}_";
+if (sign > 0)
+{
+if (s.moveSpeedPct > 0) hero.buffManager?.AddPermanentBuff(key + "Speed", BuffType.MoveSpeedBonus, s.moveSpeedPct);
+if (s.healingBonus > 0) hero.buffManager?.AddPermanentBuff(key + "Heal", BuffType.HealingBonus, s.healingBonus);
+if (s.neonGenBonus > 0) hero.buffManager?.AddPermanentBuff(key + "Neon", BuffType.NeonGenerationBonus, s.neonGenBonus);
+if (s.cooldownReduction > 0) hero.buffManager?.AddPermanentBuff(key + "CDR", BuffType.CooldownReduction, s.cooldownReduction);
+}
+else
+{
+hero.buffManager?.RemoveBuff(key + "Speed");
+hero.buffManager?.RemoveBuff(key + "Heal");
+hero.buffManager?.RemoveBuff(key + "Neon");
+hero.buffManager?.RemoveBuff(key + "CDR");
+}
 }
 // ─────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -213,7 +256,10 @@ return inv ?? new List<string>();
 [ClientRpc] private void PurchaseSuccessClientRpc(string itemId, float newNeon, ulong targetId)
 {
 if (NetworkManager.Singleton.LocalClientId != targetId) return;
-// Update shop UI, inventory display, Neon counter
+var item = ItemDatabase.Instance?.GetItem(itemId);
+if (item != null && !item.consumable && !LocalInventory.Contains(itemId)) LocalInventory.Add(itemId);
+RaiseLocal();
+try { LocalPurchased?.Invoke(itemId); } catch (System.Exception e) { Debug.LogException(e); }
 }
 [ClientRpc] private void PurchaseFailedClientRpc(string reason, ulong targetId)
 {
@@ -224,10 +270,12 @@ hud?.ShowSystemMessage(reason);
 [ClientRpc] private void SellSuccessClientRpc(string itemId, ulong targetId)
 {
 if (NetworkManager.Singleton.LocalClientId != targetId) return;
+LocalInventory.Remove(itemId); RaiseLocal();
 }
 [ClientRpc] private void UndoSuccessClientRpc(string itemId, ulong targetId)
 {
 if (NetworkManager.Singleton.LocalClientId != targetId) return;
+LocalInventory.Remove(itemId); RaiseLocal();
 HUDManager hud = FindObjectOfType<HUDManager>();
 hud?.ShowSystemMessage("Purchase undone.");
 }
