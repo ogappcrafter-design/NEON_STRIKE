@@ -23,7 +23,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public class FrontEnd : MonoBehaviour
+public partial class FrontEnd : MonoBehaviour
 {
     [Header("Hooked up by NEON STRIKE ▸ Build Everything")]
     public GameObject hudRoot;
@@ -38,7 +38,7 @@ public class FrontEnd : MonoBehaviour
     static readonly Color Ink    = Hex("080810");
     static readonly Color Panel  = new Color(0.03f, 0.03f, 0.07f, 0.82f);
 
-    enum Page { Title, Menu, Mode, Heroes, FitTest }
+    enum Page { Title, Menu, Mode, Heroes, FitTest, Login, Profile }
     enum MatchMode { Bots, LanHost, LanJoin, CodeHost, CodeJoin }
 
     RectTransform root;
@@ -103,13 +103,17 @@ public class FrontEnd : MonoBehaviour
         spawner = FindObjectOfType<MatchSpawner>();
         heroIndex = PlayerPrefs.GetInt("ns_last_hero", 0);
 
+        StartAccountResume();                     // restore a saved login while the title plays
         LoadAssets();
         BuildTitle();
         BuildMenu();
         BuildMode();
         BuildHeroes();
         BuildFitTest();
+        BuildLogin();
+        BuildProfile();
         BuildOverlays();
+        RefreshAccountUi();
 
         foreach (var kv in pages) Show(kv.Value, false);
         Show(pages[Page.Title], true);
@@ -241,7 +245,10 @@ public class FrontEnd : MonoBehaviour
         float t = 0;
         while (t < 0.35f) { t += Time.unscaledDeltaTime; if (enterGlow) enterGlow.color = new Color(1, 1, 1, 1); if (artRt) artRt.localScale = Vector3.one * (1.04f + t * 0.4f); yield return null; }
         yield return Flash(0.55f, 0.25f);
-        yield return SwitchTo(Page.Menu, 0.35f);
+        // Signed in already? Straight to the menu. Otherwise: login / create account.
+        Page next = Page.Login;
+        yield return ResolveEntryPage(p => next = p);
+        yield return SwitchTo(next, 0.35f);
         busy = false;
     }
 
@@ -277,6 +284,7 @@ public class FrontEnd : MonoBehaviour
         var logo = R("Logo", bar, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-150, 0), new Vector2(240, 100));
         var li = Img(logo, logoSprite, Color.white); li.preserveAspect = true;
         MakeButton(logo, () => Go(Page.Title));
+        BuildProfileChip(page);
 
         // ── Left: WHO ARE YOU? (fit test) ──
         var who = R("WhoAreYou", page, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -390), new Vector2(520, 380));
