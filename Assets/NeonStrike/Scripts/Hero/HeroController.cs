@@ -114,6 +114,11 @@ public class HeroController : NetworkBehaviour
     {
         if (!IsOwner || hero == null || IsDead()) return;
         if (hero.statusEffects != null && !hero.statusEffects.CanCastAbilities()) return;
+        if (hero.AbilityRank(slot) == 0)
+        {
+            HUDManager.PostToast(hero.CanRankUp(slot) ? "Tap the + to learn it first" : slot == 3 ? "Ultimate unlocks at level 6" : "Not learned yet");
+            return;
+        }
 
         if (IsServer) hero.ServerCast(slot, worldTarget);   // host: no round trip
         else          hero.CastAbilityServerRpc(slot, worldTarget);

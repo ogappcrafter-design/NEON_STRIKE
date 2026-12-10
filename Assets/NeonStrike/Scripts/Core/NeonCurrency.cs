@@ -90,8 +90,12 @@ public class NeonCurrency : NetworkBehaviour
         SpendNeon(amount);
     }
 
+    /// <summary>Server: fired for every last-hit / takedown (the tutorial listens).</summary>
+    public static event System.Action<NeonCurrency> MinionLastHit, HeroTakedown;
+
     public void OnMinionKill(bool isLastHit)
     {
+        try { MinionLastHit?.Invoke(this); } catch (System.Exception e) { Debug.LogException(e); }
         float reward = minionKillReward + (isLastHit ? lastHitBonusReward : 0f);
         AwardNeon(reward);
         // Also award corruption points
@@ -100,12 +104,14 @@ public class NeonCurrency : NetworkBehaviour
 
     public void OnPlayerKill()
     {
+        try { HeroTakedown?.Invoke(this); } catch (System.Exception e) { Debug.LogException(e); }
         AwardNeon(playerKillReward);
         GetComponent<CorruptionSystem>()?.AddCorruptionPoints(60f);
     }
 
     public void OnPlayerAssist()
     {
+        try { HeroTakedown?.Invoke(this); } catch (System.Exception e) { Debug.LogException(e); }
         AwardNeon(playerAssistReward);
         GetComponent<CorruptionSystem>()?.AddCorruptionPoints(25f);
     }

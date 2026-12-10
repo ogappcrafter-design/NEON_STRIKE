@@ -314,10 +314,15 @@ public partial class FrontEnd : MonoBehaviour
         Frame(find, Pink, 3);
         Txt(find, "FIND MATCH", 44, Color.white, true).characterSpacing = 6;
         MakeButton(find, () => Go(Page.Mode));
-        var training = R("Training", quick, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 55), new Vector2(460, 66));
+        var training = R("Training", quick, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-118, 55), new Vector2(224, 66));
         Img(training, whiteSprite, new Color(1, 1, 1, 0.06f));
         Frame(training, new Color(1, 1, 1, 0.4f), 1);
-        Txt(training, "TRAINING  (VS BOTS)", 30, new Color(1, 1, 1, 0.85f), true);
+        Txt(training, "TRAINING", 30, new Color(1, 1, 1, 0.85f), true);
+        var tutorial = R("Tutorial", quick, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(118, 55), new Vector2(224, 66));
+        Img(tutorial, whiteSprite, new Color(0.04f, 0.14f, 0.03f, 0.9f));
+        Frame(tutorial, new Color(0.45f, 1f, 0.25f, 0.8f), 2);
+        Txt(tutorial, "TUTORIAL", 30, new Color(0.6f, 1f, 0.45f), true);
+        MakeButton(tutorial, StartTutorial);
         MakeButton(training, () => { mode = MatchMode.Bots; browseOnly = false; Go(Page.Heroes); });
 
         // ── Center: featured operative ──
@@ -791,6 +796,34 @@ public partial class FrontEnd : MonoBehaviour
         var op = FindOperative(name);
         heroBlurb.text = (op != null ? "<b>" + op.tagline + "</b>\n<size=80%>" + op.role + " · " + op.faction + "</size>\n\n" : "") + HeroBlurb(i);
         StartCoroutine(Punch(heroBigName.rectTransform, 1.12f, 0.18f));
+    }
+
+    // ── First-time tutorial (Dr. Rot teaches, you play CATHEDRAL vs bots) ──────
+    bool pendingTutorial;
+
+    void StartTutorial()
+    {
+        if (busy) return;
+        int idx = FindHeroIndex(TutorialDirector.HeroName);
+        int previous = PlayerPrefs.GetInt("ns_last_hero", 0);
+        heroIndex = idx >= 0 ? idx : 0;
+        mode = MatchMode.Bots; browseOnly = false;
+        TutorialDirector.Requested = true;
+        StartCoroutine(StartTutorialRoutine(previous));
+    }
+
+    IEnumerator StartTutorialRoutine(int previousHero)
+    {
+        yield return StartMatchRoutine();
+        PlayerPrefs.SetInt("ns_last_hero", previousHero);   // the tutorial doesn't change your usual pick
+        if (!(NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)) TutorialDirector.Requested = false;
+    }
+
+    /// <summary>After creating an account, leaving the profile page starts the tutorial once.</summary>
+    void LeaveProfile()
+    {
+        if (pendingTutorial && !TutorialDirector.Done) { pendingTutorial = false; StartTutorial(); }
+        else Go(Page.Menu);
     }
 
     void LockIn()

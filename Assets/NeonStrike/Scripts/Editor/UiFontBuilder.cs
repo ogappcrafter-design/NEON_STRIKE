@@ -17,7 +17,7 @@ public static class UiFontBuilder
     const string OutDir  = "Assets/NeonStrike/Resources/UIFonts";
     const string Chars =
         " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" +
-        "•–—‘’“”…×©®°±·¢›‹▲▼";
+        "•–—‘’“”…×©®°±·¢›‹▲▼▸✓";
 
     public static void Build()
     {

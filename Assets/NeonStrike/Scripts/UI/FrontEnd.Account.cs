@@ -213,7 +213,7 @@ public partial class FrontEnd
         authPass.text = ""; authConfirm.text = "";
         authStatus.text = "";
         yield return Flash(0.4f, 0.2f);
-        if (authCreate) { Go(Page.Profile); ShowToast("Welcome, " + NeonAccount.Current.username + "! Pick your picture."); }
+        if (authCreate) { pendingTutorial = true; Go(Page.Profile); ShowToast("Welcome, " + NeonAccount.Current.username + "! Pick your picture."); }
         else { Go(Page.Menu); ShowToast("Welcome back, " + NeonAccount.Current.username + "."); }
     }
 
@@ -233,7 +233,7 @@ public partial class FrontEnd
     {
         var page = NewPage(Page.Profile);
         Fill(page, bgSprite, new Color(0.55f, 0.5f, 0.7f, 1));
-        Header(page, "YOUR PROFILE", () => Go(Page.Menu));
+        Header(page, "YOUR PROFILE", LeaveProfile);
 
         // Left: who you are
         var card = R("Card", page, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, -70), new Vector2(560, 800));
@@ -314,7 +314,7 @@ public partial class FrontEnd
         Img(R("Fill", done, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), whiteSprite, Acid).raycastTarget = false;
         Frame(done, new Color(0.75f, 1f, 0.65f, 1f), 3);
         Txt(done, "DONE", 44, Ink, true).characterSpacing = 8;
-        MakeButton(done, () => Go(Page.Menu));
+        MakeButton(done, LeaveProfile);
     }
 
     void PickAvatar(string id)

@@ -8,6 +8,8 @@ using UnityEngine;
 public class BotBrain : MonoBehaviour
 {
     [Header("Behaviour")]
+    /// <summary>Tutorial: every bot stands still at its fountain until released.</summary>
+    public static bool HoldAll;
     public float thinkInterval   = 0.25f;
     public float aggroRange      = 9f;
     public float castRange       = 7f;
@@ -37,6 +39,7 @@ public class BotBrain : MonoBehaviour
     void Update()
     {
         if (hero == null || !hero.IsServer) return;
+        if (HoldAll) { hero.SetMoveInputLocal(Vector2.zero); return; }   // tutorial: bots wait at the fountain
         if (hero.IsDead) { hero.SetMoveInputLocal(Vector2.zero); retreating = false; waypointIndex = 0; return; }
 
         thinkTimer -= Time.deltaTime;

@@ -171,7 +171,11 @@ public class HUDManager : MonoBehaviour
             killFeedText.rectTransform.anchoredPosition = new Vector2(-260, -470);
             killFeedText.rectTransform.sizeDelta = new Vector2(480, 150);
         }
+        AbilityRankUI.AttachAll(transform);    // rank pips, + skill point badges, locked look
         shopUI.transform.SetAsLastSibling();   // the market opens over everything
+
+        // First-time walkthrough with Dr. Rot
+        if (TutorialDirector.Requested) TutorialDirector.Create();
     }
 
     ShopUI shopUI;

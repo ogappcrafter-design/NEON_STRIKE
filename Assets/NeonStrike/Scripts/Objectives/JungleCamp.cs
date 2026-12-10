@@ -183,6 +183,9 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     //  KILL REWARDS
     // ─────────────────────────────────────────────────────────────────────────
 
+    /// <summary>Server: a camp died (killer may be null).</summary>
+    public static event System.Action<JungleCamp, BaseHero> Slain;
+
     private void OnCampKilled(BaseHero killer)
     {
         isAlive.Value = false;
@@ -217,6 +220,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
             CampRewardClientRpc((int)killer.Team, killer.OwnerClientId, killer.isBot, teamWideBuff, atk, def, buffDuration, neon, monsterName);
         }
 
+        try { Slain?.Invoke(this, killer); } catch (System.Exception e) { Debug.LogException(e); }
         StartCoroutine(RespawnCamp());
     }
 

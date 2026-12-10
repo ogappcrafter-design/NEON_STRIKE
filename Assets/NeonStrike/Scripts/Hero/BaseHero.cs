@@ -115,6 +115,62 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     private float deflectReadyAt, detectTimer;
     public const float DeflectBlock = 0.6f, DeflectCooldown = 10f, DetectRadius = 10f;
 
+    // ── ABILITY RANKS (League-style skill points) ──────────────────────────────
+    // Q/W/E: ranks 1-5, never above (level+1)/2. R: rank 1/2/3 at levels 6/11/16.
+    // One skill point per level. Unlearned abilities can't be cast.
+    public NetworkVariable<int> abilityRanks = new NetworkVariable<int>(0,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);   // 4 bits per slot
+    public NetworkVariable<int> skillPoints = new NetworkVariable<int>(0,
+        NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    private int lastCastSlot = -1; private float lastCastTime = -99f;
+
+    /// <summary>Server: an ability cast went through the gates (the tutorial listens).</summary>
+    public event Action<int> ServerCasting;
+
+    public int AbilityRank(int slot) => slot < 0 || slot > 3 ? 0 : (abilityRanks.Value >> (slot * 4)) & 0xF;
+    public static int MaxRankFor(int slot, int lvl) => slot == 3 ? (lvl >= 16 ? 3 : lvl >= 11 ? 2 : lvl >= 6 ? 1 : 0) : Mathf.Min(5, (lvl + 1) / 2);
+    public int MaxRank(int slot) => MaxRankFor(slot, level.Value);
+    public static int RankCap(int slot) => slot == 3 ? 3 : 5;
+    public bool CanRankUp(int slot) => skillPoints.Value > 0 && AbilityRank(slot) < MaxRank(slot);
+
+    /// <summary>Owner: spend a skill point on Q/W/E/R.</summary>
+    public void RequestRankUp(int slot) { if (IsServer) ServerRankUp(slot); else RankUpServerRpc(slot); }
+    [ServerRpc] private void RankUpServerRpc(int slot) => ServerRankUp(slot);
+
+    public bool ServerRankUp(int slot)
+    {
+        if (!IsServer || slot < 0 || slot > 3 || !CanRankUp(slot)) return false;
+        abilityRanks.Value += 1 << (slot * 4);
+        skillPoints.Value--;
+        return true;
+    }
+
+    /// <summary>Bots: R whenever possible, then Q > W > E.</summary>
+    void ServerAutoRank()
+    {
+        int guard = 8;
+        while (skillPoints.Value > 0 && guard-- > 0)
+            if (!ServerRankUp(3) && !ServerRankUp(0) && !ServerRankUp(1) && !ServerRankUp(2)) break;
+    }
+
+    /// <summary>Damage multiplier from the rank of the ability that's hitting (Q/W/E 0.8 → 1.4, R 0.85 → 1.45).</summary>
+    public float RankDamageMultiplier
+    {
+        get
+        {
+            int slot = Time.time - lastCastTime <= 6f ? lastCastSlot : -1;
+            if (slot < 0)
+            {
+                // Lingering effects (poison clouds, turrets): use the average learned rank
+                float sum = 0f; int n = 0;
+                for (int i = 0; i < 4; i++) { int r = AbilityRank(i); if (r > 0) { sum += RankMult(i, r); n++; } }
+                return n > 0 ? sum / n : 1f;
+            }
+            return RankMult(slot, Mathf.Max(1, AbilityRank(slot)));
+        }
+    }
+    static float RankMult(int slot, int rank) => slot == 3 ? 0.85f + 0.3f * (rank - 1) : 0.8f + 0.15f * (rank - 1);
+
     // ── RECALL (League "B"): channel 8s, then teleport to your fountain ─────────
     public const float RecallTime = 8f;
     public NetworkVariable<bool> recalling = new NetworkVariable<bool>(false,
@@ -239,6 +295,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
 
     public override void OnNetworkSpawn()
     {
+        if (IsServer && abilityRanks.Value == 0 && skillPoints.Value == 0) skillPoints.Value = level.Value;   // 1 at level 1
         controller       = GetComponent<CharacterController>();
         abilitySystem    = GetComponent<AbilitySystem>();
         corruptionSystem = GetComponent<CorruptionSystem>();
@@ -438,7 +495,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     protected void HitUnit(ITargetable t, float amount, DamageType type = DamageType.Physical)
     {
         if (!IsServer || t == null || !t.IsTargetAlive) return;
-        Targeting.Hit(t, amount * UnitDamageScale * (1f + abilityDamageBonus), this, type);
+        Targeting.Hit(t, amount * UnitDamageScale * (1f + abilityDamageBonus) * RankDamageMultiplier, this, type);
     }
 
     /// <summary>Server: damage over time on a minion/monster (poison, bleed). Stops if it dies.</summary>
@@ -520,7 +577,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         if (source != null && source.corruptionSystem != null) amount *= source.corruptionSystem.GetDamageMultiplier();
         if (source != null) amount *= 1f + (source.baseAttackDamage + source.bonusAbilityPower) / 300f;
         bool basic = DamageNumbers.BasicAttack;
-        if (source != null && !basic) amount *= 1f + source.abilityDamageBonus;                       // ability damage items
+        if (source != null && !basic) amount *= (1f + source.abilityDamageBonus) * source.RankDamageMultiplier;   // items + ability rank
         if (source != null && basic && evasion > 0f && UnityEngine.Random.value < Mathf.Min(evasion, 0.4f)) return; // EVADED
         float pen = source != null ? Mathf.Clamp(source.armorPen, 0f, 0.6f) : 0f;
         if (type == DamageType.Physical) amount *= 100f / (100f + Mathf.Max(0f, (armor + BuffStat(BuffType.ArmorBonus) * 100f) * (1f - pen)));
@@ -627,7 +684,11 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     {
         if (!IsServer || IsDead || slot < 0 || slot > 3) return;
         if (statusEffects != null && !statusEffects.CanCastAbilities()) return;
+        if (isBot && AbilityRank(slot) == 0) ServerAutoRank();
+        if (AbilityRank(slot) == 0) return;                 // not learned yet
+        lastCastSlot = slot; lastCastTime = Time.time;
         ServerCancelRecall();
+        try { ServerCasting?.Invoke(slot); } catch (Exception e) { Debug.LogException(e); }
 
         // Anti-cheat: clamp the target to a sane distance from the caster
         Vector3 offset = targetPosition - transform.position;
@@ -763,6 +824,8 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         {
             xp.Value -= XpToNextLevel;
             level.Value++;
+            skillPoints.Value++;
+            if (isBot) ServerAutoRank();
             OnLevelUp();
             LevelUpClientRpc(level.Value);
         }

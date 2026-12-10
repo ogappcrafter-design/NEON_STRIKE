@@ -23,7 +23,7 @@ public static class CISmoke
 {
     const string ScenePath = "Assets/NeonStrike/Scenes/TheStrip.unity";
     const double HardTimeout = 360;     // seconds of editor time before we give up
-    const float MatchSeconds = 40f;     // how long to let the match run after LOCK IN
+    const float MatchSeconds = 60f;     // how long to let the match run after LOCK IN
 
     static readonly List<string> report = new List<string>();
     static readonly HashSet<string> seen = new HashSet<string>();
@@ -83,6 +83,9 @@ public static class CISmoke
                 if (modeField != null) modeField.SetValue(fe, Enum.Parse(modeField.FieldType, "Bots"));
                 var lockIn = type.GetMethod("LockIn", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
                 if (lockIn == null) { Note("NO LockIn METHOD"); phase = 9; return; }
+                // Run the first-time tutorial on autopilot during the same match
+                TutorialDirector.Requested = true;
+                TutorialDirector.AutoPilot = true;
                 Debug.Log("[SMOKE] pressing LOCK IN");
                 lockIn.Invoke(fe, null);
                 lockAt = t; phase = 1;
@@ -177,10 +180,24 @@ public static class CISmoke
                 var home = h != null && TeamManager.Instance != null ? TeamManager.Instance.GetSpawnPoint(h.Team) : null;
                 if (h != null && home != null)
                     Note($"RECALL END: recalling={h.recalling.Value} distanceFromFountain={Vector3.Distance(h.transform.position, home.position):0.0}m");
+                if (h != null)
+                {
+                    // Skill points: learn Q and (if level 6+) R the way the + badge does
+                    h.RequestRankUp(0); h.RequestRankUp(3);
+                }
                 phase = 8;
             }
             else if (phase == 8 && t > lockAt + MatchSeconds)
             {
+                var td = TutorialDirector.Instance;
+                Note($"TUTORIAL: created={(td != null)} step={(td != null ? td.CurrentStep : "-")} finished={(td != null && td.Finished)} doneFlag={TutorialDirector.Done}");
+                var po2 = NetworkManager.Singleton.LocalClient?.PlayerObject;
+                var h2 = po2 != null ? po2.GetComponent<BaseHero>() : null;
+                if (h2 != null)
+                    Note($"RANKS: level={h2.level.Value} Q={h2.AbilityRank(0)} W={h2.AbilityRank(1)} E={h2.AbilityRank(2)} R={h2.AbilityRank(3)} points={h2.skillPoints.Value} rankUI={UnityEngine.Object.FindObjectsOfType<AbilityRankUI>().Length}");
+                int botsRanked = 0, bots = 0;
+                foreach (var b in BaseHero.All) if (b != null && b.isBot) { bots++; if (b.AbilityRank(0) + b.AbilityRank(1) + b.AbilityRank(2) + b.AbilityRank(3) > 0) botsRanked++; }
+                Note($"BOT RANKS: {botsRanked}/{bots} bots have learned abilities");
                 var nm = NetworkManager.Singleton;
                 Note($"AFTER {MatchSeconds}s: spawned={(nm != null && nm.SpawnManager != null ? nm.SpawnManager.SpawnedObjectsList.Count : -1)}");
                 phase = 9;
