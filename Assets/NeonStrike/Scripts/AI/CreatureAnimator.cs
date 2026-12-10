@@ -1,0 +1,101 @@
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+/// <summary>
+/// Plays a jungle creature's animation clips (Idle, Attack, Hit, Death, Spawn, Roar)
+/// with smooth crossfades, without needing an Animator Controller asset.
+/// One-shots return to Idle by themselves; Death holds its last pose.
+/// </summary>
+[RequireComponent(typeof(Animator))]
+public class CreatureAnimator : MonoBehaviour
+{
+    public enum Clip { Idle, Attack, Hit, Death, Spawn, Roar }
+
+    [Tooltip("Order: Idle, Attack, Hit, Death, Spawn, Roar")]
+    public AnimationClip[] clips = new AnimationClip[6];
+    public float fade = 0.15f;
+
+    PlayableGraph graph;
+    AnimationMixerPlayable mixer;
+    AnimationClipPlayable[] players;
+    int current = -1, previous = -1;
+    float fadeT = 1f, lastHit;
+    bool ready;
+
+    void OnEnable()
+    {
+        var animator = GetComponent<Animator>();
+        animator.applyRootMotion = false;
+        graph = PlayableGraph.Create("Creature_" + name);
+        graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+        mixer = AnimationMixerPlayable.Create(graph, clips.Length);
+        players = new AnimationClipPlayable[clips.Length];
+        for (int i = 0; i < clips.Length; i++)
+        {
+            if (clips[i] == null) continue;
+            players[i] = AnimationClipPlayable.Create(graph, clips[i]);
+            players[i].SetApplyFootIK(false);
+            graph.Connect(players[i], 0, mixer, i);
+            mixer.SetInputWeight(i, 0f);
+        }
+        var output = AnimationPlayableOutput.Create(graph, "Anim", animator);
+        output.SetSourcePlayable(mixer);
+        graph.Play();
+        ready = true;
+        current = -1;
+        Play(Clip.Idle, 0f);
+    }
+
+    void OnDisable()
+    {
+        ready = false;
+        if (graph.IsValid()) graph.Destroy();
+    }
+
+    public void Play(Clip c, float fadeTime = -1f)
+    {
+        if (!ready) return;
+        int i = (int)c;
+        if (i >= clips.Length || clips[i] == null) { if (c != Clip.Idle) Play(Clip.Idle, fadeTime); return; }
+        if (c == Clip.Hit)
+        {
+            // Don't interrupt an attack, death or spawn with a flinch; throttle spam
+            if (current == (int)Clip.Death || current == (int)Clip.Attack || current == (int)Clip.Spawn || Time.time - lastHit < 0.6f) return;
+            lastHit = Time.time;
+        }
+        if (current == (int)Clip.Death && c != Clip.Spawn) return;   // dead stays dead until respawn
+
+        previous = current == i ? -1 : current;
+        current = i;
+        players[i].SetTime(0);
+        players[i].SetSpeed(1);
+        players[i].Play();
+        fadeT = 0f;
+        fade = fadeTime >= 0f ? fadeTime : 0.15f;
+        if (fade <= 0f) { for (int k = 0; k < clips.Length; k++) mixer.SetInputWeight(k, k == i ? 1f : 0f); fadeT = 1f; }
+    }
+
+    public bool IsPlaying(Clip c) => current == (int)c;
+
+    void Update()
+    {
+        if (!ready || current < 0) return;
+
+        if (fadeT < 1f)
+        {
+            fadeT = Mathf.Min(1f, fadeT + Time.deltaTime / Mathf.Max(0.01f, fade));
+            for (int k = 0; k < clips.Length; k++)
+                mixer.SetInputWeight(k, k == current ? fadeT : k == previous ? 1f - fadeT : 0f);
+        }
+
+        var clip = clips[current];
+        if (clip == null || clip.isLooping) return;
+        double t = players[current].GetTime();
+        if (t >= clip.length)
+        {
+            if (current == (int)Clip.Death) { players[current].SetTime(clip.length); players[current].Pause(); return; }
+            Play(Clip.Idle, 0.25f);
+        }
+    }
+}

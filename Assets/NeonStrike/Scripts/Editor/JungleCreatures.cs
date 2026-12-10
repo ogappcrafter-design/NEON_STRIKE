@@ -1,0 +1,194 @@
+#if UNITY_EDITOR
+// ─────────────────────────────────────────────────────────────────────────────
+//  JungleCreatures — puts Kayla's rigged, animated creature models into the
+//  jungle camps. Sets up the FBX importers (Generic rig, one clip per file,
+//  looping from the pack's *_clips.json), builds Standard materials from the
+//  textures (alpha = smoothness), sizes and faces each creature, and wires a
+//  CreatureAnimator with Idle / Attack / Hit / Death / Spawn / Roar.
+//  Models: CC0 "Creatures" pack (Models/Creatures/LICENSE-CC0.txt).
+// ─────────────────────────────────────────────────────────────────────────────
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+public static class JungleCreatures
+{
+    const string Root = "Assets/NeonStrike/Models/Creatures";
+
+    class Def
+    {
+        public string attack, spawn, roar, tex, normal;
+        public float size;                 // longest side in metres
+        public string[] hide = new string[0];
+    }
+
+    static readonly Dictionary<string, Def> Defs = new Dictionary<string, Def>
+    {
+        { "Rhino",      new Def { attack = "Gore",   spawn = "Wake",  roar = "Roar",   tex = "T_Rhino",       size = 3.6f } },
+        { "Rat",        new Def { attack = "Bite",   spawn = "GetUp", roar = "Threat", tex = "T_Rat_Plague",  size = 1.9f } },
+        { "Spider",     new Def { attack = "Strike", spawn = "GetUp", roar = "Threat", tex = "T_Spider",      size = 2.8f } },
+        { "Warg",       new Def { attack = "Bite",   spawn = "GetUp", roar = "Howl",   tex = "T_Warg_Black",  normal = "T_Warg_Normal", size = 3.0f,
+                                  hide = new[] { "WargTack", "WargMask" } } },
+        { "ZombieWolf", new Def { attack = "Bite",   spawn = "GetUp", roar = "Howl",   tex = "T_ZombieWolf",  size = 2.1f } },
+        { "Bear",       new Def { attack = "Swipe",  spawn = "Wake",  roar = "Roar",   tex = "T_Bear",        size = 2.8f } },
+    };
+
+    [System.Serializable] class ClipInfo { public string name; public bool loop; }
+    [System.Serializable] class ClipList { public ClipInfo[] clips; }
+
+    /// <summary>Adds the creature under the camp. Returns false if its files aren't in the project.</summary>
+    public static bool Attach(GameObject camp, string creature)
+    {
+        if (!Defs.TryGetValue(creature, out var d)) return false;
+        string dir = $"{Root}/{creature}";
+        string main = $"{dir}/{creature}.fbx";
+        if (!File.Exists(main)) { Debug.LogWarning($"[NEON STRIKE] Creature missing: {main}"); return false; }
+
+        try
+        {
+            // ── Import settings ──────────────────────────────────────────────
+            if (AssetImporter.GetAtPath(main) is ModelImporter mi)
+            {
+                mi.animationType = ModelImporterAnimationType.Generic;
+                mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                mi.importAnimation = false;
+                mi.materialImportMode = ModelImporterMaterialImportMode.None;
+                mi.importCameras = false; mi.importLights = false;
+                mi.SaveAndReimport();
+            }
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(main).OfType<Avatar>().FirstOrDefault();
+
+            var loops = new Dictionary<string, bool>();
+            string json = $"{dir}/{creature.ToLowerInvariant()}_clips.json";
+            if (File.Exists(json))
+            {
+                var list = JsonUtility.FromJson<ClipList>(File.ReadAllText(json));
+                if (list?.clips != null) foreach (var c in list.clips) if (c?.name != null) loops[c.name] = c.loop;
+            }
+
+            string[] names = { "Idle", d.attack, "Hit", "Death", d.spawn, d.roar };
+            var clips = new AnimationClip[names.Length];
+            for (int i = 0; i < names.Length; i++)
+            {
+                string path = $"{dir}/{creature}@{names[i]}.fbx";
+                if (!File.Exists(path)) continue;
+                if (AssetImporter.GetAtPath(path) is ModelImporter ci)
+                {
+                    ci.animationType = ModelImporterAnimationType.Generic;
+                    if (avatar != null) { ci.avatarSetup = ModelImporterAvatarSetup.CopyFromOther; ci.sourceAvatar = avatar; }
+                    ci.importAnimation = true;
+                    ci.materialImportMode = ModelImporterMaterialImportMode.None;
+                    ci.importCameras = false; ci.importLights = false;
+                    bool loop = loops.TryGetValue(names[i], out var l) ? l : names[i] == "Idle";
+                    var ca = ci.defaultClipAnimations;
+                    foreach (var c in ca) { c.name = names[i]; c.loopTime = loop; c.loopPose = loop; c.lockRootPositionXZ = true; c.keepOriginalPositionXZ = true; }
+                    ci.clipAnimations = ca;
+                    ci.SaveAndReimport();
+                }
+                clips[i] = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+            }
+
+            // ── Material ─────────────────────────────────────────────────────
+            var mat = BuildMaterial(dir, creature, d);
+
+            // ── Instance ─────────────────────────────────────────────────────
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(main);
+            if (prefab == null) return false;
+            var pivot = new GameObject(creature + " Pivot").transform;
+            pivot.SetParent(camp.transform, false);
+            var model = (GameObject)Object.Instantiate(prefab, pivot, false);
+            model.name = creature;
+
+            foreach (var hideName in d.hide)
+                foreach (var t in model.GetComponentsInChildren<Transform>(true))
+                    if (t.name == hideName) t.gameObject.SetActive(false);
+
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = new Material[r.sharedMaterials.Length];
+                for (int k = 0; k < mats.Length; k++) mats[k] = mat;
+                r.sharedMaterials = mats;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                if (r is SkinnedMeshRenderer smr) { smr.updateWhenOffscreen = false; smr.quality = SkinQuality.Bone2; }
+            }
+
+            // Size: longest horizontal side = d.size metres
+            var b = Bounds(model);
+            float longest = Mathf.Max(b.size.x, b.size.z);
+            if (longest > 0.01f) model.transform.localScale = Vector3.one * (d.size / longest);
+            b = Bounds(model);
+            // Feet on the floor (the camp object sits 1 m up)
+            model.transform.position += Vector3.up * (camp.transform.position.y - 1f - b.min.y);
+
+            // Face +Z: if the head is behind the root, turn the model around
+            var head = model.GetComponentsInChildren<Transform>(true)
+                            .FirstOrDefault(t => t.name.ToLowerInvariant().Contains("head"));
+            if (head != null && model.transform.InverseTransformPoint(head.position).z < -0.05f)
+                model.transform.localRotation = Quaternion.Euler(0, 180, 0);
+
+            // Look toward the middle of the map
+            Vector3 toCenter = -camp.transform.position; toCenter.y = 0f;
+            if (toCenter.sqrMagnitude > 0.1f) pivot.rotation = Quaternion.LookRotation(toCenter.normalized);
+
+            // Animation
+            var animator = model.GetComponent<Animator>();
+            if (animator == null) animator = model.AddComponent<Animator>();
+            animator.runtimeAnimatorController = null;
+            animator.avatar = avatar;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            var ca2 = model.AddComponent<CreatureAnimator>();
+            ca2.clips = clips;
+
+            Debug.Log($"[NEON STRIKE] Jungle: {creature} placed in {camp.name} (clips {clips.Count(c => c != null)}/6)");
+            return true;
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"[NEON STRIKE] Jungle creature {creature} failed: {e}");
+            return false;
+        }
+    }
+
+    static Material BuildMaterial(string dir, string creature, Def d)
+    {
+        string path = $"{dir}/M_{creature}.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null) { mat = new Material(Shader.Find("Standard")) { name = "M_" + creature }; AssetDatabase.CreateAsset(mat, path); }
+        mat.shader = Shader.Find("Standard");
+        mat.enableInstancing = true;
+
+        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{d.tex}.png");
+        if (tex != null)
+        {
+            mat.SetTexture("_MainTex", tex);
+            // Alpha = smoothness
+            mat.SetFloat("_SmoothnessTextureChannel", 1f);
+            mat.EnableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+            mat.SetFloat("_GlossMapScale", 0.65f);
+        }
+        if (!string.IsNullOrEmpty(d.normal))
+        {
+            string np = $"{dir}/{d.normal}.png";
+            if (AssetImporter.GetAtPath(np) is TextureImporter ti && ti.textureType != TextureImporterType.NormalMap)
+            { ti.textureType = TextureImporterType.NormalMap; ti.SaveAndReimport(); }
+            var n = AssetDatabase.LoadAssetAtPath<Texture2D>(np);
+            if (n != null) { mat.SetTexture("_BumpMap", n); mat.EnableKeyword("_NORMALMAP"); }
+        }
+        mat.SetFloat("_Metallic", 0f);
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    static Bounds Bounds(GameObject go)
+    {
+        var rs = go.GetComponentsInChildren<Renderer>(false);
+        if (rs.Length == 0) return new Bounds(go.transform.position, Vector3.one);
+        var b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        return b;
+    }
+}
+#endif

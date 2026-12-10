@@ -166,6 +166,55 @@ public class HUDManager : MonoBehaviour
 
     ShopUI shopUI;
 
+    // ── Jungle buff chips (ATK / DEF countdowns under the SHOP button) ─────────
+    float atkUntil, defUntil;
+    TMPro.TMP_Text atkChip, defChip;
+
+    public void ShowJungleBuff(bool atk, bool def, float duration)
+    {
+        if (atkChip == null) atkChip = BuffChip("ATK", new Vector2(125, -418), new Color(1f, 0.45f, 0.12f));
+        if (defChip == null) defChip = BuffChip("DEF", new Vector2(280, -418), new Color(0.2f, 0.8f, 1f));
+        if (atk) { atkUntil = Time.time + duration; NeonZap.Fire((RectTransform)atkChip.transform.parent, new Color(1f, 0.45f, 0.12f), 0.8f); }
+        if (def) { defUntil = Time.time + duration; NeonZap.Fire((RectTransform)defChip.transform.parent, new Color(0.2f, 0.8f, 1f), 0.8f); }
+        TickJungleBuffs();
+    }
+
+    TMPro.TMP_Text BuffChip(string label, Vector2 pos, Color c)
+    {
+        var rt = new GameObject(label + " Buff", typeof(RectTransform)).GetComponent<RectTransform>();
+        rt.SetParent(transform, false);
+        rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.anchoredPosition = pos; rt.sizeDelta = new Vector2(146, 54);
+        var bg = rt.gameObject.AddComponent<UnityEngine.UI.Image>();
+        bg.color = new Color(c.r * 0.15f, c.g * 0.15f, c.b * 0.15f, 0.92f); bg.raycastTarget = false;
+        NeonStyle.Glassify(bg, c);
+        NeonStyle.AddRim(rt, c, 2f);
+        var trt = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
+        trt.SetParent(rt, false); trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.sizeDelta = Vector2.zero;
+        var t = trt.gameObject.AddComponent<TMPro.TextMeshProUGUI>();
+        t.fontSize = 28; t.color = c; t.alignment = TMPro.TextAlignmentOptions.Center; t.raycastTarget = false; t.fontStyle = TMPro.FontStyles.Bold;
+        NeonStyle.StyleText(t, false);
+        rt.gameObject.SetActive(false);
+        return t;
+    }
+
+    void TickJungleBuffs()
+    {
+        TickChip(atkChip, "ATK", atkUntil);
+        TickChip(defChip, "DEF", defUntil);
+    }
+
+    static void TickChip(TMPro.TMP_Text chip, string label, float until)
+    {
+        if (chip == null) return;
+        float left = until - Time.time;
+        var go = chip.transform.parent.gameObject;
+        if (left <= 0f) { if (go.activeSelf) go.SetActive(false); return; }
+        if (!go.activeSelf) go.SetActive(true);
+        chip.text = $"{label} ▲ {Mathf.CeilToInt(left)}";
+        // Blink the last 5 seconds
+        chip.alpha = left > 5f ? 1f : 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(Time.time * 6f));
+    }
+
     static Sprite circleSprite;
     static Sprite Circle()
     {
@@ -241,6 +290,7 @@ public class HUDManager : MonoBehaviour
         UpdateAbilityCooldowns();
         UpdateAbilityNames();
         UpdateTeamBanner();
+        TickJungleBuffs();
         if (toastText != null && toastText.gameObject.activeSelf && Time.time > toastHideTime)
             toastText.gameObject.SetActive(false);
     }

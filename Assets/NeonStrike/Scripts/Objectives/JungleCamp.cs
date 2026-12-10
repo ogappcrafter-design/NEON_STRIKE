@@ -1,7 +1,14 @@
 // Assets/Scripts/Objectives/JungleCamp.cs
 // Neon Strike — Jungle Camp
-// Handles both jungle sides: The Maintenance Level (Architecture) and The Dead Zone (Strip).
-// Certain camps grant STRIKE exposure stacks to the killer.
+// One jungle monster per camp, on both jungle sides: The Maintenance Level
+// (Architecture) and The Dead Zone (Strip).
+//
+// Kill rewards (to the hero who lands the killing blow):
+//   • a small Neon bonus
+//   • XP
+//   • a temporary buff — ATK (+15% damage), DEF (+25 armor & resist), or BOTH.
+//     Boss camps give BOTH to the killer's whole team and last longer.
+// Monsters fight back, chase nobody (they hold their den), and heal up if you walk away.
 
 using UnityEngine;
 using Unity.Netcode;
@@ -10,64 +17,81 @@ using System.Collections.Generic;
 
 public enum CampDifficulty { Weak, Standard, Hard }
 public enum CampBuff       { None, ArchitectureBuff, StripBuff }
+public enum CampReward     { Attack, Defense, Both }
 
 public class JungleCamp : NetworkBehaviour, ITargetable
 {
     [Header("Camp Identity")]
     public string      campName;
+    [Tooltip("What the players see, e.g. ALPHA WARG")]
+    public string      monsterName = "MONSTER";
     public NeonTeam    associatedTeam;
     public CampDifficulty difficulty;
-    public float       respawnTime;
+    public float       respawnTime = 90f;
 
     [Header("Rewards")]
-    public float       neonRewardMin   = 80f;
-    public float       neonRewardMax   = 120f;
+    public CampReward  reward = CampReward.Attack;
+    [Tooltip("Boss camps share the buff with the killer's whole team")]
+    public bool        teamWideBuff;
+    public float       neonRewardMin   = 40f;
+    public float       neonRewardMax   = 55f;
     public float       xpReward        = 60f;
-    public CampBuff    buffOnKill      = CampBuff.None;
-    public bool        grantStrikeExposure = false;
+    public float       buffDuration    = 60f;
+    [Tooltip("0.15 = +15% damage")]       public float attackBuff  = 0.15f;
+    [Tooltip("0.25 = +25 armor & resist")] public float defenseBuff = 0.25f;
     public float       corruptionPointsOnKill = 30f;
+    public bool        grantStrikeExposure = false;
+    [HideInInspector] public CampBuff buffOnKill = CampBuff.None;   // legacy field, kept for old scenes
 
-    [Header("Buff Durations")]
-    public float architectureBuffDuration = 90f;  // +15% dmg reduction, +10 armor
-    public float stripBuffDuration        = 90f;  // +15% ability power, +10% healing
+    [Header("Combat")]
+    public float attackRange   = 3.6f;
+    public float leashRadius   = 9f;
+    public float attackInterval = 1.6f;
 
     // ── Networked State ──────────────────────────────────────────────────────
-
     public NetworkVariable<bool> isAlive = new NetworkVariable<bool>(
         false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-
     public NetworkVariable<float> campHP = new NetworkVariable<float>(
         500f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-
     public NetworkVariable<float> campMaxHP = new NetworkVariable<float>(
         500f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     // ── Private ──────────────────────────────────────────────────────────────
-
-    private float attackTimer;
-
-    // ─────────────────────────────────────────────────────────────────────────
-    //  LIFECYCLE
-    // ─────────────────────────────────────────────────────────────────────────
+    CreatureAnimator anim;
+    Collider[] cols;
+    Vector3 home;
+    BaseHero aggro;
+    float attackTimer, lastEngaged = -99f;
+    static readonly Collider[] overlap = new Collider[32];
 
     public override void OnNetworkSpawn()
     {
+        home = transform.position;
+        anim = GetComponentInChildren<CreatureAnimator>(true);
+        cols = GetComponents<Collider>();
         WorldBars.Track(transform, WorldBars.Style.Monster, () => campHP.Value, () => campMaxHP.Value, () => NeonTeam.None,
                         () => IsSpawned && isAlive.Value);
-        if (!IsServer) return;
+        isAlive.OnValueChanged += OnAliveChanged;
+        campHP.OnValueChanged  += OnHPChanged;
+        ApplyAliveVisuals(isAlive.Value, false);
 
-        // Set camp HP based on difficulty
-        float hp = difficulty == CampDifficulty.Weak   ? 300f :
-                   difficulty == CampDifficulty.Standard? 600f : 1200f;
+        if (!IsServer) return;
+        float hp = difficulty == CampDifficulty.Weak ? 350f : difficulty == CampDifficulty.Standard ? 650f : 1400f;
         campMaxHP.Value = hp;
         campHP.Value    = hp;
         isAlive.Value   = true;
     }
 
+    public override void OnNetworkDespawn()
+    {
+        isAlive.OnValueChanged -= OnAliveChanged;
+        campHP.OnValueChanged  -= OnHPChanged;
+    }
+
     void Update()
     {
         if (!IsServer || !isAlive.Value) return;
-        AttackNearbyHeroes();
+        Fight();
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -75,66 +99,125 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     // ─────────────────────────────────────────────────────────────────────────
 
     [ServerRpc(RequireOwnership = false)]
-    public void TakeDamageServerRpc(float amount, ulong attackerClientId) => ServerTakeDamage(amount, attackerClientId);
+    public void TakeDamageServerRpc(float amount, ulong attackerClientId)
+    {
+        BaseHero h = null;
+        if (NetworkManager.Singleton.ConnectedClients.TryGetValue(attackerClientId, out var client))
+            h = client.PlayerObject != null ? client.PlayerObject.GetComponent<BaseHero>() : null;
+        ServerTakeDamage(amount, h);
+    }
 
-    /// <summary>Server-side damage entry point.</summary>
+    /// <summary>Server-side damage entry point. Old callers pass a client id.</summary>
     public void ServerTakeDamage(float amount, ulong attackerClientId)
     {
-        if (!IsServer || !isAlive.Value) return;
+        BaseHero h = null;
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.ConnectedClients.TryGetValue(attackerClientId, out var client))
+            h = client.PlayerObject != null ? client.PlayerObject.GetComponent<BaseHero>() : null;
+        ServerTakeDamage(amount, h);
+    }
 
+    public void ServerTakeDamage(float amount, BaseHero attacker)
+    {
+        if (!IsServer || !isAlive.Value || amount <= 0f) return;
+        if (attacker != null && !attacker.IsDead)
+        {
+            if (aggro == null || aggro.IsDead) aggro = attacker;
+            lastEngaged = Time.time;
+        }
         campHP.Value = Mathf.Max(0f, campHP.Value - amount);
-        if (campHP.Value <= 0f) OnCampKilled(attackerClientId);
+        if (campHP.Value <= 0f) OnCampKilled(attacker);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    //  KILL LOGIC
+    //  FIGHTING BACK
     // ─────────────────────────────────────────────────────────────────────────
 
-    private void OnCampKilled(ulong killerClientId)
+    void Fight()
     {
-        isAlive.Value = false;
+        // Drop targets that died or left the den
+        if (aggro != null && (aggro.IsDead || !aggro.IsSpawned || Flat(aggro.transform.position - home) > leashRadius)) aggro = null;
+        if (aggro == null) aggro = NearestHero(attackRange);
 
-        if (NetworkManager.Singleton.ConnectedClients.TryGetValue(killerClientId, out var client))
+        // Nobody around for a while: heal back up (no free half-HP kills)
+        if (aggro == null)
         {
-            GameObject playerObj = client.PlayerObject?.gameObject;
-            if (playerObj != null)
-            {
-                // Award Neon
-                float neon = Random.Range(neonRewardMin, neonRewardMax);
-                playerObj.GetComponent<NeonCurrency>()?.AwardNeon(neon);
-
-                // Award corruption points
-                playerObj.GetComponent<CorruptionSystem>()?.AddCorruptionPoints(corruptionPointsOnKill);
-
-                // STRIKE exposure stack on specific camps
-                if (grantStrikeExposure)
-                {
-                    playerObj.GetComponent<CorruptionSystem>()?.AddCorruptionPoints(25f);
-                    Debug.Log($"{playerObj.name} absorbed STRIKE exposure from {campName}.");
-                }
-            }
+            if (Time.time - lastEngaged > 4f && campHP.Value < campMaxHP.Value)
+                campHP.Value = Mathf.Min(campMaxHP.Value, campHP.Value + campMaxHP.Value * 0.12f * Time.deltaTime);
+            return;
         }
 
-        // Grant buff if applicable
-        if (buffOnKill != CampBuff.None)
-            GrantBuffToKillerTeam(killerClientId);
+        lastEngaged = Time.time;
+        attackTimer += Time.deltaTime;
+        if (attackTimer < attackInterval) return;
+        if (Flat(aggro.transform.position - transform.position) > attackRange + 0.8f) return;   // kiting: wait
+        attackTimer = 0f;
 
-        StartCoroutine(RespawnCamp());
+        float dmg = difficulty == CampDifficulty.Weak ? 18f : difficulty == CampDifficulty.Standard ? 34f : 60f;
+        AttackClientRpc(aggro.transform.position);
+        StartCoroutine(LandHit(aggro, dmg, 0.35f));
     }
 
-    private void GrantBuffToKillerTeam(ulong killerClientId)
+    IEnumerator LandHit(BaseHero target, float dmg, float delay)
     {
-        NeonTeam killerTeam = TeamManager.Instance != null
-            ? TeamManager.Instance.GetTeamForClient(killerClientId)
-            : NeonTeam.None;
+        yield return new WaitForSeconds(delay);   // let the bite/swipe animation connect
+        if (target != null && !target.IsDead && isAlive.Value &&
+            Flat(target.transform.position - transform.position) <= attackRange + 1.2f)
+            target.ApplyDamage(dmg);
+    }
 
-        if (killerTeam == NeonTeam.None) return;
+    BaseHero NearestHero(float range)
+    {
+        BaseHero best = null; float bestD = float.MaxValue;
+        foreach (var h in BaseHero.All)
+        {
+            if (h == null || h.IsDead || !h.IsSpawned) continue;
+            float d = Flat(h.transform.position - transform.position);
+            if (d <= range && d < bestD) { best = h; bestD = d; }
+        }
+        return best;
+    }
 
-        float duration = buffOnKill == CampBuff.ArchitectureBuff
-            ? architectureBuffDuration
-            : stripBuffDuration;
+    static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
 
-        GrantBuffClientRpc((int)killerTeam, (int)buffOnKill, duration);
+    // ─────────────────────────────────────────────────────────────────────────
+    //  KILL REWARDS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private void OnCampKilled(BaseHero killer)
+    {
+        isAlive.Value = false;
+        aggro = null;
+
+        float neon = Mathf.Round(Random.Range(neonRewardMin, neonRewardMax));
+        bool atk = reward != CampReward.Defense, def = reward != CampReward.Attack;
+
+        if (killer != null)
+        {
+            killer.GetComponent<NeonCurrency>()?.AwardNeon(neon);
+            killer.AddXP(xpReward);
+            var cs = killer.GetComponent<CorruptionSystem>();
+            cs?.AddCorruptionPoints(corruptionPointsOnKill + (grantStrikeExposure ? 25f : 0f));
+
+            var receivers = new List<BaseHero>();
+            if (teamWideBuff) { foreach (var h in BaseHero.All) if (h != null && h.Team == killer.Team && !h.IsDead) receivers.Add(h); }
+            else receivers.Add(killer);
+
+            foreach (var h in receivers)
+            {
+                var bm = h.buffManager;
+                if (bm == null) continue;
+                if (atk) bm.AddBuff("Jungle_ATK", BuffType.DamageBonus, attackBuff, buffDuration);
+                if (def)
+                {
+                    bm.AddBuff("Jungle_DEF_Armor", BuffType.ArmorBonus, defenseBuff, buffDuration);
+                    bm.AddBuff("Jungle_DEF_Resist", BuffType.MagicResistBonus, defenseBuff, buffDuration);
+                }
+            }
+
+            CampRewardClientRpc((int)killer.Team, killer.OwnerClientId, killer.isBot, teamWideBuff, atk, def, buffDuration, neon, monsterName);
+        }
+
+        StartCoroutine(RespawnCamp());
     }
 
     private IEnumerator RespawnCamp()
@@ -142,61 +225,76 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         yield return new WaitForSeconds(respawnTime);
         campHP.Value  = campMaxHP.Value;
         isAlive.Value = true;
-        RespawnVFXClientRpc();
     }
 
-    private void AttackNearbyHeroes()
+    // ─────────────────────────────────────────────────────────────────────────
+    //  VISUALS (every client)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    void OnAliveChanged(bool was, bool now) => ApplyAliveVisuals(now, true);
+
+    void ApplyAliveVisuals(bool alive, bool animate)
     {
-        attackTimer += Time.deltaTime;
-        if (attackTimer < 1.5f) return;
-        attackTimer = 0f;
-
-        float dmg = difficulty == CampDifficulty.Weak ? 15f :
-                    difficulty == CampDifficulty.Standard ? 30f : 55f;
-        float range = 3f;
-
-        Collider[] hits = Physics.OverlapSphere(transform.position, range);
-        foreach (var col in hits)
+        if (cols != null) foreach (var c in cols) if (c != null) c.enabled = alive;
+        if (anim == null) return;
+        if (alive)
         {
-            BaseHero hero = col.GetComponent<BaseHero>();
-            if (hero != null)
-            {
-                hero.ApplyDamage(dmg);
-                break;
-            }
+            anim.gameObject.SetActive(true);
+            anim.Play(animate ? CreatureAnimator.Clip.Spawn : CreatureAnimator.Clip.Idle, animate ? 0f : -1f);
         }
+        else if (animate)
+        {
+            anim.Play(CreatureAnimator.Clip.Death, 0.1f);
+            StartCoroutine(HideAfter(3.5f));
+        }
+        else anim.gameObject.SetActive(false);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    //  CLIENT RPCS
-    // ─────────────────────────────────────────────────────────────────────────
-
-    [ClientRpc]
-    private void GrantBuffClientRpc(int teamIndex, int buffType, float duration)
+    IEnumerator HideAfter(float t)
     {
-        NeonTeam myTeam = TeamManager.Instance != null
-            ? TeamManager.Instance.GetTeamForClient(NetworkManager.Singleton.LocalClientId)
-            : NeonTeam.None;
+        yield return new WaitForSeconds(t);
+        if (!isAlive.Value && anim != null) anim.gameObject.SetActive(false);
+    }
 
-        if ((int)myTeam != teamIndex) return;
-
-        CampBuff buff = (CampBuff)buffType;
-        if (buff == CampBuff.ArchitectureBuff)
-            Debug.Log($"ARCHITECTURE BUFF: +15% dmg reduction, +10 armor/resist for {duration}s");
-        else
-            Debug.Log($"STRIP BUFF: +15% ability power, +10% healing for {duration}s");
+    void OnHPChanged(float before, float after)
+    {
+        if (anim != null && after < before && after > 0f && isAlive.Value) anim.Play(CreatureAnimator.Clip.Hit, 0.08f);
     }
 
     [ClientRpc]
-    private void RespawnVFXClientRpc()
+    private void AttackClientRpc(Vector3 targetPos)
     {
-        Debug.Log($"{campName} has respawned.");
+        if (anim == null) return;
+        var turn = anim.transform.parent != null && anim.transform.parent != transform ? anim.transform.parent : anim.transform;
+        Vector3 look = targetPos - turn.position; look.y = 0f;
+        if (look.sqrMagnitude > 0.01f) turn.rotation = Quaternion.LookRotation(look.normalized);
+        anim.Play(CreatureAnimator.Clip.Attack, 0.1f);
+    }
+
+    [ClientRpc]
+    private void CampRewardClientRpc(int team, ulong killerClient, bool killerIsBot, bool teamWide, bool atk, bool def, float duration, float neon, string monster)
+    {
+        var nm = NetworkManager.Singleton;
+        var po = nm != null && nm.LocalClient != null ? nm.LocalClient.PlayerObject : null;
+        var me = po != null ? po.GetComponent<BaseHero>() : null;
+        if (me == null) return;
+        bool iKilled = !killerIsBot && killerClient == nm.LocalClientId;
+        bool shared = teamWide && (int)me.Team == team;
+        if (!iKilled && !shared) return;
+
+        string buff = atk && def ? "ATK + DEF BOOST" : atk ? "ATK BOOST" : "DEF BOOST";
+        var hud = FindObjectOfType<HUDManager>();
+        if (hud == null) return;
+        hud.ShowSystemMessage(iKilled ? $"{monster} SLAIN · +{neon:0} ¢ · {buff}" : $"TEAM SLEW {monster} · {buff}");
+        hud.ShowJungleBuff(atk, def, duration);
     }
 
     void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, 3f);
+        Gizmos.DrawWireSphere(transform.position, attackRange);
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(Application.isPlaying ? home : transform.position, leashRadius);
     }
 
     // ── ITargetable ──────────────────────────────────────────────────────────
@@ -205,6 +303,5 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     public Transform  TargetTransform => transform;
     public TargetKind Kind            => TargetKind.Monster;
     public float      TargetHealth    => campHP.Value;
-    public void ReceiveHit(float amount, BaseHero sourceHero, DamageType type)
-        => ServerTakeDamage(amount, sourceHero != null ? sourceHero.OwnerClientId : ulong.MaxValue);
+    public void ReceiveHit(float amount, BaseHero sourceHero, DamageType type) => ServerTakeDamage(amount, sourceHero);
 }

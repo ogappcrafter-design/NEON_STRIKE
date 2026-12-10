@@ -1278,13 +1278,42 @@ public static class NeonStrikeSetup
         }
     }
 
+    // Jungle line-up: [side][camp] = creature, name, reward. Camp 1 on each side is the boss.
+    static readonly (string creature, string title, CampReward reward)[][] JungleLineup =
+    {
+        new[] { ("Rhino", "IRON RHINO", CampReward.Both), ("Rat", "PLAGUE RAT", CampReward.Attack), ("Spider", "SCRAP SPIDER", CampReward.Defense) },        // Maintenance Level
+        new[] { ("Warg", "ALPHA WARG", CampReward.Both),  ("ZombieWolf", "DEAD ZONE WOLF", CampReward.Attack), ("Bear", "BLACKOUT BEAR", CampReward.Defense) }, // Dead Zone
+    };
+
     static void Camp(string name, Transform parent, Vector3 pos, NeonTeam side, Material m, CampBuff buff)
     {
-        var go = NetObjPrim(name, parent, PrimitiveType.Capsule, pos + Vector3.up, new Vector3(1.4f, 1, 1.4f), m);
+        bool boss = buff != CampBuff.None;
+        int index = int.TryParse(name.Substring(name.LastIndexOf(' ') + 1), out var n) ? Mathf.Clamp(n - 1, 0, 2) : 0;
+        var pick = JungleLineup[side == NeonTeam.Architecture ? 0 : 1][index];
+
+        var go = NetObjPrim(name, parent, PrimitiveType.Capsule, pos + Vector3.up, Vector3.one, m);
+        var cap = go.GetComponent<CapsuleCollider>();
+        if (cap != null) { cap.radius = boss ? 1.5f : 1.0f; cap.height = boss ? 3f : 2.2f; cap.center = new Vector3(0, boss ? 0.5f : 0.1f, 0); }
+
         var camp = go.AddComponent<JungleCamp>();
-        camp.campName = name; camp.associatedTeam = side; camp.respawnTime = buff == CampBuff.None ? 90f : 180f;
-        camp.difficulty = buff == CampBuff.None ? CampDifficulty.Standard : CampDifficulty.Hard;
-        camp.buffOnKill = buff;
+        camp.campName = name; camp.associatedTeam = side; camp.buffOnKill = buff;
+        camp.monsterName = pick.title;
+        camp.reward = pick.reward;
+        camp.difficulty = boss ? CampDifficulty.Hard : CampDifficulty.Standard;
+        camp.teamWideBuff = boss;
+        camp.respawnTime = boss ? 150f : 75f;
+        camp.buffDuration = boss ? 90f : 60f;
+        camp.neonRewardMin = boss ? 90f : 40f;
+        camp.neonRewardMax = boss ? 110f : 55f;
+        camp.xpReward = boss ? 150f : 60f;
+        camp.attackRange = boss ? 4.2f : 3.4f;
+        camp.grantStrikeExposure = boss;
+
+        // The real monster replaces the placeholder capsule
+        if (JungleCreatures.Attach(go, pick.creature))
+        {
+            var mr = go.GetComponent<MeshRenderer>(); if (mr != null) mr.enabled = false;
+        }
     }
 
     static T Zone<T>(string name, Transform parent, Vector3 pos, float radius, Material m) where T : Component

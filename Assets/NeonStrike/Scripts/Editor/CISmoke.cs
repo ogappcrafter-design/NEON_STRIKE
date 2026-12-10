@@ -30,6 +30,7 @@ public static class CISmoke
     static double started;
     static float playStart = -1f, lockAt = -1f;
     static int phase;
+    static float jungleNeonBefore;
     static string OutPath => Path.GetFullPath("smoke.txt");
 
     public static void Run()
@@ -123,7 +124,37 @@ public static class CISmoke
                      $"icons={(ItemDatabase.Instance != null ? ItemDatabase.Instance.AllItems.Count(i => i.icon != null) : -1)}");
                 phase = 4;
             }
-            else if (phase == 4 && t > lockAt + MatchSeconds)
+            else if (phase == 4 && t > lockAt + 14f)
+            {
+                // Jungle: every camp should have a live animated creature; kill one and check the rewards
+                var camps = UnityEngine.Object.FindObjectsOfType<JungleCamp>();
+                var sb = new StringBuilder($"JUNGLE: {camps.Length} camps:");
+                foreach (var c in camps)
+                {
+                    var ca = c.GetComponentInChildren<CreatureAnimator>(true);
+                    sb.Append($" [{c.monsterName} alive={c.isAlive.Value} hp={c.campHP.Value} clips={(ca != null ? ca.clips.Count(x => x != null) : -1)}]");
+                }
+                Note(sb.ToString());
+                var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
+                var h = po != null ? po.GetComponent<BaseHero>() : null;
+                var boss = camps.FirstOrDefault(c => c.teamWideBuff) ?? camps.FirstOrDefault();
+                if (h != null && boss != null)
+                {
+                    jungleNeonBefore = po.GetComponent<NeonCurrency>().neon.Value;
+                    boss.ServerTakeDamage(99999f, h);
+                }
+                phase = 5;
+            }
+            else if (phase == 5 && t > lockAt + 16f)
+            {
+                var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
+                var h = po != null ? po.GetComponent<BaseHero>() : null;
+                if (h != null)
+                    Note($"JUNGLE KILL: neon +{po.GetComponent<NeonCurrency>().neon.Value - jungleNeonBefore:0} " +
+                         $"atkBuff={h.buffManager != null && h.buffManager.HasBuff("Jungle_ATK")} defBuff={h.buffManager != null && h.buffManager.HasBuff("Jungle_DEF_Armor")}");
+                phase = 6;
+            }
+            else if (phase == 6 && t > lockAt + MatchSeconds)
             {
                 var nm = NetworkManager.Singleton;
                 Note($"AFTER {MatchSeconds}s: spawned={(nm != null && nm.SpawnManager != null ? nm.SpawnManager.SpawnedObjectsList.Count : -1)}");
