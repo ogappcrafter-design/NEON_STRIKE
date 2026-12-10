@@ -621,8 +621,9 @@ public static class NeonStrikeSetup
 
         // Managers
         var managers = new GameObject("MANAGERS").transform;
+        // NetworkManager MUST be a root object: Netcode refuses to start when it's nested,
+        // which is exactly what froze LOCK IN (HostServerInitialize NullReference).
         var nmGo = new GameObject("NetworkManager");
-        nmGo.transform.SetParent(managers);
         var nm = nmGo.AddComponent<NetworkManager>();
         var utp = nmGo.AddComponent<UnityTransport>();
         if (nm.NetworkConfig == null) nm.NetworkConfig = new NetworkConfig();
