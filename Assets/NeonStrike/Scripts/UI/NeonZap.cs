@@ -9,7 +9,7 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasRenderer))]
 public class NeonZap : MaskableGraphic
 {
-    const float Life = 0.34f;
+    const float Life = 0.42f;
     const float Reshape = 0.04f;     // lightning re-forks this often, which is what makes it crackle
 
     Color accent;
@@ -106,9 +106,10 @@ public class NeonZap : MaskableGraphic
         float alpha = (1f - t * t) * Random.Range(0.65f, 1f);
         canvasRenderer.SetAlpha(1f);
 
-        int bolts = Mathf.RoundToInt(Mathf.Lerp(3, 6, strength));
+        int bolts = Mathf.RoundToInt(Mathf.Lerp(4, 8, strength));
         float scale = Mathf.Clamp(Mathf.Min(r.width, r.height) / 120f, 0.6f, 1.6f);
-        Color glow = new Color(accent.r, accent.g, accent.b, 0.42f * alpha);
+        Color glow = new Color(accent.r, accent.g, accent.b, 0.55f * alpha);
+        Color haze = new Color(accent.r, accent.g, accent.b, 0.16f * alpha);
         Color core = new Color(Mathf.Lerp(accent.r, 1f, 0.8f), Mathf.Lerp(accent.g, 1f, 0.8f), Mathf.Lerp(accent.b, 1f, 0.8f), 0.95f * alpha);
 
         for (int b = 0; b < bolts; b++)
@@ -125,13 +126,13 @@ public class NeonZap : MaskableGraphic
                 // Arc outward away from the centre
                 Vector2 outDir = (a - r.center).normalized;
                 outDir = Quaternion.Euler(0, 0, Random.Range(-35f, 35f)) * outDir;
-                z = a + outDir * Random.Range(26f, 60f) * scale;
+                z = a + outDir * Random.Range(34f, 80f) * scale;
             }
-            Bolt(vh, a, z, 9f * scale, glow, core, 2.4f * scale, 3);
+            Bolt(vh, a, z, 13f * scale, glow, core, 3.4f * scale, 3, 30f * scale, haze);
         }
     }
 
-    void Bolt(VertexHelper vh, Vector2 a, Vector2 z, float glowW, Color glow, Color core, float coreW, int depth)
+    void Bolt(VertexHelper vh, Vector2 a, Vector2 z, float glowW, Color glow, Color core, float coreW, int depth, float hazeW = 0f, Color haze = default(Color))
     {
         pts.Clear();
         pts.Add(a); pts.Add(z);
@@ -148,6 +149,7 @@ public class NeonZap : MaskableGraphic
             jag *= 0.5f;
         }
         var copy = pts.ToArray();
+        if (hazeW > 0f) for (int i = 1; i < copy.Length; i++) Segment(vh, copy[i - 1], copy[i], hazeW, haze);   // wide soft bloom
         for (int i = 1; i < copy.Length; i++) Segment(vh, copy[i - 1], copy[i], glowW, glow);
         for (int i = 1; i < copy.Length; i++) Segment(vh, copy[i - 1], copy[i], coreW, core);
 

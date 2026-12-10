@@ -659,6 +659,7 @@ public class FrontEnd : MonoBehaviour
             kitAbilityName[i].alignment = TextAlignmentOptions.Left;
             kitAbilityName[i].enableWordWrapping = false; kitAbilityName[i].overflowMode = TextOverflowModes.Ellipsis;
             kitAbilityName[i].margin = new Vector4(0, 0, 230, 0);                       // leave room for the cooldown
+            kitAbilityName[i].enableAutoSizing = true; kitAbilityName[i].fontSizeMin = 16; kitAbilityName[i].fontSizeMax = 29;   // must fit the 34px row or Ellipsis hides it
             kitCooldown[i] = Txt(head, "", 19, Gold, true);
             kitCooldown[i].alignment = TextAlignmentOptions.Right; kitCooldown[i].characterSpacing = 3;
             kitCooldown[i].enableWordWrapping = false;
@@ -667,7 +668,7 @@ public class FrontEnd : MonoBehaviour
             desc.offsetMin = new Vector2(80, 0); desc.offsetMax = new Vector2(0, -38);
             kitDesc[i] = Txt(desc, "", 21, new Color(1, 1, 1, 0.8f), false);
             kitDesc[i].alignment = TextAlignmentOptions.TopLeft;
-            kitDesc[i].enableAutoSizing = true; kitDesc[i].fontSizeMin = 14; kitDesc[i].fontSizeMax = 21;
+            kitDesc[i].enableAutoSizing = true; kitDesc[i].fontSizeMin = 16; kitDesc[i].fontSizeMax = 26;
             kitDesc[i].lineSpacing = -6;
         }
 

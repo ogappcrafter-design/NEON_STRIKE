@@ -253,7 +253,7 @@ public static class NeonStyle
         }
     }
 
-    static Material GlowFor(Color c)
+    public static Material GlowFor(Color c)
     {
         int key = ((int)(c.r * 31) << 10) | ((int)(c.g * 31) << 5) | (int)(c.b * 31);
         if (glowCache.TryGetValue(key, out var m) && m != null) return m;
@@ -279,6 +279,7 @@ public static class NeonStyle
         {
             t.font = titleFont;
             t.fontSharedMaterial = GlowFor(t.color);
+            if (t.GetComponent<GlowSync>() == null) t.gameObject.AddComponent<GlowSync>();   // glow follows later recolours
             t.fontStyle &= ~FontStyles.Bold;                         // the face is already Black weight
             if (autoSize && !t.enableAutoSizing)
             {
@@ -364,6 +365,19 @@ public static class NeonStyle
         img.sprite = s; img.color = c; img.raycastTarget = false;
         // Gloss sits just above the fill but under the label; ring on top
         if (s == OrbSheen) rt.SetSiblingIndex(Mathf.Min(1, parent.childCount - 1));
+    }
+}
+
+/// <summary>Keeps a title's neon glow the same colour as its text when code recolours it.</summary>
+public class GlowSync : MonoBehaviour
+{
+    TMP_Text t; Color last;
+    void Awake() { t = GetComponent<TMP_Text>(); if (t != null) last = t.color; }
+    void LateUpdate()
+    {
+        if (t == null || t.color == last) return;
+        last = t.color;
+        t.fontSharedMaterial = NeonStyle.GlowFor(last);
     }
 }
 
