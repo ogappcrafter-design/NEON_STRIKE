@@ -39,10 +39,23 @@ public class HeroController : NetworkBehaviour
         respawnSystem = GetComponent<RespawnSystem>();
     }
 
+    private float joystickSearchTimer;
+
     public override void OnNetworkSpawn()
     {
-        if (IsOwner && movementJoystick == null)
-            movementJoystick = FindObjectOfType<VirtualJoystick>();
+        if (IsOwner && !hero.isBot) ResolveJoystick();
+    }
+
+    /// <summary>
+    /// The hero spawns the moment the host starts, but the HUD (and its joystick) is only switched
+    /// on after the fade-in. FindObjectOfType skips inactive objects by default, so the old
+    /// one-time lookup found nothing and the joystick was never connected. We include inactive
+    /// objects and keep retrying until it is found.
+    /// </summary>
+    private void ResolveJoystick()
+    {
+        if (movementJoystick == null)
+            movementJoystick = FindObjectOfType<VirtualJoystick>(true);
     }
 
     void Update()
@@ -62,6 +75,11 @@ public class HeroController : NetworkBehaviour
 
     private void SendMovementInput()
     {
+        if (movementJoystick == null)
+        {
+            joystickSearchTimer -= Time.deltaTime;
+            if (joystickSearchTimer <= 0f) { joystickSearchTimer = 0.25f; ResolveJoystick(); }
+        }
         Vector2 input = movementJoystick != null ? movementJoystick.InputDirection : Vector2.zero;
 #if UNITY_EDITOR
         // Keyboard fallback so you can test in the editor without a touch screen

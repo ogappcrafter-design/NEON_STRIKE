@@ -11,7 +11,9 @@ public class VirtualJoystick : MonoBehaviour, IDragHandler, IPointerUpHandler, I
     [HideInInspector]
     public Vector2 InputDirection { get { return inputVector; } }
 
-    void Start()
+    void Awake() { ResolveRefs(); }
+
+    void ResolveRefs()
     {
         if (joystickBackground == null)
             joystickBackground = GetComponent<RectTransform>();
@@ -19,21 +21,34 @@ public class VirtualJoystick : MonoBehaviour, IDragHandler, IPointerUpHandler, I
             joystickHandle = transform.GetChild(0).GetComponent<RectTransform>();
     }
 
+    // If the HUD is hidden mid-touch (death screen, menu), never leave the hero walking on a stuck stick
+    void OnDisable() { ResetStick(); }
+
+    void ResetStick()
+    {
+        inputVector = Vector2.zero;
+        if (joystickHandle != null) joystickHandle.anchoredPosition = Vector2.zero;
+    }
+
     public void OnDrag(PointerEventData eventData)
     {
+        if (joystickBackground == null || joystickHandle == null) ResolveRefs();
+        if (joystickBackground == null) return;
+
         Vector2 pos;
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            joystickBackground, eventData.position, eventData.pressEventCamera, out pos);
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                joystickBackground, eventData.position, eventData.pressEventCamera, out pos))
+            return;
 
-        pos.x = (pos.x / joystickBackground.sizeDelta.x);
-        pos.y = (pos.y / joystickBackground.sizeDelta.y);
+        // rect.size is correct for any anchor setup (sizeDelta is not when anchors stretch)
+        Vector2 radius = joystickBackground.rect.size * 0.5f;
+        if (radius.x <= 0f || radius.y <= 0f) return;
 
-        inputVector = new Vector2(pos.x * 2, pos.y * 2);
-        inputVector = (inputVector.magnitude > 1.0f) ? inputVector.normalized : inputVector;
+        inputVector = new Vector2(pos.x / radius.x, pos.y / radius.y);
+        if (inputVector.magnitude > 1.0f) inputVector = inputVector.normalized;
 
-        joystickHandle.anchoredPosition = new Vector2(
-            inputVector.x * (joystickBackground.sizeDelta.x / 2),
-            inputVector.y * (joystickBackground.sizeDelta.y / 2));
+        if (joystickHandle != null)
+            joystickHandle.anchoredPosition = new Vector2(inputVector.x * radius.x, inputVector.y * radius.y);
     }
 
     public void OnPointerDown(PointerEventData eventData)
@@ -43,7 +58,6 @@ public class VirtualJoystick : MonoBehaviour, IDragHandler, IPointerUpHandler, I
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        inputVector = Vector2.zero;
-        joystickHandle.anchoredPosition = Vector2.zero;
+        ResetStick();
     }
 }
