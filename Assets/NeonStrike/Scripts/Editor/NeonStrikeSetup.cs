@@ -1532,7 +1532,10 @@ public static class NeonStrikeSetup
     /// smooth when shrunk onto the cards, and high-quality compression so they stay sharp.</summary>
     static void ConfigurePortraits()
     {
-        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/NeonStrike/Resources/Portraits" }))
+        // Portraits and Dr. Rot's tutorial busts: keep their real size (no power-of-two squash), keep alpha
+        var folders = new List<string> { "Assets/NeonStrike/Resources/Portraits" };
+        if (AssetDatabase.IsValidFolder("Assets/NeonStrike/Resources/Tutorial")) folders.Add("Assets/NeonStrike/Resources/Tutorial");
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", folders.ToArray()))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
             if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) continue;

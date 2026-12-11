@@ -13,8 +13,10 @@ using UnityEngine.UI;
 /// minions, abilities, towers, the jungle and its buffs, recall and the fountain,
 /// Corruption + Debt, the ultimate, team fights and the Nexus.
 ///
-/// Portrait: Resources/Tutorial/DrRot_&lt;expression&gt;.png (neutral, grin, laugh,
-/// thinking, proud, stern, worried). Missing ones fall back to his roster portrait.
+/// Portrait: Resources/Tutorial/DrRot_&lt;expression&gt;.png, framed busts at 472x512
+/// (2x the 236x256 frame): explaining, scheming, boasting, arguing, pondering, dismissive,
+/// manic_joy, rage, shock, terror, despair, disgust. Full-body versions of the same poses
+/// live in Art/DrRot/Poses. A missing one falls back to explaining, then his roster portrait.
 /// </summary>
 public class TutorialDirector : MonoBehaviour
 {
@@ -117,107 +119,107 @@ public class TutorialDirector : MonoBehaviour
 
         // 1 ─ Introduction
         Step("intro");
-        yield return Say("grin",     "Ah! A fresh subject. <b>Wunderbar.</b> I am <color=#73FF40>DR. ROT</color>: chemist, visionary, and, regrettably, the man who invented STRIKE.");
-        yield return Say("thinking", "I regret approximately <b>fifteen percent</b> of that. Today you help me raise the number. For research.");
-        yield return Say("neutral",  "You are piloting <color=#FFD240>CATHEDRAL</color>. Five thousand hit points of walking architecture. Very hard to break. I checked. Repeatedly.");
+        yield return Say("scheming",     "Ah! A fresh subject. <b>Wunderbar.</b> I am <color=#73FF40>DR. ROT</color>: chemist, visionary, and, regrettably, the man who invented STRIKE.");
+        yield return Say("dismissive", "I regret approximately <b>fifteen percent</b> of that. Today you help me raise the number. For research.");
+        yield return Say("explaining",  "You are piloting <color=#FFD240>CATHEDRAL</color>. Five thousand hit points of walking architecture. Very hard to break. I checked. Repeatedly.");
 
         // 2 ─ Movement
         Step("move");
         Vector3 start = me.transform.position;
-        yield return Task("neutral", "Left thumb on the <b>joystick</b>. Drag it and Cathedral walks. Six meters will satisfy my clipboard.",
+        yield return Task("explaining", "Left thumb on the <b>joystick</b>. Drag it and Cathedral walks. Six meters will satisfy my clipboard.",
                           "Walk with the joystick", "Joystick", null,
                           () => Flat(me.transform.position - start) > 6f);
-        yield return Praise("grin", "Locomotion confirmed. Note to self: subject did not fall over.");
+        yield return Praise("pondering", "Locomotion confirmed. Note to self: subject did not fall over.");
 
         // 3 ─ Minimap
         Step("minimap");
         float peekHeld = 0f;
         var cam = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
-        yield return Task("neutral", "Top right: the <b>minimap</b>. All of The Strip, shrunk to a postage stamp. Allies are cyan, enemies red, and you are the gold one. <b>Hold your finger on it</b> to peek anywhere.",
+        yield return Task("explaining", "Top right: the <b>minimap</b>. All of The Strip, shrunk to a postage stamp. Allies are cyan, enemies red, and you are the gold one. <b>Hold your finger on it</b> to peek anywhere.",
                           "Hold a finger on the minimap", "Minimap", null,
                           () => { if (cam != null && cam.IsPeeking) peekHeld += Time.deltaTime; return peekHeld > 0.4f; });
-        yield return Praise("laugh", "Spying! Excellent. Science is ninety percent looking where you are not supposed to.");
+        yield return Praise("scheming", "Spying! Excellent. Science is ninety percent looking where you are not supposed to.");
 
         // 4 ─ Skill points / ability ranks
         Step("rank");
-        yield return Task("neutral", "Your abilities start <b>locked</b>. Each level gives one <b>skill point</b>. See the glowing <color=#73FF40>+</color> above <b>Q</b>? Tap it to learn <b>The Signal</b>.",
+        yield return Task("explaining", "Your abilities start <b>locked</b>. Each level gives one <b>skill point</b>. See the glowing <color=#73FF40>+</color> above <b>Q</b>? Tap it to learn <b>The Signal</b>.",
                           "Tap the + above Q", "Ability Q/RankUp", null,
                           () => me.AbilityRank(0) >= 1 || (me.skillPoints.Value == 0 && me.AbilityRank(1) + me.AbilityRank(2) > 0));
-        yield return Say("proud", "Rank one! Every ability goes up to <b>rank five</b> and hits harder each time. Your ultimate, <b>R</b>, opens at level <b>6</b>, then 11 and 16. When a <color=#73FF40>+</color> glows, spend it.");
+        yield return Say("boasting", "Rank one! Every ability goes up to <b>rank five</b> and hits harder each time. Your ultimate, <b>R</b>, opens at level <b>6</b>, then 11 and 16. When a <color=#73FF40>+</color> glows, spend it.");
 
         // 5 ─ Shop
         Step("shop");
         me.GetComponent<NeonCurrency>()?.AwardNeon(2000f);
         bought = false;
-        yield return Task("grin", "Money. We call it <color=#FFD240>Neon ¢</color>. It trickles in every second; kills pay extra. I have slipped you a <b>research grant</b>: two thousand. Tap <b>SHOP</b> and buy something nice. I will not ask for a receipt.",
+        yield return Task("scheming", "Money. We call it <color=#FFD240>Neon ¢</color>. It trickles in every second; kills pay extra. I have slipped you a <b>research grant</b>: two thousand. Tap <b>SHOP</b> and buy something nice. I will not ask for a receipt.",
                           "Open the SHOP and buy an item", "ShopButton", null,
                           () => bought);
-        yield return Say("neutral", "Gear adds its stats <b>permanently</b>: six slots. Sell it back for sixty percent if you change your mind. Consumables, like the syringe, work instantly. Close the shop with the <b>X</b>.");
+        yield return Say("explaining", "Gear adds its stats <b>permanently</b>: six slots. Sell it back for sixty percent if you change your mind. Consumables, like the syringe, work instantly. Close the shop with the <b>X</b>.");
         CloseShop();
 
         // 6 ─ Walk to the lane
         Step("lane");
         Vector3 lanePoint = LanePoint(me);
-        yield return Task("neutral", "The Strip has <b>three lanes</b> (top, middle, bottom) guarded by <b>towers</b>. Follow the green ring to the <b>middle lane</b>.",
+        yield return Task("explaining", "The Strip has <b>three lanes</b> (top, middle, bottom) guarded by <b>towers</b>. Follow the green ring to the <b>middle lane</b>.",
                           "Walk to the green ring", null, lanePoint,
                           () => Flat(me.transform.position - lanePoint) < 7f);
-        yield return Praise("grin", "Gut. Now, observe the locals.");
+        yield return Praise("dismissive", "Gut. Now, observe the locals.");
 
         // 7 ─ Minions + basic attacks
         Step("minions");
         lastHits = 0;
-        yield return Task("thinking", "Those marching things are <b>minions</b>. They push the lane for you. Hold <b>ATTACK</b> near enemy ones, and land the <b>killing blow</b>: the last hit pays the Neon.",
+        yield return Task("arguing", "Those marching things are <b>minions</b>. They push the lane for you. Hold <b>ATTACK</b> near enemy ones, and land the <b>killing blow</b>: the last hit pays the Neon.",
                           () => $"Finish off enemy minions ({Mathf.Min(lastHits, 3)}/3)", "Attack", null,
                           () => lastHits >= 3);
-        yield return Praise("laugh", "Ha! Ha ha ha! Forgive me. The laugh is involuntary. Like most of my side effects.");
+        yield return Praise("manic_joy", "Ha! Ha ha ha! Forgive me. The laugh is involuntary. Like most of my side effects.");
 
         // 8 ─ Abilities
         Step("ability");
         casts.Clear();
-        yield return Task("neutral", "Now, an ability. Tap <b>Q: The Signal</b> near enemies. It drags them in and hurts them. A quick tap aims at the closest enemy for you; drag to aim it yourself.",
+        yield return Task("explaining", "Now, an ability. Tap <b>Q: The Signal</b> near enemies. It drags them in and hurts them. A quick tap aims at the closest enemy for you; drag to aim it yourself.",
                           "Cast Q near enemies", "Ability Q", null,
                           () => casts.Contains(0));
-        yield return Say("thinking", "Abilities cost <color=#00F0FF>mana</color> (the blue bar) and need time to recharge. The number on the button counts it down. Spend new skill points on <b>W</b> and <b>E</b> as you level.");
+        yield return Say("pondering", "Abilities cost <color=#00F0FF>mana</color> (the blue bar) and need time to recharge. The number on the button counts it down. Spend new skill points on <b>W</b> and <b>E</b> as you level.");
 
         // 9 ─ Towers
         Step("tower");
         int enemyTowersAtStart = EnemyTowersDown(me);
         var tower = NearestEnemyTower(me);
-        yield return Task("stern", "<b>Towers</b> hurt. A lot. They shoot whoever is closest, so let your minions walk in <b>first</b> and soak the shots. Then knock it down.",
+        yield return Task("terror", "<b>Towers</b> hurt. A lot. They shoot whoever is closest, so let your minions walk in <b>first</b> and soak the shots. Then knock it down.",
                           "Destroy an enemy tower", null, tower != null ? tower.transform.position : (Vector3?)null,
                           () => EnemyTowersDown(me) > enemyTowersAtStart);
-        yield return Praise("proud", "Structure demolished! I have never built anything that wasn't later used as a weapon. Proud of you.");
+        yield return Praise("boasting", "Structure demolished! I have never built anything that wasn't later used as a weapon. Proud of you.");
 
         // 10 ─ Jungle
         Step("jungle");
         camps = 0;
         var camp = NearestOwnCamp(me);
-        yield return Task("worried", "Between the lanes lies the <b>jungle</b>. The creatures there are... mine. Earlier work. Kill one for a little Neon and a temporary boost: <color=#FF8C20>ATK</color> hits harder, <color=#33CCFF>DEF</color> takes less. The big ones buff your <b>whole team</b>.",
+        yield return Task("disgust", "Between the lanes lies the <b>jungle</b>. The creatures there are... mine. Earlier work. Kill one for a little Neon and a temporary boost: <color=#FF8C20>ATK</color> hits harder, <color=#33CCFF>DEF</color> takes less. The big ones buff your <b>whole team</b>.",
                           "Slay a jungle monster", null, camp != null ? camp.transform.position : (Vector3?)null,
                           () => camps > 0);
-        yield return Praise("grin", "See the chip under your money? That's the buff timer. Use it before it fades.");
+        yield return Praise("explaining", "See the chip under your money? That's the buff timer. Use it before it fades.");
 
         // 11 ─ Recall + fountain
         Step("recall");
         recalled = false;
-        yield return Task("worried", "You look tired. Tap <b>B: RECALL</b>. Stand still for <b>eight seconds</b> and you go home. Moving, attacking or getting hit cancels it.",
+        yield return Task("shock", "You look tired. Tap <b>B: RECALL</b>. Stand still for <b>eight seconds</b> and you go home. Moving, attacking or getting hit cancels it.",
                           "Recall home with B", "Recall", null,
                           () => recalled);
-        yield return Say("neutral", "Home. The <b>fountain</b> heals you and refills your mana, and enemies who wander in regret it. Spend your Neon here before you head back out.");
+        yield return Say("scheming", "Home. The <b>fountain</b> heals you and refills your mana, and enemies who wander in regret it. Spend your Neon here before you head back out.");
 
         // 12 ─ Corruption + Debt
         Step("corruption");
-        yield return Say("stern", "Now, the important part. Top left: your <color=#BF00FF>CORRUPTION</color> bar. Fighting fills it. Each stage makes you stronger and... stranger. Five stages in all.", "CORRUPTION Bar");
-        yield return Say("worried", "Under it, <color=#FF8C20>DEBT</color>. Some power is borrowed. Let Debt reach one hundred and <b>The Break</b> hits you mid-fight. I speak from experience. Stage three. Self-administered.", "DEBT Bar");
+        yield return Say("pondering", "Now, the important part. Top left: your <color=#BF00FF>CORRUPTION</color> bar. Fighting fills it. Each stage makes you stronger and... stranger. Five stages in all.", "CORRUPTION Bar");
+        yield return Say("despair", "Under it, <color=#FF8C20>DEBT</color>. Some power is borrowed. Let Debt reach one hundred and <b>The Break</b> hits you mid-fight. I speak from experience. Stage three. Self-administered.", "DEBT Bar");
 
         // 13 ─ Ultimate
         Step("ultimate");
         while (me.level.Value < 6) me.AddXP(me.XpToNextLevel - me.xp.Value + 1f);
-        yield return Task("laugh", "I have accelerated your growth slightly. Do not ask how. <b>Level six!</b> Put a point into <b>R</b>, your <b>ultimate</b>.",
+        yield return Task("scheming", "I have accelerated your growth slightly. Do not ask how. <b>Level six!</b> Put a point into <b>R</b>, your <b>ultimate</b>.",
                           "Tap the + above R", "Ability R/RankUp", null,
                           () => me.AbilityRank(3) >= 1);
         casts.Clear();
-        yield return Task("proud", "<b>FULL CATHEDRAL.</b> Six seconds untouchable, and nearby allies hit twice as hard. <b>Once per match</b>, so use it when it matters. Try it now.",
+        yield return Task("manic_joy", "<b>FULL CATHEDRAL.</b> Six seconds untouchable, and nearby allies hit twice as hard. <b>Once per match</b>, so use it when it matters. Try it now.",
                           "Cast your ultimate (R)", "Ability R", null,
                           () => casts.Contains(3));
 
@@ -225,23 +227,23 @@ public class TutorialDirector : MonoBehaviour
         Step("teamfight");
         BotBrain.HoldAll = false;
         takedowns = 0;
-        yield return Task("stern", "The other operatives are awake now. Stay with your team, focus one target, and take down an <b>enemy operative</b>.",
+        yield return Task("arguing", "The other operatives are awake now. Stay with your team, focus one target, and take down an <b>enemy operative</b>.",
                           "Get a takedown (kill or assist)", null, null,
                           () => takedowns > 0);
-        yield return Praise("laugh", "Takedown! Respawn timers grow the longer a match runs. Theirs, ideally.");
+        yield return Praise("boasting", "Takedown! Respawn timers grow the longer a match runs. Theirs, ideally.");
 
         // 15 ─ The Nexus
         Step("nexus");
         var nexus = EnemyNexus(me);
-        yield return Task("proud", "Final lesson. Break the towers, push into their base and destroy their <b>NEXUS</b>. Kill it and we win.",
+        yield return Task("rage", "Final lesson. Break the towers, push into their base and destroy their <b>NEXUS</b>. Kill it and we win.",
                           "Destroy the enemy Nexus", null, nexus != null ? nexus.transform.position : (Vector3?)null,
                           () => nexus == null || nexus.isDestroyed.Value);
 
         // 16 ─ Graduation
         Step("outro");
         PlayerPrefs.SetInt(DoneKey, 1); PlayerPrefs.Save();
-        yield return Say("laugh", "VICTORY! For research! You are now, let me check, <b>eighty-five percent</b> prepared.");
-        yield return Say("grin",  "The other fifteen is regret. You'll grow into it. Now go. The Strip is waiting, and it is <b>not</b> patient.");
+        yield return Say("manic_joy", "VICTORY! For research! You are now, let me check, <b>eighty-five percent</b> prepared.");
+        yield return Say("dismissive",  "The other fifteen is regret. You'll grow into it. Now go. The Strip is waiting, and it is <b>not</b> patient.");
         Finish(true);
     }
 
@@ -520,7 +522,7 @@ public class TutorialDirector : MonoBehaviour
     Sprite Face(string expr)
     {
         if (faces.TryGetValue(expr, out var s) && s != null) return s;
-        var tex = Resources.Load<Texture2D>("Tutorial/DrRot_" + expr) ?? Resources.Load<Texture2D>("Tutorial/DrRot_neutral")
+        var tex = Resources.Load<Texture2D>("Tutorial/DrRot_" + expr) ?? Resources.Load<Texture2D>("Tutorial/DrRot_explaining")
                   ?? Resources.Load<Texture2D>("Portraits/drrot");
         if (tex != null)
         {
