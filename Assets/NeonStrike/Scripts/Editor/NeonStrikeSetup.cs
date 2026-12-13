@@ -694,12 +694,11 @@ public static class NeonStrikeSetup
         var camGo = new GameObject("Main Camera");
         camGo.tag = "MainCamera";
         var cam = camGo.AddComponent<Camera>();
-        cam.fieldOfView = 45f; cam.farClipPlane = 300f; cam.backgroundColor = Base;
+        cam.fieldOfView = CameraFollow.LeagueFov; cam.farClipPlane = 300f; cam.backgroundColor = Base;
         camGo.AddComponent<AudioListener>();
-        var follow = camGo.AddComponent<CameraFollow>();
-        follow.offset = new Vector3(0, 16f, -11f);
-        camGo.transform.position = StripNexus + follow.offset;
-        camGo.transform.rotation = Quaternion.Euler(55, 0, 0);
+        var follow = camGo.AddComponent<CameraFollow>();   // League angle: 56° down, 40° FOV, never turns
+        camGo.transform.rotation = CameraFollow.Rotation;
+        camGo.transform.position = StripNexus + follow.Offset;
 
         // HUD + launcher
         BuildHud();
