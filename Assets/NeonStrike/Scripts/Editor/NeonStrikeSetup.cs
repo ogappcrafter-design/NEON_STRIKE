@@ -634,6 +634,7 @@ public static class NeonStrikeSetup
 
         var teamGo  = NetObj("TeamManager", managers);  var teams = teamGo.AddComponent<TeamManager>();
         var gmGo    = NetObj("GameManager", managers);  var gm    = gmGo.AddComponent<GameManager>();
+        gmGo.AddComponent<SurrenderVote>();                                  // League-style team surrender vote
         gm.channelZones = channels.ToArray();
         NetObj("MapEvents", managers).AddComponent<MapEvents>();
         NetObj("ShopManager", managers).AddComponent<ShopManager>();

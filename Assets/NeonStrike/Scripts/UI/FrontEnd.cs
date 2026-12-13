@@ -312,8 +312,14 @@ public partial class FrontEnd : MonoBehaviour
         var find = R("FindMatch", quick, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -115), new Vector2(460, 90));
         Img(find, whiteSprite, new Color(0.1f, 0.03f, 0.12f, 0.96f));
         Frame(find, Pink, 3);
-        Txt(find, "FIND MATCH", 44, Color.white, true).characterSpacing = 6;
-        MakeButton(find, () => Go(Page.Mode));
+        var findLabel = Txt(find, "FIND MATCH", 44, Color.white, true);
+        findLabel.characterSpacing = 6;
+        find.gameObject.AddComponent<LockoutLabel>().Init(findLabel);      // shows LOCKED m:ss after leaving a match
+        MakeButton(find, () =>
+        {
+            if (LeaverPenalty.Locked) { ShowToast($"Matchmaking locked for {LeaverPenalty.Clock(LeaverPenalty.SecondsLeft)}: you left a match early. TRAINING still works."); return; }
+            practice = false; Go(Page.Mode);
+        });
         var training = R("Training", quick, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-118, 55), new Vector2(224, 66));
         Img(training, whiteSprite, new Color(1, 1, 1, 0.06f));
         Frame(training, new Color(1, 1, 1, 0.4f), 1);
@@ -323,7 +329,7 @@ public partial class FrontEnd : MonoBehaviour
         Frame(tutorial, new Color(0.45f, 1f, 0.25f, 0.8f), 2);
         Txt(tutorial, "TUTORIAL", 30, new Color(0.6f, 1f, 0.45f), true);
         MakeButton(tutorial, StartTutorial);
-        MakeButton(training, () => { mode = MatchMode.Bots; browseOnly = false; Go(Page.Heroes); });
+        MakeButton(training, () => { practice = true; mode = MatchMode.Bots; browseOnly = false; Go(Page.Heroes); });
 
         // ── Center: featured operative ──
         var feat = R("Featured", page, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(60, -60), new Vector2(700, -320));
@@ -800,6 +806,8 @@ public partial class FrontEnd : MonoBehaviour
 
     // ── First-time tutorial (Dr. Rot teaches, you play CATHEDRAL vs bots) ──────
     bool pendingTutorial;
+    /// <summary>TRAINING: never counts toward the leave penalty, and still works while locked out.</summary>
+    bool practice;
 
     void StartTutorial()
     {
@@ -844,6 +852,14 @@ public partial class FrontEnd : MonoBehaviour
 
     IEnumerator StartMatchRoutine()
     {
+        bool counted = !practice && !TutorialDirector.Requested;
+        if (counted && LeaverPenalty.Locked)
+        {
+            ShowToast($"Matchmaking locked for {LeaverPenalty.Clock(LeaverPenalty.SecondsLeft)}: you left a match early. TRAINING still works.");
+            yield break;
+        }
+        LeaverPenalty.ModeCounts = counted;
+        LeaverPenalty.NeedsSecondPlayer = mode == MatchMode.CodeHost || mode == MatchMode.LanHost;
         busy = true;
         PlayerPrefs.SetInt("ns_last_hero", heroIndex);
         MatchSpawner.SelectedHeroIndex = heroIndex;

@@ -13,15 +13,37 @@ public class EndScreen : MonoBehaviour
 {
     static EndScreen current;
 
+    public static bool IsShowing => current != null;
+
     public static void Show(NeonTeam winner, string message)
     {
         if (current != null) return;
+        LeaverPenalty.ClearInMatch();                                // finished properly: no leave penalty
         var go = new GameObject("End Screen", typeof(RectTransform));
         current = go.AddComponent<EndScreen>();
         current.Build(winner, message);
     }
 
+    /// <summary>Match ended without a winner for you (host left, connection lost). Same look, your words.</summary>
+    public static void ShowNotice(string title, string message)
+    {
+        if (current != null) return;
+        var go = new GameObject("End Screen", typeof(RectTransform));
+        current = go.AddComponent<EndScreen>();
+        current.BuildCore(title, message, new Color(0f, 0.94f, 1f), "status_stun");
+    }
+
     void Build(NeonTeam winner, string message)
+    {
+        NeonTeam mine = LocalTeam();
+        bool won = mine != NeonTeam.None && mine == winner;
+        bool spectator = mine == NeonTeam.None;
+        Color accent = spectator ? new Color(0f, 0.94f, 1f) : won ? new Color(0.22f, 1f, 0.08f) : new Color(1f, 0.18f, 0.47f);
+        string title = spectator ? (winner == NeonTeam.Architecture ? "ARCHITECTURE WINS" : "THE STRIP WINS") : won ? "VICTORY" : "DEFEAT";
+        BuildCore(title, message, accent, spectator || won ? "match_victory" : "match_defeat");
+    }
+
+    void BuildCore(string title, string message, Color accent, string sfx)
     {
         var canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -33,11 +55,6 @@ public class EndScreen : MonoBehaviour
         gameObject.AddComponent<GraphicRaycaster>();
         var root = GetComponent<RectTransform>();
 
-        NeonTeam mine = LocalTeam();
-        bool won = mine != NeonTeam.None && mine == winner;
-        bool spectator = mine == NeonTeam.None;
-        Color accent = spectator ? new Color(0f, 0.94f, 1f) : won ? new Color(0.22f, 1f, 0.08f) : new Color(1f, 0.18f, 0.47f);
-
         var dim = Rect("Dim", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         Img(dim, new Color(0.01f, 0.01f, 0.03f, 0.84f));
 
@@ -46,7 +63,6 @@ public class EndScreen : MonoBehaviour
         Img(Rect("Top", band, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 3)), accent);
         Img(Rect("Bottom", band, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 3)), accent);
 
-        string title = spectator ? (winner == NeonTeam.Architecture ? "ARCHITECTURE WINS" : "THE STRIP WINS") : won ? "VICTORY" : "DEFEAT";
         var t = Label(Rect("Title", band, Vector2.zero, Vector2.one, new Vector2(0, 30), new Vector2(0, -60)), title, 150, accent);
         t.characterSpacing = 18;
         Label(Rect("Message", band, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 40), new Vector2(0, 50)), message, 30, new Color(1, 1, 1, 0.85f)).fontStyle = FontStyles.Italic;
@@ -60,7 +76,7 @@ public class EndScreen : MonoBehaviour
         btn.gameObject.AddComponent<PressScale>();
         b.onClick.AddListener(() => StartCoroutine(BackToMenu()));
 
-        Sfx.UI(spectator || won ? "match_victory" : "match_defeat");
+        Sfx.UI(sfx);
         StartCoroutine(FadeIn(gameObject.AddComponent<CanvasGroup>()));
     }
 
@@ -71,18 +87,23 @@ public class EndScreen : MonoBehaviour
         g.alpha = 1f;
     }
 
-    IEnumerator BackToMenu()
+    IEnumerator BackToMenu() => ReturnToMenu();
+
+    /// <summary>Shut the match down and reload the scene (back to the menu). Used by the end screen,
+    /// QUIT MATCH and the AFK kick. Run it with StartCoroutine on any live component.</summary>
+    public static IEnumerator ReturnToMenu()
     {
+        MatchConduct.Leaving = true;                   // our own shutdown is not "the host left"
         var nm = NetworkManager.Singleton;
         if (nm != null)
         {
             nm.Shutdown();
             yield return null;
             yield return null;
-            Destroy(nm.gameObject);                    // the reloaded scene brings a fresh one
+            if (nm != null) Destroy(nm.gameObject);    // the reloaded scene brings a fresh one
         }
+        if (current != null) Destroy(current.gameObject);
         current = null;
-        Destroy(gameObject);
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 

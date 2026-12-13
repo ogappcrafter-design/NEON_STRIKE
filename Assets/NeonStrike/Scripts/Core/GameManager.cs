@@ -101,6 +101,18 @@ public class GameManager : NetworkBehaviour
         EndGameClientRpc(message, (int)winningTeam);
     }
 
+    /// <summary>A team's surrender vote passed (SurrenderVote): the other team wins.</summary>
+    public void ServerSurrender(NeonTeam surrendering)
+    {
+        if (!IsServer || !gameActive.Value) return;
+        gameActive.Value = false;
+        NeonTeam winner = surrendering == NeonTeam.Architecture ? NeonTeam.TheStrip : NeonTeam.Architecture;
+        string message = surrendering == NeonTeam.Architecture
+            ? "The Architecture surrendered. The Signal Endures."
+            : "The Strip surrendered. Full Product Realization.";
+        EndGameClientRpc(message, (int)winner);
+    }
+
     [ClientRpc]
     private void EndGameClientRpc(string message, int winningTeamIndex)
     {

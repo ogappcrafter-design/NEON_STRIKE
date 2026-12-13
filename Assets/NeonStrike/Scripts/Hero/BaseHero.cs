@@ -146,7 +146,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     }
 
     /// <summary>Bots: R whenever possible, then Q > W > E.</summary>
-    void ServerAutoRank()
+    public void ServerAutoRank()
     {
         int guard = 8;
         while (skillPoints.Value > 0 && guard-- > 0)

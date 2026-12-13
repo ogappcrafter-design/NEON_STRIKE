@@ -172,6 +172,8 @@ public class HUDManager : MonoBehaviour
             killFeedText.rectTransform.sizeDelta = new Vector2(480, 150);
         }
         AbilityRankUI.AttachAll(transform);    // rank pips, + skill point badges, locked look
+        MatchMenu.Create();                    // ≡ by the clock: resume, surrender vote, leave match
+        if (GetComponent<MatchConduct>() == null) gameObject.AddComponent<MatchConduct>();   // AFK + leave penalty
         shopUI.transform.SetAsLastSibling();   // the market opens over everything
 
         // First-time walkthrough with Dr. Rot

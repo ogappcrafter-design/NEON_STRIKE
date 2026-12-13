@@ -25,6 +25,8 @@ public static class NeonAccount
         public string username = "Guest";
         public string email = "";
         public string avatar = "app";     // "app" = the game icon, otherwise a portrait name e.g. "oracle"
+        public int leaves;                // matches left early / AFK (LeaverPenalty)
+        public long lockedUntil;          // matchmaking lockout end, unix seconds
     }
 
     public enum Kind { None, Guest, Account }
@@ -190,6 +192,16 @@ public static class NeonAccount
         SaveCache();
         Raise();
         if (State == Kind.Account) await SaveAsync();
+    }
+
+    /// <summary>Leave count + lockout end, kept with the account so a reinstall doesn't clear them.</summary>
+    public static void SaveConduct(int leaves, long lockedUntil)
+    {
+        if (Current == null) return;
+        Current.leaves = leaves;
+        Current.lockedUntil = lockedUntil;
+        SaveCache();
+        if (State == Kind.Account) _ = SaveAsync();
     }
 
     // ── Cloud Save (REST, player-scoped token) ──────────────────────────────

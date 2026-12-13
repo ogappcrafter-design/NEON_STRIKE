@@ -48,6 +48,7 @@ public class MatchSpawner : NetworkBehaviour
     public float botFillDelay      = 4f;
 
     private readonly HashSet<ulong> spawnedClients = new HashSet<ulong>();
+    private readonly Dictionary<ulong, BaseHero> humanHeroes = new Dictionary<ulong, BaseHero>();
     private readonly List<int>      takenHeroes    = new List<int>();
     private bool botsFilled;
 
@@ -58,6 +59,35 @@ public class MatchSpawner : NetworkBehaviour
         // Every client (including the host) asks for its hero once connected
         if (IsClient) RequestSpawnServerRpc(SelectedHeroIndex);
         if (IsServer && FillWithBots && !WaitForOpponent) Invoke(nameof(FillBots), botFillDelay);
+        if (IsServer) NetworkManager.Singleton.OnClientDisconnectCallback += OnClientLeft;
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (NetworkManager.Singleton != null) NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientLeft;
+    }
+
+    /// <summary>A player quit, went AFK or dropped mid-match: their hero stays and a bot takes the controls,
+    /// so their team isn't left a player short (and they stop counting in surrender votes).</summary>
+    void OnClientLeft(ulong clientId)
+    {
+        if (!IsServer || clientId == NetworkManager.ServerClientId) return;
+        BaseHero hero;
+        if (!humanHeroes.TryGetValue(clientId, out hero)) return;
+        humanHeroes.Remove(clientId);
+        if (hero == null || !hero.IsSpawned) return;
+        hero.isBot = true;
+        var brain = hero.GetComponent<BotBrain>();
+        if (brain == null) brain = hero.gameObject.AddComponent<BotBrain>();
+        brain.Init(hero, LaneID.Mid);
+        hero.ServerAutoRank();
+        PlayerLeftClientRpc(hero.heroDisplayName);
+    }
+
+    [ClientRpc]
+    void PlayerLeftClientRpc(string heroName)
+    {
+        HUDManager.PostToast($"{heroName.ToUpperInvariant()} LEFT THE MATCH. A BOT TOOK OVER.", 3.5f);
     }
 
     [ServerRpc(RequireOwnership = false)]
@@ -76,8 +106,11 @@ public class MatchSpawner : NetworkBehaviour
         }
 
         GameObject go = Instantiate(heroPrefabs[heroIndex], SpawnPos(team), Quaternion.identity);
-        go.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, true);
+        var netObj = go.GetComponent<NetworkObject>();
+        netObj.DontDestroyWithOwner = true;                  // if they leave, the hero stays for a bot
+        netObj.SpawnAsPlayerObject(clientId, true);
         go.GetComponent<BaseHero>().ServerSetTeam(team);
+        humanHeroes[clientId] = go.GetComponent<BaseHero>();
 
         spawnedClients.Add(clientId);
         takenHeroes.Add(heroIndex);

@@ -31,6 +31,7 @@ public static class CISmoke
     static float playStart = -1f, lockAt = -1f;
     static int phase;
     static float jungleNeonBefore;
+    static float surrenderAt;
     static string OutPath => Path.GetFullPath("smoke.txt");
 
     public static void Run()
@@ -200,6 +201,30 @@ public static class CISmoke
                 Note($"BOT RANKS: {botsRanked}/{bots} bots have learned abilities");
                 var nm = NetworkManager.Singleton;
                 Note($"AFTER {MatchSeconds}s: spawned={(nm != null && nm.SpawnManager != null ? nm.SpawnManager.SpawnedObjectsList.Count : -1)}");
+
+                // Match menu + conduct: present, and the tutorial must never arm the leave penalty
+                Note($"MATCH MENU: {(UnityEngine.Object.FindObjectOfType<MatchMenu>(true) != null ? "present" : "MISSING")} " +
+                     $"conduct={(MatchConduct.Instance != null)} armedInTutorial={(MatchConduct.Instance != null && MatchConduct.Instance.Armed)} (expect False)");
+                Note($"LEAVE LOCKOUT MINUTES: {LeaverPenalty.MinutesFor(1)}/{LeaverPenalty.MinutesFor(2)}/{LeaverPenalty.MinutesFor(3)}/{LeaverPenalty.MinutesFor(4)} (expect 5/10/20/20)  " +
+                     $"VOTE NEEDS: 1->{SurrenderVote.Needed(1)} 2->{SurrenderVote.Needed(2)} 3->{SurrenderVote.Needed(3)} 4->{SurrenderVote.Needed(4)} 5->{SurrenderVote.Needed(5)} (expect 1/2/3/3/4)");
+
+                // Surrender: refused before 5:00; at 5:00+ a team with one person ends the match on the spot
+                var gm = GameManager.Instance;
+                var sv = SurrenderVote.Instance;
+                if (gm == null || sv == null || nm == null) { Note("SURRENDER: no GameManager / SurrenderVote"); phase = 9; }
+                else
+                {
+                    sv.ServerCall(nm.LocalClientId);
+                    Note($"SURRENDER EARLY at {gm.GetFormattedGameTime()}: gameActive={gm.gameActive.Value} (expect True)");
+                    gm.gameTime.Value = SurrenderVote.UnlockSeconds + 1f;
+                    sv.ServerCall(nm.LocalClientId);
+                    surrenderAt = t; phase = 10;
+                }
+            }
+            else if (phase == 10 && t > surrenderAt + 2f)
+            {
+                var gm = GameManager.Instance;
+                Note($"SURRENDER AT 5:01: gameActive={(gm != null && gm.gameActive.Value)} (expect False) endScreen={EndScreen.IsShowing} (expect True)");
                 phase = 9;
             }
             else if (phase == 9)
