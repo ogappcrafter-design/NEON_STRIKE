@@ -90,23 +90,29 @@ public class RespawnSystem : NetworkBehaviour
         EnableHeroClientRpc();
     }
 
+    // What death hid, so respawn shows exactly that again. Turning every renderer back on also woke the
+    // hidden placeholder capsule, and the hero stayed a yellow pod for the rest of the match.
+    private readonly System.Collections.Generic.List<Renderer> hiddenRenderers = new System.Collections.Generic.List<Renderer>();
+    private readonly System.Collections.Generic.List<Collider> hiddenColliders = new System.Collections.Generic.List<Collider>();
+
     [ClientRpc]
     private void DisableHeroClientRpc()
     {
         // Hide model, disable input
-        Renderer[] renderers = GetComponentsInChildren<Renderer>();
-        foreach (var r in renderers) r.enabled = false;
+        foreach (var r in GetComponentsInChildren<Renderer>())
+            if (r.enabled) { r.enabled = false; if (!hiddenRenderers.Contains(r)) hiddenRenderers.Add(r); }
 
         // Colliders off so dead heroes can't be targeted or block lanes
-        foreach (var c in GetComponentsInChildren<Collider>()) if (!(c is CharacterController)) c.enabled = false;
+        foreach (var c in GetComponentsInChildren<Collider>())
+            if (!(c is CharacterController) && c.enabled) { c.enabled = false; if (!hiddenColliders.Contains(c)) hiddenColliders.Add(c); }
     }
 
     [ClientRpc]
     private void EnableHeroClientRpc()
     {
-        Renderer[] renderers = GetComponentsInChildren<Renderer>();
-        foreach (var r in renderers) r.enabled = true;
-
-        foreach (var c in GetComponentsInChildren<Collider>()) if (!(c is CharacterController)) c.enabled = true;
+        foreach (var r in hiddenRenderers) if (r != null) r.enabled = true;
+        foreach (var c in hiddenColliders) if (c != null) c.enabled = true;
+        hiddenRenderers.Clear();
+        hiddenColliders.Clear();
     }
 }

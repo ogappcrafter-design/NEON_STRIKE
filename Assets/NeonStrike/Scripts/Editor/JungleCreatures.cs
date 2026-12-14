@@ -56,6 +56,7 @@ public static class JungleCreatures
                 mi.importAnimation = false;
                 mi.materialImportMode = ModelImporterMaterialImportMode.None;
                 mi.importCameras = false; mi.importLights = false;
+                mi.isReadable = true;                                    // ModelMeasure poses the vertices to size it
                 mi.SaveAndReimport();
             }
             var avatar = AssetDatabase.LoadAllAssetsAtPath(main).OfType<Avatar>().FirstOrDefault();
@@ -119,6 +120,7 @@ public static class JungleCreatures
             float longest = Mathf.Max(b.size.x, b.size.z);
             if (longest > 0.01f) model.transform.localScale = Vector3.one * (d.size / longest);
             b = Bounds(model);
+            Debug.Log($"[NEON STRIKE] Jungle: {creature} sized {b.size.x:0.0} x {b.size.y:0.0} x {b.size.z:0.0} m");
             // Feet on the floor (the camp object sits 1 m up)
             model.transform.position += Vector3.up * (camp.transform.position.y - 1f - b.min.y);
 
@@ -182,13 +184,10 @@ public static class JungleCreatures
         return mat;
     }
 
+    // Posed skinned size (renderer bounds are empty in batch mode, see ModelMeasure)
     static Bounds Bounds(GameObject go)
     {
-        var rs = go.GetComponentsInChildren<Renderer>(false);
-        if (rs.Length == 0) return new Bounds(go.transform.position, Vector3.one);
-        var b = rs[0].bounds;
-        foreach (var r in rs) b.Encapsulate(r.bounds);
-        return b;
+        return ModelMeasure.WorldBounds(go, out var b) ? b : new Bounds(go.transform.position, Vector3.one);
     }
 }
 #endif

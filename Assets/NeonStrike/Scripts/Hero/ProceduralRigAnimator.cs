@@ -116,11 +116,12 @@ public class ProceduralRigAnimator : MonoBehaviour
         bool cast   = actionKind >= 0 && actionKind < 3 && act > 0f;
 
         // ── Torso ──
-        bones[Hips].localPosition = hipsRest + Vector3.up * (Mathf.Abs(c) * 0.06f * run - 0.03f * run)
+        // Step bob + side-to-side sway read from the top-down camera even when a robe hides the legs
+        bones[Hips].localPosition = hipsRest + Vector3.up * (Mathf.Abs(c) * 0.10f * run - 0.04f * run)
                                              + Vector3.forward * (attack ? 0.12f * act : 0f);
-        bones[Hips].localRotation = Quaternion.Euler(0, s * 6f * run, 0);
+        bones[Hips].localRotation = Quaternion.Euler(0, s * 8f * run, -s * 5f * run);
         bones[Spine].localRotation = Quaternion.Euler(9f * run + (cast ? -6f * act : 0f), attack ? -22f * act * (2f - limbScale) : 0f, 0);
-        bones[Chest].localRotation = Quaternion.Euler(breathe * 1.5f * (1 - run) - 12f * flinch - (ult ? 10f * act : 0f), -s * 8f * run, 0);
+        bones[Chest].localRotation = Quaternion.Euler(breathe * 1.5f * (1 - run) - 12f * flinch - (ult ? 10f * act : 0f), -s * 12f * run, s * 4f * run);
         bones[Neck].localRotation  = Quaternion.Euler(-4f * run, 0, 0);
         bones[Head].localRotation  = Quaternion.Euler(breathe * 1f, attack ? 12f * act : 0f, 0);
 

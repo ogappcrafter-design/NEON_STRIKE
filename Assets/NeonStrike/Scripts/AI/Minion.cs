@@ -60,6 +60,12 @@ public class Minion : NetworkBehaviour, ITargetable
     private BaseHero     lastHeroHit;
     private bool         chasing;
 
+    // Getting unstuck: a lane corner tucked against the walls, or a target on the far side of a wall
+    private float        stuckTime, unreachableTime;
+    private ITargetable  ignored;
+    private float        ignoreUntil;
+    public int WaypointIndex => waypointIndex;
+
     // ── ITargetable ──────────────────────────────────────────────────────────
     public NeonTeam   TargetTeam      => (NeonTeam)teamNet.Value;
     public bool       IsTargetAlive   => IsSpawned && health.Value > 0f;
@@ -130,6 +136,7 @@ public class Minion : NetworkBehaviour, ITargetable
         {
             target = Targeting.FindTarget(transform.position, sightRange, TargetTeam, this,
                 TargetKind.Minion, TargetKind.Hero, TargetKind.Structure, TargetKind.Nexus);
+            if (target != null && ReferenceEquals(target, ignored) && Time.time < ignoreUntil) target = null;
             retargetTimer = 0.5f;
         }
 
@@ -141,10 +148,16 @@ public class Minion : NetworkBehaviour, ITargetable
             {
                 agent.isStopped = false;
                 agent.SetDestination(target.TargetTransform.position);
+                // Sight ignores walls, paths don't: something we can't walk to (or can't get closer to) gets
+                // ignored for a while instead of freezing the whole wave against the wall.
+                bool blocked = !agent.pathPending && (agent.pathStatus != NavMeshPathStatus.PathComplete || agent.velocity.sqrMagnitude < 0.04f);
+                unreachableTime = blocked ? unreachableTime + Time.deltaTime : 0f;
+                if (unreachableTime > 1.5f) { ignored = target; ignoreUntil = Time.time + 6f; target = null; unreachableTime = 0f; }
             }
             else
             {
                 agent.isStopped = true;
+                unreachableTime = 0f;
                 Vector3 look = target.TargetTransform.position - transform.position; look.y = 0f;
                 if (look.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(look);
                 if (Time.time >= nextAttack)
@@ -161,11 +174,19 @@ public class Minion : NetworkBehaviour, ITargetable
         {
             agent.isStopped = false;
             if (chasing) { chasing = false; MoveToWaypoint(); }            // fight's over: back to the lane, same waypoint
-            // Next waypoint once this one is reached (by distance, so a detour never skips one)
+            // Next waypoint once this one is reached (by distance, so a detour never skips one).
+            // A corner point can sit too close to the walls to stand on, and a whole wave crowds it: so the end
+            // of the path, or a couple of seconds not moving near it, also counts as there.
             if (waypoints != null && waypointIndex < waypoints.Length && waypoints[waypointIndex] != null)
             {
                 Vector3 d = waypoints[waypointIndex].position - transform.position; d.y = 0f;
-                if (d.sqrMagnitude < 2.5f * 2.5f && waypointIndex < waypoints.Length - 1) { waypointIndex++; MoveToWaypoint(); }
+                float far = d.sqrMagnitude;
+                bool there = far < 2.5f * 2.5f;
+                if (!there && far < 12f * 12f && agent.hasPath && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 1.5f)
+                    there = true;
+                stuckTime = agent.velocity.sqrMagnitude < 0.04f ? stuckTime + Time.deltaTime : 0f;
+                if (!there && far < 14f * 14f && stuckTime > 2f) there = true;
+                if (there && waypointIndex < waypoints.Length - 1) { waypointIndex++; stuckTime = 0f; MoveToWaypoint(); }
             }
         }
     }
@@ -176,7 +197,10 @@ public class Minion : NetworkBehaviour, ITargetable
     {
         if (waypoints == null || waypoints.Length == 0) return;
         waypointIndex = Mathf.Clamp(waypointIndex, 0, waypoints.Length - 1);
-        if (waypoints[waypointIndex] != null) agent.SetDestination(waypoints[waypointIndex].position);
+        if (waypoints[waypointIndex] == null) return;
+        Vector3 p = waypoints[waypointIndex].position;
+        if (NavMesh.SamplePosition(p, out var hit, 8f, NavMesh.AllAreas)) p = hit.position;   // closest standable spot
+        agent.SetDestination(p);
     }
 
     /// <summary>Server: Structural Node destroyed in this minion's favor.</summary>

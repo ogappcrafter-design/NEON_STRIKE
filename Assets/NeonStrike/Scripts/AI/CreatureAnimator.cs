@@ -15,6 +15,8 @@ public class CreatureAnimator : MonoBehaviour
     [Tooltip("Order: Idle, Attack, Hit, Death, Spawn, Roar")]
     public AnimationClip[] clips = new AnimationClip[6];
     public float fade = 0.15f;
+    [Tooltip("Attack clips longer than this play faster so the creature isn't stuck mid-attack between hits")]
+    public float maxAttackSeconds = 0.85f;
 
     PlayableGraph graph;
     AnimationMixerPlayable mixer;
@@ -69,7 +71,8 @@ public class CreatureAnimator : MonoBehaviour
         previous = current == i ? -1 : current;
         current = i;
         players[i].SetTime(0);
-        players[i].SetSpeed(1);
+        float speed = c == Clip.Attack && clips[i].length > maxAttackSeconds ? clips[i].length / maxAttackSeconds : 1f;
+        players[i].SetSpeed(speed);
         players[i].Play();
         fadeT = 0f;
         fade = fadeTime >= 0f ? fadeTime : 0.15f;

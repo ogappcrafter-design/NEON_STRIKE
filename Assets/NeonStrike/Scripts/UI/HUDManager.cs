@@ -168,8 +168,18 @@ public class HUDManager : MonoBehaviour
         RecallButtonUI.Create((RectTransform)transform);
         if (killFeedText != null)
         {
-            killFeedText.rectTransform.anchoredPosition = new Vector2(-260, -470);
-            killFeedText.rectTransform.sizeDelta = new Vector2(480, 150);
+            // The label is a stretched child of its frame: moving the child (as before) threw it into the
+            // middle of the screen next to your hero. Re-home it on the HUD, pinned under the minimap.
+            var kf = killFeedText.rectTransform;
+            kf.SetParent(transform, false);
+            kf.anchorMin = kf.anchorMax = new Vector2(1, 1);
+            kf.pivot = new Vector2(1, 1);
+            kf.anchoredPosition = new Vector2(-28, -(28 + 340 + 14));   // minimap: 28 px margin, 340 px square
+            kf.sizeDelta = new Vector2(520, 150);
+            killFeedText.alignment = TMPro.TextAlignmentOptions.TopRight;
+            killFeedText.enableAutoSizing = false;
+            killFeedText.raycastTarget = false;
+            killFeedText.text = "";
         }
         AbilityRankUI.AttachAll(transform);    // rank pips, + skill point badges, locked look
         MatchMenu.Create();                    // ≡ by the clock: resume, surrender vote, leave match
@@ -276,8 +286,22 @@ public class HUDManager : MonoBehaviour
     {
         if (instance == null || instance.killFeedText == null) return;
         instance.killFeed.Enqueue($"<color=#FF2D78>{killer}</color> killed <color=#00F0FF>{victim}</color>");
-        while (instance.killFeed.Count > 4) instance.killFeed.Dequeue();
+        instance.killFeedTimes.Enqueue(Time.time);
+        while (instance.killFeed.Count > 4) { instance.killFeed.Dequeue(); instance.killFeedTimes.Dequeue(); }
         instance.killFeedText.text = string.Join("\n", instance.killFeed);
+    }
+
+    const float KillFeedSeconds = 8f;
+    private readonly System.Collections.Generic.Queue<float> killFeedTimes = new System.Collections.Generic.Queue<float>();
+
+    /// <summary>Each kill line goes away after a few seconds, oldest first.</summary>
+    void TickKillFeed()
+    {
+        if (killFeedText == null || killFeedTimes.Count == 0) return;
+        bool changed = false;
+        while (killFeedTimes.Count > 0 && Time.time - killFeedTimes.Peek() > KillFeedSeconds)
+        { killFeedTimes.Dequeue(); killFeed.Dequeue(); changed = true; }
+        if (changed) killFeedText.text = string.Join("\n", killFeed);
     }
 
     /// <summary>Short centered message: level ups, objective alerts, shop errors.</summary>
@@ -307,6 +331,7 @@ public class HUDManager : MonoBehaviour
         UpdateAbilityNames();
         UpdateTeamBanner();
         TickJungleBuffs();
+        TickKillFeed();
         if (toastText != null && toastText.gameObject.activeSelf && Time.time > toastHideTime)
             toastText.gameObject.SetActive(false);
     }

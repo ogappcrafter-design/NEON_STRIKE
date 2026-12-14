@@ -323,7 +323,8 @@ public static class AutoRigger
         if (texture != null)
         {
             mat = new Material(Shader.Find("Standard")) { name = hero.name + "_Skin", mainTexture = texture };
-            mat.SetFloat("_Glossiness", 0.25f);
+            mat.SetFloat("_Glossiness", 0.15f);   // matte skin/cloth, not chrome
+            mat.SetFloat("_Metallic", 0f);
             // Optional neon glow map: any texture with "emit" in its name next to the model
             string srcDir = Path.GetDirectoryName(assetDir).Replace('\\', '/');
             foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { srcDir }))

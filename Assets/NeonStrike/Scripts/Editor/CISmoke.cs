@@ -32,6 +32,7 @@ public static class CISmoke
     static int phase;
     static float jungleNeonBefore;
     static float surrenderAt;
+    static readonly Dictionary<BaseHero, Quaternion> thighBefore = new Dictionary<BaseHero, Quaternion>();
     static string OutPath => Path.GetFullPath("smoke.txt");
 
     public static void Run()
@@ -202,6 +203,8 @@ public static class CISmoke
                 var nm = NetworkManager.Singleton;
                 Note($"AFTER {MatchSeconds}s: spawned={(nm != null && nm.SpawnManager != null ? nm.SpawnManager.SpawnedObjectsList.Count : -1)}");
 
+                VisualCheck();
+
                 // Match menu + conduct: present, and the tutorial must never arm the leave penalty
                 Note($"MATCH MENU: {(UnityEngine.Object.FindObjectOfType<MatchMenu>(true) != null ? "present" : "MISSING")} " +
                      $"conduct={(MatchConduct.Instance != null)} armedInTutorial={(MatchConduct.Instance != null && MatchConduct.Instance.Armed)} (expect False)");
@@ -223,6 +226,7 @@ public static class CISmoke
             }
             else if (phase == 10 && t > surrenderAt + 2f)
             {
+                VisualCheckAfter();
                 var gm = GameManager.Instance;
                 Note($"SURRENDER AT 5:01: gameActive={(gm != null && gm.gameActive.Value)} (expect False) endScreen={EndScreen.IsShowing} (expect True)");
                 phase = 9;
@@ -238,6 +242,82 @@ public static class CISmoke
             Note($"THROWN IN PHASE {phase}: {inner.GetType().Name}: {inner.Message} @ {string.Join(" <- ", (inner.StackTrace ?? "").Split('\n').Take(4).Select(l => l.Trim()))}");
             phase = 9;
         }
+    }
+
+    // ── Visual checks (Dec 13 playtest: invisible minions, yellow pod after respawn, kill feed, sliding heroes) ──
+    static void VisualCheck()
+    {
+        var key = UnityEngine.Object.FindObjectsOfType<Light>().Where(l => l.type == LightType.Directional).Select(l => $"{l.name}={l.intensity:0.00}");
+        Note($"LIGHTS: ambient={RenderSettings.ambientMode} sky={RenderSettings.ambientSkyColor} [{string.Join(", ", key)}]");
+
+        // Minions: their real posed height on screen, per team (knight was ~0.01 m before the fix)
+        foreach (var team in new[] { NeonTeam.TheStrip, NeonTeam.Architecture })
+        {
+            var m = UnityEngine.Object.FindObjectsOfType<Minion>().FirstOrDefault(x => x.TargetTeam == team && x.IsTargetAlive);
+            if (m == null) { Note($"MINION {team}: none alive"); continue; }
+            var model = m.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy && !(r is LineRenderer)).ToArray();
+            ModelMeasure.WorldBounds(m.gameObject, out var b);
+            Note($"MINION {team}: renderers={model.Length} posedHeight={b.size.y:0.00}m (expect ~0.85-1.25) centerOffset={(b.center - m.transform.position).magnitude:0.00}m");
+        }
+
+        // Top lane: are waves getting past the corner? (top-left of the map; index 2+ = past it)
+        var top = UnityEngine.Object.FindObjectsOfType<Minion>().Where(x => x.IsTargetAlive && (x.transform.position.x < -34f || x.transform.position.z > 34f)).ToList();
+        Note($"TOP LANE MINIONS: {top.Count} " + string.Join(" ", top.Take(12).Select(x => $"[{(x.TargetTeam == NeonTeam.TheStrip ? "S" : "A")} wp{x.WaypointIndex} ({x.transform.position.x:0},{x.transform.position.z:0})]")));
+
+        // Kill feed: pinned under the minimap, not floating next to the hero
+        var hud = UnityEngine.Object.FindObjectOfType<HUDManager>();
+        if (hud != null && hud.killFeedText != null)
+        {
+            var kf = hud.killFeedText.rectTransform;
+            HUDManager.PostKillFeed("SmokeKiller", "SmokeVictim");
+            Note($"KILL FEED: parent={kf.parent.name} anchor={kf.anchorMin} pos={kf.anchoredPosition} lines={hud.killFeedText.text.Split('\n').Length}");
+        }
+
+        // Respawn: hide the local hero like a death does, then bring it back in VisualCheckAfter
+        var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
+        var rs = po != null ? po.GetComponent<RespawnSystem>() : null;
+        if (rs != null) typeof(RespawnSystem).GetMethod("DisableHeroClientRpc", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(rs, null);
+
+        // Heroes: textured skin, capsule hidden, and remember a thigh bone to see if it moves
+        thighBefore.Clear();
+        var sb = new StringBuilder("HEROES:");
+        foreach (var h in BaseHero.All)
+        {
+            if (h == null) continue;
+            var smr = h.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            var capsule = h.GetComponent<MeshRenderer>();
+            var anim = h.GetComponent<ProceduralRigAnimator>();
+            var tex = smr != null && smr.sharedMaterial != null ? smr.sharedMaterial.mainTexture : null;
+            sb.Append($" [{h.heroDisplayName} skin={(smr != null)} tex={(tex != null ? tex.name : "NONE")} capsuleOn={(capsule != null && capsule.enabled)}]");
+            if (anim != null && anim.bones != null && anim.bones.Length > 11 && anim.bones[11] != null) thighBefore[h] = anim.bones[11].localRotation;
+        }
+        Note(sb.ToString());
+    }
+
+    static void VisualCheckAfter()
+    {
+        var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
+        var rs = po != null ? po.GetComponent<RespawnSystem>() : null;
+        if (rs != null)
+        {
+            typeof(RespawnSystem).GetMethod("EnableHeroClientRpc", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(rs, null);
+            var capsule = po.GetComponent<MeshRenderer>();
+            var smr = po.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            Note($"RESPAWN VISUALS: capsuleOn={(capsule != null && capsule.enabled)} (expect False when a model exists) modelOn={(smr != null && smr.enabled)} (expect True)");
+        }
+        int moved = 0, total = 0;
+        float maxDeg = 0f;
+        foreach (var kv in thighBefore)
+        {
+            if (kv.Key == null) continue;
+            var anim = kv.Key.GetComponent<ProceduralRigAnimator>();
+            if (anim == null) continue;
+            total++;
+            float deg = Quaternion.Angle(kv.Value, anim.bones[11].localRotation);
+            maxDeg = Mathf.Max(maxDeg, deg);
+            if (deg > 2f) moved++;
+        }
+        Note($"HERO ANIMATION: {moved}/{total} heroes' thighs moved >2 deg in 2s (max {maxDeg:0.0} deg)");
     }
 
     static void Note(string s) { lock (report) report.Add(s); Debug.Log("[SMOKE] " + s); }

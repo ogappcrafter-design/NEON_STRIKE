@@ -345,6 +345,7 @@ public static class NeonStrikeSetup
         if (imp == null) return;
         imp.animationType = ModelImporterAnimationType.Legacy;
         imp.importAnimation = true;
+        imp.isReadable = true;                                           // ModelMeasure poses the vertices to size it
         imp.materialImportMode = ModelImporterMaterialImportMode.None;   // the game makes its own team materials
         imp.clipAnimations = new ModelImporterClipAnimation[0];
         imp.SaveAndReimport();
@@ -417,14 +418,14 @@ public static class NeonStrikeSetup
         }
 
         // Size: height metres tall, feet on the floor, centred on the root
-        if (!ModelBounds(go, out Bounds b) || b.size.y < 0.0001f)
+        if (!ModelMeasure.WorldBounds(go, out Bounds b) || b.size.y < 0.0001f)
         {
             Debug.LogWarning($"[NeonStrike] {modelPath}: couldn't measure the model, using it as imported");
             return go;
         }
         float k = height / b.size.y;
         go.transform.localScale = Vector3.one * k;
-        ModelBounds(go, out b);
+        ModelMeasure.WorldBounds(go, out b);
         go.transform.position -= new Vector3(b.center.x, b.min.y, b.center.z);
         Debug.Log($"[NeonStrike] minion {go.name}: {b.size.y:0.00} m tall after scale {k:0.####}, {anim.GetClipCount()} clips");
         return go;
@@ -521,11 +522,25 @@ public static class NeonStrikeSetup
         propMats.Clear();
         InitWallPool();
 
-        // Lighting — dark city, neon does the work
-        RenderSettings.ambientLight = new Color(0.12f, 0.12f, 0.2f);
-        var sun = new GameObject("Moonlight").AddComponent<Light>();
-        sun.type = LightType.Directional; sun.intensity = 0.35f; sun.color = new Color(0.6f, 0.65f, 1f);
-        sun.transform.rotation = Quaternion.Euler(55, -30, 0);
+        // Lighting. The painted floor is unlit (it carries its own neon), so these lights only touch the 3D
+        // models: heroes, minions, monsters, towers, walls. The old 0.35 blue moonlight + near-black ambient
+        // turned every textured model into a dark-blue silhouette and the small minions into nothing at all.
+        //   Key:  warm white from above-left, full strength
+        //   Fill: cool, pointing the same way as the camera, so the side of every model you actually see is lit
+        //   Ambient: soft three-colour sky/horizon/ground so shadowed sides keep their colours
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor     = new Color(0.50f, 0.52f, 0.62f);
+        RenderSettings.ambientEquatorColor = new Color(0.40f, 0.38f, 0.46f);
+        RenderSettings.ambientGroundColor  = new Color(0.22f, 0.20f, 0.26f);
+        RenderSettings.reflectionIntensity = 0.35f;              // less chrome sheen on matte models
+        var sun = new GameObject("Key Light").AddComponent<Light>();
+        sun.type = LightType.Directional; sun.intensity = 1.15f; sun.color = new Color(1f, 0.95f, 0.9f);
+        sun.shadows = LightShadows.None;                          // phones: no realtime shadows
+        sun.transform.rotation = Quaternion.Euler(52, -35, 0);
+        var fill = new GameObject("Camera Fill Light").AddComponent<Light>();
+        fill.type = LightType.Directional; fill.intensity = 0.5f; fill.color = new Color(0.75f, 0.85f, 1f);
+        fill.shadows = LightShadows.None;
+        fill.transform.rotation = Quaternion.Euler(CameraFollow.LeaguePitch, 0, 0);
 
         // Ground + floors
         var world = new GameObject("WORLD").transform;
