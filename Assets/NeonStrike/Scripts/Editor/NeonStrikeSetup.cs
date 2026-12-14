@@ -984,8 +984,10 @@ public static class NeonStrikeSetup
     // Every wall is a row of crystal-rock pieces set side by side: purple on the Strip half (x + z < 0), blue on
     // the Architecture half. Each piece is picked at random from that team's variants — WallStrip, WallStrip2 …
     // WallStrip9 and WallArchitecture, WallArchitecture2 … — then flipped, nudged and resized a touch so a row
-    // never reads as copy-paste. Drop a new variant in Models/Map/WallStrip2/ (etc.) and it joins the mix on the
+    // never reads as copy-paste. Drop a new variant in Models/Map/WallStrip3/ (etc.) and it joins the mix on the
     // next build. The seed is fixed, so the same art always builds the same map.
+    // Dec 14: the old rock (WallStrip/WallArchitecture) and wallB (…3) pieces were scrambled low-poly copies and
+    // were removed; the straight walls are Kayla's full-quality crystal wall (…2) until more of hers come in.
 
     const float WallStep    = 6.5f;   // metres between piece centres; pieces are ~9 m long, so neighbours overlap
     const float WallDepth   = 3f;     // collider thickness
@@ -1082,7 +1084,7 @@ public static class NeonStrikeSetup
         var pool = strip ? stripWalls : archWalls;
         string slot = null;
         if (pool != null && pool.Count > 0)
-            // The border keeps mostly to the original rocks (3 in 4); lane and jungle walls mix every variant evenly
+            // The border keeps mostly to the first variant (3 in 4); lane and jungle walls mix every variant evenly
             slot = border && pool.Count > 1 && wallRng.NextDouble() < 0.75 ? pool[0] : pool[wallRng.Next(pool.Count)];
         float flip = wallRng.Next(2) * 180f;
         float jitter = (float)(wallRng.NextDouble() * 12.0 - 6.0);
