@@ -33,6 +33,8 @@ public static class CISmoke
     static float jungleNeonBefore;
     static float surrenderAt;
     static readonly Dictionary<BaseHero, Quaternion> thighBefore = new Dictionary<BaseHero, Quaternion>();
+    static readonly Dictionary<BaseHero, Quaternion> chestBefore = new Dictionary<BaseHero, Quaternion>();
+    static readonly Dictionary<BaseHero, Vector3> posBefore = new Dictionary<BaseHero, Vector3>();
     static string OutPath => Path.GetFullPath("smoke.txt");
 
     public static void Run()
@@ -279,7 +281,8 @@ public static class CISmoke
         if (rs != null) typeof(RespawnSystem).GetMethod("DisableHeroClientRpc", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(rs, null);
 
         // Heroes: textured skin, capsule hidden, and remember a thigh bone to see if it moves
-        thighBefore.Clear();
+        thighBefore.Clear(); chestBefore.Clear(); posBefore.Clear();
+        BotBrain.HoldAll = false;                        // the tutorial parks bots at the fountain: let them walk
         var sb = new StringBuilder("HEROES:");
         foreach (var h in BaseHero.All)
         {
@@ -289,7 +292,12 @@ public static class CISmoke
             var anim = h.GetComponent<ProceduralRigAnimator>();
             var tex = smr != null && smr.sharedMaterial != null ? smr.sharedMaterial.mainTexture : null;
             sb.Append($" [{h.heroDisplayName} skin={(smr != null)} tex={(tex != null ? tex.name : "NONE")} capsuleOn={(capsule != null && capsule.enabled)}]");
-            if (anim != null && anim.bones != null && anim.bones.Length > 11 && anim.bones[11] != null) thighBefore[h] = anim.bones[11].localRotation;
+            if (anim != null && anim.bones != null && anim.bones.Length > 11 && anim.bones[11] != null)
+            {
+                thighBefore[h] = anim.bones[11].localRotation;
+                chestBefore[h] = anim.bones[2].localRotation;
+                posBefore[h] = h.transform.position;
+            }
         }
         Note(sb.ToString());
     }
@@ -305,19 +313,19 @@ public static class CISmoke
             var smr = po.GetComponentInChildren<SkinnedMeshRenderer>(true);
             Note($"RESPAWN VISUALS: capsuleOn={(capsule != null && capsule.enabled)} (expect False when a model exists) modelOn={(smr != null && smr.enabled)} (expect True)");
         }
-        int moved = 0, total = 0;
-        float maxDeg = 0f;
+        var sb = new StringBuilder("HERO ANIMATION (2 s, bots released):");
         foreach (var kv in thighBefore)
         {
-            if (kv.Key == null) continue;
-            var anim = kv.Key.GetComponent<ProceduralRigAnimator>();
+            var h = kv.Key;
+            if (h == null) continue;
+            var anim = h.GetComponent<ProceduralRigAnimator>();
             if (anim == null) continue;
-            total++;
-            float deg = Quaternion.Angle(kv.Value, anim.bones[11].localRotation);
-            maxDeg = Mathf.Max(maxDeg, deg);
-            if (deg > 2f) moved++;
+            float walked = Vector3.Distance(posBefore[h], h.transform.position);
+            float legDeg = Quaternion.Angle(kv.Value, anim.bones[11].localRotation);
+            float chestDeg = Quaternion.Angle(chestBefore[h], anim.bones[2].localRotation);
+            sb.Append($" [{h.heroDisplayName} walked={walked:0.0}m leg={legDeg:0.0}deg chest={chestDeg:0.0}deg]");
         }
-        Note($"HERO ANIMATION: {moved}/{total} heroes' thighs moved >2 deg in 2s (max {maxDeg:0.0} deg)");
+        Note(sb.ToString() + "  (walking hero should show leg > 5; any hero chest > 0 = animator running)");
     }
 
     static void Note(string s) { lock (report) report.Add(s); Debug.Log("[SMOKE] " + s); }
