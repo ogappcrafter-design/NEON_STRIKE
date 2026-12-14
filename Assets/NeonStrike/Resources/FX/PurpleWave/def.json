@@ -1,0 +1,14 @@
+{
+ "name": "PurpleWave",
+ "kind": "flip",
+ "blend": "alpha",
+ "cols": 6,
+ "rows": 5,
+ "frames": 30,
+ "fps": 18,
+ "loop": true,
+ "size": 2.4,
+ "aspect": 1.349,
+ "anchor": "bottom",
+ "notes": "corruption / fear wave"
+}

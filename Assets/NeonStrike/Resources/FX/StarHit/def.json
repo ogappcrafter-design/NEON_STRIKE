@@ -1,0 +1,14 @@
+{
+ "name": "StarHit",
+ "kind": "burst",
+ "blend": "add",
+ "cols": 1,
+ "rows": 1,
+ "frames": 1,
+ "fps": 0,
+ "loop": false,
+ "size": 1.6,
+ "aspect": 1.0,
+ "anchor": "center",
+ "notes": "magic hit"
+}

@@ -1,0 +1,14 @@
+{
+ "name": "ShotHit",
+ "kind": "burst",
+ "blend": "add",
+ "cols": 1,
+ "rows": 1,
+ "frames": 1,
+ "fps": 0,
+ "loop": false,
+ "size": 1.3,
+ "aspect": 0.559,
+ "anchor": "bottom",
+ "notes": "ranged hit"
+}

@@ -1,0 +1,14 @@
+{
+ "name": "SparkCloud",
+ "kind": "burst",
+ "blend": "add",
+ "cols": 1,
+ "rows": 1,
+ "frames": 1,
+ "fps": 0,
+ "loop": false,
+ "size": 1.8,
+ "aspect": 0.984,
+ "anchor": "center",
+ "notes": "electric hit / stun"
+}

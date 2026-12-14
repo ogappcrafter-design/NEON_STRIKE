@@ -1,0 +1,14 @@
+{
+ "name": "Burn",
+ "kind": "flip",
+ "blend": "add",
+ "cols": 6,
+ "rows": 5,
+ "frames": 30,
+ "fps": 20,
+ "loop": true,
+ "size": 1.6,
+ "aspect": 2.125,
+ "anchor": "bottom",
+ "notes": "on anyone burning"
+}

@@ -1,0 +1,14 @@
+{
+ "name": "Vortex",
+ "kind": "flip",
+ "blend": "add",
+ "cols": 5,
+ "rows": 5,
+ "frames": 25,
+ "fps": 24,
+ "loop": false,
+ "size": 5.0,
+ "aspect": 0.994,
+ "anchor": "center",
+ "notes": "pull / rewind"
+}

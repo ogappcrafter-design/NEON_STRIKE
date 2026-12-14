@@ -1,0 +1,14 @@
+{
+ "name": "Heart",
+ "kind": "burst",
+ "blend": "add",
+ "cols": 1,
+ "rows": 1,
+ "frames": 1,
+ "fps": 0,
+ "loop": false,
+ "size": 0.9,
+ "aspect": 1.169,
+ "anchor": "center",
+ "notes": "charm / Baddie Bratty"
+}

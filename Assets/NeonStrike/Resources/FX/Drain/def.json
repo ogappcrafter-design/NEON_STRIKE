@@ -1,0 +1,14 @@
+{
+ "name": "Drain",
+ "kind": "flip",
+ "blend": "alpha",
+ "cols": 8,
+ "rows": 8,
+ "frames": 60,
+ "fps": 24,
+ "loop": true,
+ "size": 2.2,
+ "aspect": 1.124,
+ "anchor": "bottom",
+ "notes": "life drain"
+}

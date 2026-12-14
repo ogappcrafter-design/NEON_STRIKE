@@ -1,0 +1,14 @@
+{
+ "name": "WispySmoke",
+ "kind": "flip",
+ "blend": "alpha",
+ "cols": 8,
+ "rows": 8,
+ "frames": 64,
+ "fps": 32,
+ "loop": false,
+ "size": 2.6,
+ "aspect": 1.0,
+ "anchor": "center",
+ "notes": "death / teleport poof"
+}

@@ -368,7 +368,15 @@ public static class CISmoke
             }
         }
         Note(sb.ToString());
+
+        // Effects: every folder loaded, effects actually played during the match, and a burn shows fire
+        int recipes = BaseHero.All.Count(x => x != null && HeroFX.HasRecipe(x.heroDisplayName));
+        Note($"FX: {NeonFX.LoadedCount()}/{NeonFX.Names.Length} effects loaded, {NeonFX.Spawned} played so far this match, " +
+             $"{recipes}/{BaseHero.All.Count} heroes on the field have hand-picked recipes (expect 25/25 and played > 0)");
+        burnTest = BaseHero.All.FirstOrDefault(x => x != null && !x.IsDead && x.GetComponent<StatusEffectSystem>() != null);
+        if (burnTest != null) burnTest.GetComponent<StatusEffectSystem>().ApplyBurn(null, 1f, 4f);
     }
+    static BaseHero burnTest;
 
     static void VisualCheckAfter()
     {
@@ -381,6 +389,8 @@ public static class CISmoke
             var smr = po.GetComponentInChildren<SkinnedMeshRenderer>(true);
             Note($"RESPAWN VISUALS: capsuleOn={(capsule != null && capsule.enabled)} (expect False when a model exists) modelOn={(smr != null && smr.enabled)} (expect True)");
         }
+        if (burnTest != null)
+            Note($"FX BURN: {burnTest.heroDisplayName} burning={burnTest.GetComponent<StatusEffectSystem>().isBurning.Value} fireOnScreen={NeonFX.ActiveCount("Burn")} (expect True / 1+)");
         var sb = new StringBuilder("HERO ANIMATION (3 s, bots released):");
         foreach (var kv in thighBefore)
         {

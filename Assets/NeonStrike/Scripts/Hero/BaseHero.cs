@@ -840,10 +840,14 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         currentMP.Value  = Mathf.Min(currentMP.Value + mpPerLevel, maxMP.Value);
     }
 
+    /// <summary>Every client: this hero just levelled up (effects).</summary>
+    public event System.Action<int> LeveledUp;
+
     [ClientRpc]
     private void LevelUpClientRpc(int newLevel)
     {
         if (IsOwner) HUDManager.PostToast($"LEVEL {newLevel}");
+        LeveledUp?.Invoke(newLevel);
     }
 
     // ─────────────────────────────────────────────────────────────────────────

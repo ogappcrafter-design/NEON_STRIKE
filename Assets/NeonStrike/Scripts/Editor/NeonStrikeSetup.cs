@@ -85,6 +85,7 @@ public static class NeonStrikeSetup
             Step("Folders", 0.02f);       EnsureFolders();
             Step("Materials", 0.05f);     var mats = BuildMaterials();
             Step("UI fonts", 0.07f);      UiFontBuilder.Build();
+            Step("Effects", 0.08f);       FXImporter.Build();
             Step("Hero prefabs", 0.10f);  var heroes = BuildHeroPrefabs(mats);
             Step("Minion prefabs", 0.45f);var minions = BuildMinionPrefabs();
             Step("Projectile", 0.50f);    var projectile = BuildProjectilePrefab(mats);
@@ -205,6 +206,7 @@ public static class NeonStrikeSetup
             var hero = (BaseHero)go.AddComponent(t);
             hero.heroDisplayName = Pretty(go.name);
             AddIfMissing<StatusEffectSystem>(go);
+            AddIfMissing<HeroFX>(go);                     // Kayla's effects on every move, status and death
             AddIfMissing<BuffManager>(go);
             AddIfMissing<CorruptionSystem>(go);
             AddIfMissing<NeonCurrency>(go);

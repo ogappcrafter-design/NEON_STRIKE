@@ -1,0 +1,14 @@
+{
+ "name": "Shine",
+ "kind": "burst",
+ "blend": "add",
+ "cols": 1,
+ "rows": 1,
+ "frames": 1,
+ "fps": 0,
+ "loop": false,
+ "size": 1.8,
+ "aspect": 0.98,
+ "anchor": "center",
+ "notes": "shield / buff shine"
+}

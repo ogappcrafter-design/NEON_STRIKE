@@ -301,7 +301,15 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     //  VISUALS (every client)
     // ─────────────────────────────────────────────────────────────────────────
 
-    void OnAliveChanged(bool was, bool now) => ApplyAliveVisuals(now, true);
+    float lastHitFx;
+
+    void OnAliveChanged(bool was, bool now)
+    {
+        ApplyAliveVisuals(now, true);
+        Vector3 floor = transform.position + Vector3.down * 0.9f;
+        if (!now) NeonFX.Play("WispySmoke", floor + Vector3.up, 3.2f, new Color(0.75f, 0.7f, 0.8f), delay: 0.8f);
+        else NeonFX.Play("SummonCircle", floor, 4f, new Color(1f, 0.6f, 0.3f), 1.5f, ground: true, spin: 80f);
+    }
 
     void ApplyAliveVisuals(bool alive, bool animate)
     {
@@ -329,6 +337,11 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     void OnHPChanged(float before, float after)
     {
         if (anim != null && after < before && after > 0f && isAlive.Value) anim.Play(CreatureAnimator.Clip.Hit, 0.08f);
+        if (after < before && after > 0f && Time.time - lastHitFx > 0.35f)
+        {
+            lastHitFx = Time.time;
+            NeonFX.Play("BloodImpact", transform.position + Random.insideUnitSphere * 0.4f, 1.2f);
+        }
     }
 
     [ClientRpc]
@@ -339,6 +352,10 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         Vector3 look = targetPos - turn.position; look.y = 0f;
         if (look.sqrMagnitude > 0.01f) turn.rotation = Quaternion.LookRotation(look.normalized);
         anim.Play(CreatureAnimator.Clip.Attack, 0.1f);
+        // Claws/teeth land a beat into the bite animation
+        Vector3 hit = new Vector3(targetPos.x, transform.position.y, targetPos.z);
+        NeonFX.Play("Scratch", hit, 1.6f, new Color(1f, 0.55f, 0.45f), delay: 0.32f);
+        NeonFX.Play("BloodImpact", hit, 1.3f, delay: 0.36f);
     }
 
     [ClientRpc]
@@ -354,6 +371,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     private void LandedHomeClientRpc()
     {
         if (anim != null && isAlive.Value) anim.Play(CreatureAnimator.Clip.Roar, 0.12f);
+        NeonFX.Play("SmokeCloud", transform.position + Vector3.down * 0.5f, 2.4f, new Color(0.75f, 0.7f, 0.65f, 0.8f));
     }
 
     [ClientRpc]

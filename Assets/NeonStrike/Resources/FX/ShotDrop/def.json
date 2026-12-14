@@ -1,0 +1,14 @@
+{
+ "name": "ShotDrop",
+ "kind": "burst",
+ "blend": "add",
+ "cols": 1,
+ "rows": 1,
+ "frames": 1,
+ "fps": 0,
+ "loop": false,
+ "size": 1.2,
+ "aspect": 0.594,
+ "anchor": "bottom",
+ "notes": "falling bolt / drop"
+}

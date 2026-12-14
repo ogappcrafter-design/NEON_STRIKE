@@ -1,0 +1,14 @@
+{
+ "name": "BigHit",
+ "kind": "flip",
+ "blend": "add",
+ "cols": 5,
+ "rows": 5,
+ "frames": 22,
+ "fps": 30,
+ "loop": false,
+ "size": 3.2,
+ "aspect": 1.067,
+ "anchor": "center",
+ "notes": "ultimate / big impact"
+}

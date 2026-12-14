@@ -1,0 +1,14 @@
+{
+ "name": "Muzzle",
+ "kind": "burst",
+ "blend": "add",
+ "cols": 1,
+ "rows": 1,
+ "frames": 1,
+ "fps": 0,
+ "loop": false,
+ "size": 1.0,
+ "aspect": 0.488,
+ "anchor": "bottom",
+ "notes": "muzzle flash"
+}

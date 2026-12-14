@@ -1,0 +1,14 @@
+{
+ "name": "WhiteImpact",
+ "kind": "flip",
+ "blend": "add",
+ "cols": 4,
+ "rows": 4,
+ "frames": 14,
+ "fps": 30,
+ "loop": false,
+ "size": 1.6,
+ "aspect": 0.766,
+ "anchor": "center",
+ "notes": "generic hit"
+}

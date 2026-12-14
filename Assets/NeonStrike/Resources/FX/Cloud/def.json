@@ -1,0 +1,14 @@
+{
+ "name": "Cloud",
+ "kind": "flip",
+ "blend": "alpha",
+ "cols": 8,
+ "rows": 8,
+ "frames": 64,
+ "fps": 32,
+ "loop": false,
+ "size": 3.0,
+ "aspect": 1.0,
+ "anchor": "center",
+ "notes": "toxic cloud / dash dust"
+}

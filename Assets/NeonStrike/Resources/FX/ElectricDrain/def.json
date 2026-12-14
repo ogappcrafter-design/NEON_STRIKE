@@ -1,0 +1,14 @@
+{
+ "name": "ElectricDrain",
+ "kind": "flip",
+ "blend": "add",
+ "cols": 6,
+ "rows": 5,
+ "frames": 30,
+ "fps": 18,
+ "loop": true,
+ "size": 3.0,
+ "aspect": 1.0,
+ "anchor": "center",
+ "notes": "root / time zone ring"
+}

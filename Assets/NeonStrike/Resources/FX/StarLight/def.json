@@ -1,0 +1,14 @@
+{
+ "name": "StarLight",
+ "kind": "burst",
+ "blend": "add",
+ "cols": 1,
+ "rows": 1,
+ "frames": 1,
+ "fps": 0,
+ "loop": false,
+ "size": 2.4,
+ "aspect": 1.012,
+ "anchor": "center",
+ "notes": "level up / reveal"
+}

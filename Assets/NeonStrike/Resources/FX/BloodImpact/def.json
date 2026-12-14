@@ -1,0 +1,14 @@
+{
+ "name": "BloodImpact",
+ "kind": "flip",
+ "blend": "alpha",
+ "cols": 7,
+ "rows": 7,
+ "frames": 48,
+ "fps": 30,
+ "loop": false,
+ "size": 1.4,
+ "aspect": 1.15,
+ "anchor": "center",
+ "notes": "physical hit"
+}

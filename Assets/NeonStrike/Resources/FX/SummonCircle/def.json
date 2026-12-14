@@ -1,0 +1,14 @@
+{
+ "name": "SummonCircle",
+ "kind": "burst",
+ "blend": "add",
+ "cols": 1,
+ "rows": 1,
+ "frames": 1,
+ "fps": 0,
+ "loop": true,
+ "size": 4.0,
+ "aspect": 1.02,
+ "anchor": "center",
+ "notes": "zone / ultimate circle"
+}
