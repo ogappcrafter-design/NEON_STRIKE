@@ -103,8 +103,15 @@ public static class CISmoke
                 }
             }
             lastFoot[h] = foot; lastBody[h] = body;
+            if (pausedBrains.Contains(h.GetComponent<BotBrain>()))
+            {
+                Vector3 toMid = -h.transform.position; toMid.y = 0f;                 // walk toward the middle of the map
+                var dir = toMid.sqrMagnitude > 1f ? new Vector2(toMid.x, toMid.z).normalized : Vector2.right;
+                h.SetMoveInputLocal(dir);
+            }
         }
     }
+    static readonly List<BotBrain> pausedBrains = new List<BotBrain>();
 
     static JungleCamp pounceCamp; static BaseHero pounceHero; static Vector3 pounceHome; static float pounceHpBefore;
 
@@ -362,6 +369,9 @@ public static class CISmoke
             sb.Append($" [{h.heroDisplayName} skin={(smr != null)} tex={(tex != null ? tex.name : "NONE")} capsuleOn={(capsule != null && capsule.enabled)}]");
             if (anim != null && anim.bones != null && anim.bones.Length > 11 && anim.bones[11] != null)
             {
+                // Walk them ourselves for the 3 s window (at 1:00 the bots are mostly waiting for minions)
+                var brain = h.GetComponent<BotBrain>();
+                if (brain != null && brain.enabled) { brain.enabled = false; pausedBrains.Add(brain); }
                 thighBefore[h] = anim.bones[11].localRotation;
                 chestBefore[h] = anim.bones[2].localRotation;
                 posBefore[h] = h.transform.position;
@@ -389,6 +399,8 @@ public static class CISmoke
             var smr = po.GetComponentInChildren<SkinnedMeshRenderer>(true);
             Note($"RESPAWN VISUALS: capsuleOn={(capsule != null && capsule.enabled)} (expect False when a model exists) modelOn={(smr != null && smr.enabled)} (expect True)");
         }
+        foreach (var br in pausedBrains) if (br != null) { br.enabled = true; br.GetComponent<BaseHero>()?.SetMoveInputLocal(Vector2.zero); }
+        pausedBrains.Clear();
         if (burnTest != null)
             Note($"FX BURN: {burnTest.heroDisplayName} burning={burnTest.GetComponent<StatusEffectSystem>().isBurning.Value} fireOnScreen={NeonFX.ActiveCount("Burn")} (expect True / 1+)");
         var sb = new StringBuilder("HERO ANIMATION (3 s, bots released):");
