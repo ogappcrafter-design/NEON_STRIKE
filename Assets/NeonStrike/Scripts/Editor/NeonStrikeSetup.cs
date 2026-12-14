@@ -825,8 +825,7 @@ public static class NeonStrikeSetup
     // Slot notes:
     //   StripCastle      Kayla's purple castle = the Strip nexus (the base you destroy to win)
     //   TowerStrip       her purple spire: every Strip turret (Tier 1, Tier 2, Inhibitor in all three lanes)
-    //   TowerArchitecture   every Architecture turret. Until her crystal turret model (blueside) is dropped in,
-    //                    this holds the purple spire re-coloured blue.
+    //   TowerArchitecture   her blue crystal turret: every Architecture turret (crossed preview cards removed).
     //   ArchNexus        origin = the Mainframe tower (on the nexus); its round platform points at the Architecture
     //                    fountain, toward the corner. The platform top is level with the floor; the slab under it
     //                    is buried ~0.6 m.
