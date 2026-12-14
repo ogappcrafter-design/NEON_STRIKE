@@ -6,7 +6,10 @@ name: Build Android APK
 #   UNITY_EMAIL     the email you log into Unity with
 #   UNITY_PASSWORD  your Unity password
 # Then every push to the phone-build branch builds a fresh APK.
-# Download it from the run page under "Artifacts".
+# Download it from the same link every time (sign in to GitHub on the phone first):
+#   https://github.com/ogappcrafter-design/NEON_STRIKE/releases/download/phone-latest/NeonStrike.apk
+# Release files don't count toward the Actions artifact storage quota (which filled up on Dec 14 and
+# blocked the APK upload), so the run-page artifact is now only a short-lived backup.
 
 on:
   push:
@@ -40,6 +43,8 @@ jobs:
     if: needs.guard.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    permissions:
+      contents: write   # lets the job put the APK on the phone-latest release
     steps:
       - name: Free disk space (Unity + Android tools are huge)
         uses: jlumbroso/free-disk-space@v1.3.1
@@ -104,16 +109,35 @@ jobs:
             echo "::warning title=Smoke::$esc"
           done < smoke.txt
 
-      - name: Upload APK
+      - name: Publish APK to the phone download link (phone-latest release)
         if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          APK=$(ls build/Android/*.apk | head -n 1)
+          cp "$APK" NeonStrike.apk
+          if ! gh release view phone-latest --repo "$REPO" >/dev/null 2>&1; then
+            gh release create phone-latest --repo "$REPO" --target "$GITHUB_SHA" --prerelease \
+              --title "NEON STRIKE - latest phone build" --notes "Replaced on every push to phone-build."
+          fi
+          gh release upload phone-latest NeonStrike.apk --repo "$REPO" --clobber
+          gh release edit phone-latest --repo "$REPO" \
+            --notes "Built from ${GITHUB_SHA::7} ($(git log -1 --format=%s | cut -c1-120)) on $(date -u '+%b %d %H:%M UTC'). Uninstall the old one first."
+          echo "::notice title=APK::https://github.com/$REPO/releases/download/phone-latest/NeonStrike.apk"
+
+      - name: Upload APK (backup copy on the run page)
+        if: success()
+        continue-on-error: true   # artifact storage can fill up; the release above is the real download
         uses: actions/upload-artifact@v4
         with:
           name: NeonStrike-APK
           path: build/Android/*.apk
-          retention-days: 14
+          retention-days: 3
 
       - name: Upload Unity logs (for debugging)
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: unity-logs
@@ -122,4 +146,4 @@ jobs:
             ${{ runner.temp }}/**/*.log
             ~/**/*NeonStrike-Android*.log
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3

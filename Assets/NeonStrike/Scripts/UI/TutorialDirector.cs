@@ -494,6 +494,17 @@ public class TutorialDirector : MonoBehaviour
 
     static TMP_Text Label(RectTransform rt, string s, float size, Color c, TextAlignmentOptions align, bool title)
     {
+        // A GameObject can hold only one Graphic. The name plate and SKIP button already carry their glass Image,
+        // so AddComponent<TextMeshProUGUI> returned null there and the whole tutorial UI stopped building
+        // (no name, no tap hint, no objective tracker, no SKIP). Text goes on a full-size child in that case.
+        if (rt.GetComponent<Graphic>() != null)
+        {
+            var child = new GameObject("Text", typeof(RectTransform)).GetComponent<RectTransform>();
+            child.SetParent(rt, false);
+            child.anchorMin = Vector2.zero; child.anchorMax = Vector2.one;
+            child.offsetMin = Vector2.zero; child.offsetMax = Vector2.zero;
+            rt = child;
+        }
         var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
         t.text = s; t.fontSize = size; t.color = c; t.alignment = align; t.raycastTarget = false; t.fontStyle = FontStyles.Bold;
         NeonStyle.StyleText(t, false);
