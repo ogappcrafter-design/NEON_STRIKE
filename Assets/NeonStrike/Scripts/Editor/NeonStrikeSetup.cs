@@ -1311,6 +1311,7 @@ public static class NeonStrikeSetup
         var cap = go.GetComponent<CapsuleCollider>();
         if (cap != null) { cap.radius = boss ? 1.5f : 1.0f; cap.height = boss ? 3f : 2.2f; cap.center = new Vector3(0, boss ? 0.5f : 0.1f, 0); }
 
+        go.AddComponent<NetworkTransform>();   // monsters pounce and hop home, so every client needs their position
         var camp = go.AddComponent<JungleCamp>();
         camp.campName = name; camp.associatedTeam = side; camp.buffOnKill = buff;
         camp.monsterName = pick.title;

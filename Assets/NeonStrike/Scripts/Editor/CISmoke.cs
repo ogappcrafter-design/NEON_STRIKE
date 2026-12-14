@@ -18,6 +18,7 @@ using Unity.Netcode;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 
 public static class CISmoke
 {
@@ -67,6 +68,45 @@ public static class CISmoke
         var lines = (stack ?? "").Split('\n').Where(l => l.Trim().Length > 0).Take(4);
         lock (report) report.Add($"{type.ToString().ToUpper()}: {first} @ {string.Join(" <- ", lines.Select(l => l.Trim()))}");
     }
+
+    static float animAt;
+    static readonly Dictionary<BaseHero, float> legMax = new Dictionary<BaseHero, float>();
+    static readonly Dictionary<BaseHero, float> skateSum = new Dictionary<BaseHero, float>();
+    static readonly Dictionary<BaseHero, float> moveSum = new Dictionary<BaseHero, float>();
+    static readonly Dictionary<BaseHero, Vector3> lastFoot = new Dictionary<BaseHero, Vector3>();
+    static readonly Dictionary<BaseHero, Vector3> lastBody = new Dictionary<BaseHero, Vector3>();
+    static readonly Dictionary<BaseHero, bool> lastWhich = new Dictionary<BaseHero, bool>();
+
+    /// <summary>Every frame of the walk window: biggest thigh swing, and how far the planted (lower) foot slides
+    /// over the ground compared with how far the body travels. Feet that stay put = no skating.</summary>
+    static void SampleAnimation()
+    {
+        foreach (var kv in thighBefore)
+        {
+            var h = kv.Key; if (h == null) continue;
+            var anim = h.GetComponent<ProceduralRigAnimator>(); if (anim == null) continue;
+            float a = Quaternion.Angle(kv.Value, anim.bones[11].localRotation);
+            legMax[h] = Mathf.Max(legMax.TryGetValue(h, out var m) ? m : 0f, a);
+            var fr = anim.bones[13].position; var fl = anim.bones[16].position;
+            bool rightDown = fr.y < fl.y;
+            var foot = rightDown ? fr : fl;                                 // the planted (lower) foot
+            var body = h.transform.position;
+            bool sameFoot = lastWhich.TryGetValue(h, out var lw) && lw == rightDown;   // a hand-over between feet isn't a slide
+            lastWhich[h] = rightDown;
+            if (sameFoot && lastFoot.TryGetValue(h, out var lf) && lastBody.TryGetValue(h, out var lb))
+            {
+                float bodyStep = new Vector2(body.x - lb.x, body.z - lb.z).magnitude;
+                if (bodyStep > 0.005f && bodyStep < 1f)                     // moving, not teleporting
+                {
+                    skateSum[h] = (skateSum.TryGetValue(h, out var ss) ? ss : 0f) + new Vector2(foot.x - lf.x, foot.z - lf.z).magnitude;
+                    moveSum[h] = (moveSum.TryGetValue(h, out var ms) ? ms : 0f) + bodyStep;
+                }
+            }
+            lastFoot[h] = foot; lastBody[h] = body;
+        }
+    }
+
+    static JungleCamp pounceCamp; static BaseHero pounceHero; static Vector3 pounceHome; static float pounceHpBefore;
 
     static void Tick()
     {
@@ -150,6 +190,18 @@ public static class CISmoke
                     jungleNeonBefore = po.GetComponent<NeonCurrency>().neon.Value;
                     boss.ServerTakeDamage(99999f, h);
                 }
+                // Pounce: a bot pokes another camp from 7 m away; the monster should leap at it and bite
+                pounceCamp = camps.FirstOrDefault(c => c != boss && c.isAlive.Value);
+                pounceHero = BaseHero.All.FirstOrDefault(x => x != null && x != h && !x.IsDead);
+                if (pounceCamp != null && pounceHero != null)
+                {
+                    pounceHome = pounceCamp.transform.position;
+                    Vector3 spot = pounceHome + new Vector3(7f, 0f, 0f);
+                    if (NavMesh.SamplePosition(spot, out var hit, 4f, NavMesh.AllAreas)) spot = hit.position;
+                    pounceHero.TeleportTo(spot);
+                    pounceHpBefore = pounceHero.currentHP.Value;
+                    pounceCamp.ServerTakeDamage(1f, pounceHero);
+                }
                 phase = 5;
             }
             else if (phase == 5 && t > lockAt + 16f)
@@ -159,6 +211,14 @@ public static class CISmoke
                 if (h != null)
                     Note($"JUNGLE KILL: neon +{po.GetComponent<NeonCurrency>().neon.Value - jungleNeonBefore:0} " +
                          $"atkBuff={h.buffManager != null && h.buffManager.HasBuff("Jungle_ATK")} defBuff={h.buffManager != null && h.buffManager.HasBuff("Jungle_DEF_Armor")}");
+                if (pounceCamp != null && pounceHero != null)
+                {
+                    float moved = Vector3.Distance(new Vector3(pounceHome.x, 0, pounceHome.z), new Vector3(pounceCamp.transform.position.x, 0, pounceCamp.transform.position.z));
+                    float gap = Vector3.Distance(new Vector3(pounceHero.transform.position.x, 0, pounceHero.transform.position.z),
+                                                 new Vector3(pounceCamp.transform.position.x, 0, pounceCamp.transform.position.z));
+                    Note($"JUNGLE POUNCE: {pounceCamp.monsterName} leapt {moved:0.0}m, now {gap:0.0}m from {pounceHero.heroDisplayName}; " +
+                         $"hero hp {pounceHpBefore:0}->{pounceHero.currentHP.Value:0} (expect leapt > 2 and hp lower)");
+                }
                 phase = 6;
             }
             else if (phase == 6 && t > lockAt + 17f)
@@ -213,7 +273,15 @@ public static class CISmoke
                 Note($"LEAVE LOCKOUT MINUTES: {LeaverPenalty.MinutesFor(1)}/{LeaverPenalty.MinutesFor(2)}/{LeaverPenalty.MinutesFor(3)}/{LeaverPenalty.MinutesFor(4)} (expect 5/10/20/20)  " +
                      $"VOTE NEEDS: 1->{SurrenderVote.Needed(1)} 2->{SurrenderVote.Needed(2)} 3->{SurrenderVote.Needed(3)} 4->{SurrenderVote.Needed(4)} 5->{SurrenderVote.Needed(5)} (expect 1/2/3/3/4)");
 
+                animAt = t; phase = 11;          // watch the heroes walk for 3 s before the surrender ends the match
+            }
+            else if (phase == 11)
+            {
+                SampleAnimation();
+                if (t < animAt + 3f) return;
+                VisualCheckAfter();
                 // Surrender: refused before 5:00; at 5:00+ a team with one person ends the match on the spot
+                var nm = NetworkManager.Singleton;
                 var gm = GameManager.Instance;
                 var sv = SurrenderVote.Instance;
                 if (gm == null || sv == null || nm == null) { Note("SURRENDER: no GameManager / SurrenderVote"); phase = 9; }
@@ -228,7 +296,6 @@ public static class CISmoke
             }
             else if (phase == 10 && t > surrenderAt + 2f)
             {
-                VisualCheckAfter();
                 var gm = GameManager.Instance;
                 Note($"SURRENDER AT 5:01: gameActive={(gm != null && gm.gameActive.Value)} (expect False) endScreen={EndScreen.IsShowing} (expect True)");
                 phase = 9;
@@ -282,6 +349,7 @@ public static class CISmoke
 
         // Heroes: textured skin, capsule hidden, and remember a thigh bone to see if it moves
         thighBefore.Clear(); chestBefore.Clear(); posBefore.Clear();
+        legMax.Clear(); skateSum.Clear(); moveSum.Clear(); lastFoot.Clear(); lastBody.Clear(); lastWhich.Clear();
         BotBrain.HoldAll = false;                        // the tutorial parks bots at the fountain: let them walk
         var sb = new StringBuilder("HEROES:");
         foreach (var h in BaseHero.All)
@@ -313,7 +381,7 @@ public static class CISmoke
             var smr = po.GetComponentInChildren<SkinnedMeshRenderer>(true);
             Note($"RESPAWN VISUALS: capsuleOn={(capsule != null && capsule.enabled)} (expect False when a model exists) modelOn={(smr != null && smr.enabled)} (expect True)");
         }
-        var sb = new StringBuilder("HERO ANIMATION (2 s, bots released):");
+        var sb = new StringBuilder("HERO ANIMATION (3 s, bots released):");
         foreach (var kv in thighBefore)
         {
             var h = kv.Key;
@@ -321,11 +389,13 @@ public static class CISmoke
             var anim = h.GetComponent<ProceduralRigAnimator>();
             if (anim == null) continue;
             float walked = Vector3.Distance(posBefore[h], h.transform.position);
-            float legDeg = Quaternion.Angle(kv.Value, anim.bones[11].localRotation);
+            float legDeg = legMax.TryGetValue(h, out var lm) ? lm : Quaternion.Angle(kv.Value, anim.bones[11].localRotation);
             float chestDeg = Quaternion.Angle(chestBefore[h], anim.bones[2].localRotation);
-            sb.Append($" [{h.heroDisplayName} walked={walked:0.0}m leg={legDeg:0.0}deg chest={chestDeg:0.0}deg]");
+            float moved = moveSum.TryGetValue(h, out var mv) ? mv : 0f, skate = skateSum.TryGetValue(h, out var sk) ? sk : 0f;
+            string slide = moved > 0.5f ? $"{100f * skate / moved:0}%" : "-";
+            sb.Append($" [{h.heroDisplayName} walked={walked:0.0}m legMax={legDeg:0.0}deg footSlide={slide} chest={chestDeg:0.0}deg]");
         }
-        Note(sb.ToString() + "  (walking hero should show leg > 5; any hero chest > 0 = animator running)");
+        Note(sb.ToString() + "  (walking hero: legMax > 15; footSlide = how far the planted foot slides vs the body, lower is better, < 35% reads as stepping)");
     }
 
     static void Note(string s) { lock (report) report.Add(s); Debug.Log("[SMOKE] " + s); }

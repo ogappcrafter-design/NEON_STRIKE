@@ -8,7 +8,8 @@
 //   • XP
 //   • a temporary buff — ATK (+15% damage), DEF (+25 armor & resist), or BOTH.
 //     Boss camps give BOTH to the killer's whole team and last longer.
-// Monsters fight back, chase nobody (they hold their den), and heal up if you walk away.
+// Monsters fight back. Hit one from range and it pounces at you (a leap with its attack animation, never a
+// slide), but only inside its den: walk out of the leash and it hops home, roars, and heals up.
 
 using UnityEngine;
 using Unity.Netcode;
@@ -47,6 +48,8 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     public float attackRange   = 3.6f;
     public float leashRadius   = 9f;
     public float attackInterval = 1.6f;
+    [Tooltip("Seconds between pounces at a target standing out of reach")]
+    public float pounceCooldown = 1.1f;
 
     // ── Networked State ──────────────────────────────────────────────────────
     public NetworkVariable<bool> isAlive = new NetworkVariable<bool>(
@@ -62,6 +65,10 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     Vector3 home;
     BaseHero aggro;
     float attackTimer, lastEngaged = -99f;
+    // Leaps (server): pounce at a target out of reach, or hop back home
+    float leapT = -1f, leapDur, leapHeight, nextPounce;
+    Vector3 leapFrom, leapTo;
+    bool leapHome;
     static readonly Collider[] overlap = new Collider[32];
 
     public override void OnNetworkSpawn()
@@ -91,7 +98,39 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     void Update()
     {
         if (!IsServer || !isAlive.Value) return;
+        if (leapT >= 0f) { StepLeap(); return; }
         Fight();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  LEAPS (the creature packs have no walk cycle, so monsters move in jumps)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    void Leap(Vector3 to, float duration, float height, bool home)
+    {
+        leapFrom = transform.position; leapTo = to; leapTo.y = this.home.y;
+        leapDur = Mathf.Max(0.15f, duration); leapHeight = height; leapHome = home; leapT = 0f;
+    }
+
+    void StepLeap()
+    {
+        leapT += Time.deltaTime / leapDur;
+        float t = Mathf.Clamp01(leapT);
+        float e = t * t * (3f - 2f * t);
+        Vector3 p = Vector3.Lerp(leapFrom, leapTo, e);
+        p.y = home.y + 4f * leapHeight * t * (1f - t);       // a real arc: up and down, feet off the ground
+        transform.position = p;
+        if (t < 1f) return;
+        leapT = -1f;
+        transform.position = leapTo;
+        if (leapHome) LandedHomeClientRpc();
+    }
+
+    /// <summary>Snap back to the den (respawn, reset).</summary>
+    void ResetToHome()
+    {
+        leapT = -1f;
+        transform.position = home;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -138,9 +177,16 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         if (aggro != null && (aggro.IsDead || !aggro.IsSpawned || Flat(aggro.transform.position - home) > leashRadius)) aggro = null;
         if (aggro == null) aggro = NearestHero(attackRange);
 
-        // Nobody around for a while: heal back up (no free half-HP kills)
+        // Nobody around for a while: hop home, then heal back up (no free half-HP kills)
         if (aggro == null)
         {
+            if (Flat(transform.position - home) > 0.6f)
+            {
+                float back = Flat(transform.position - home);
+                Leap(home, Mathf.Clamp(back / 12f, 0.35f, 0.7f), 1.1f, true);
+                TurnClientRpc(home);
+                return;
+            }
             if (Time.time - lastEngaged > 4f && campHP.Value < campMaxHP.Value)
                 campHP.Value = Mathf.Min(campMaxHP.Value, campHP.Value + campMaxHP.Value * 0.12f * Time.deltaTime);
             return;
@@ -148,8 +194,26 @@ public class JungleCamp : NetworkBehaviour, ITargetable
 
         lastEngaged = Time.time;
         attackTimer += Time.deltaTime;
+
+        // Out of reach (ranged heroes, kiting): pounce at them, as far as the den allows
+        if (Flat(aggro.transform.position - transform.position) > attackRange + 0.8f)
+        {
+            if (Time.time < nextPounce) return;
+            Vector3 tp = aggro.transform.position;
+            Vector3 dir = tp - transform.position; dir.y = 0f;
+            Vector3 to = tp - dir.normalized * (attackRange * 0.7f);
+            Vector3 off = to - home; off.y = 0f;
+            if (off.magnitude > leashRadius - 0.5f) off = off.normalized * (leashRadius - 0.5f);
+            to = home + off;
+            float travel = Flat(to - transform.position);
+            nextPounce = Time.time + pounceCooldown;
+            if (travel < 1f) return;                                  // already at the edge of the den
+            Leap(to, Mathf.Clamp(travel / 16f, 0.28f, 0.6f), Mathf.Clamp(travel * 0.12f, 0.4f, 1.2f), false);
+            AttackClientRpc(tp);                                      // the lunge IS the attack animation
+            attackTimer = attackInterval * 0.6f;                      // the bite lands soon after touching down
+            return;
+        }
         if (attackTimer < attackInterval) return;
-        if (Flat(aggro.transform.position - transform.position) > attackRange + 0.8f) return;   // kiting: wait
         attackTimer = 0f;
 
         float dmg = difficulty == CampDifficulty.Weak ? 18f : difficulty == CampDifficulty.Standard ? 34f : 60f;
@@ -188,6 +252,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
 
     private void OnCampKilled(BaseHero killer)
     {
+        if (leapT >= 0f) { leapT = -1f; transform.position = new Vector3(leapTo.x, home.y, leapTo.z); }   // never die mid-air
         isAlive.Value = false;
         aggro = null;
 
@@ -227,6 +292,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     private IEnumerator RespawnCamp()
     {
         yield return new WaitForSeconds(respawnTime);
+        ResetToHome();
         campHP.Value  = campMaxHP.Value;
         isAlive.Value = true;
     }
@@ -273,6 +339,21 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         Vector3 look = targetPos - turn.position; look.y = 0f;
         if (look.sqrMagnitude > 0.01f) turn.rotation = Quaternion.LookRotation(look.normalized);
         anim.Play(CreatureAnimator.Clip.Attack, 0.1f);
+    }
+
+    [ClientRpc]
+    private void TurnClientRpc(Vector3 towards)
+    {
+        if (anim == null) return;
+        var turn = anim.transform.parent != null && anim.transform.parent != transform ? anim.transform.parent : anim.transform;
+        Vector3 look = towards - turn.position; look.y = 0f;
+        if (look.sqrMagnitude > 0.01f) turn.rotation = Quaternion.LookRotation(look.normalized);
+    }
+
+    [ClientRpc]
+    private void LandedHomeClientRpc()
+    {
+        if (anim != null && isAlive.Value) anim.Play(CreatureAnimator.Clip.Roar, 0.12f);
     }
 
     [ClientRpc]

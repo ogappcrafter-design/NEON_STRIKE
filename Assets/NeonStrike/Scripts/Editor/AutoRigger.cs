@@ -275,6 +275,7 @@ public static class AutoRigger
             }
             weights[i] = Top4(boneScore);
         }
+        bool skirt = SkirtWeights(verts, weights, J);
 
         // ── Mesh asset ──
         var mesh = new Mesh { name = hero.name + "_Rigged" };
@@ -354,13 +355,79 @@ public static class AutoRigger
 
         var anim = hero.AddComponent<ProceduralRigAnimator>();
         anim.Setup(bones, modelRoot, tPose, hints != null ? hints.limbScale : 1f,
-                   (J["Hand.R"] - J["UpperArm.R"]).normalized, (J["Hand.L"] - J["UpperArm.L"]).normalized);
+                   (J["Hand.R"] - J["UpperArm.R"]).normalized, (J["Hand.L"] - J["UpperArm.L"]).normalized, skirt);
         if (hints != null && hints.height > 0f)
         {
             float k = hints.height / TargetHeight;
             modelRoot.localScale = Vector3.one * k;
         }
         Debug.Log($"[AutoRigger] {hero.name}: rigged {verts.Length} verts, {bones.Length} bones, tPose={tPose}, texture={(texture != null)}, flipped={flip}");
+        return true;
+    }
+
+    /// <summary>
+    /// Dresses, robes and long coats. Split straight down the middle between the two thigh bones (the default), a
+    /// skirt tears open at every step. Here the cloth between the hips and the hem follows the hips at the top and
+    /// a soft mix of both legs lower down, so the hem swings with each step and the cloth stays in one piece.
+    /// Bare legs and feet inside the skirt keep their own leg weights, so the feet still step.
+    /// Returns true if the model wears one.
+    /// </summary>
+    static bool SkirtWeights(Vector3[] verts, BoneWeight[] weights, Dictionary<string, Vector3> J)
+    {
+        float H = TargetHeight, hipY = J["Hips"].y;
+        var xs = new List<float>();
+        foreach (var v in verts) if (v.y > 0.1f * H && v.y < hipY) xs.Add(Mathf.Abs(v.x));
+        if (xs.Count < 50) return false;
+        float w95 = Mathf.Max(0.01f, Percentile(xs, 0.95f));
+
+        // Share of a height band's vertices in the middle strip between the legs: legs leave it empty, cloth fills it
+        float Share(float lo, float hi)
+        {
+            int n = 0, mid = 0;
+            foreach (var v in verts) if (v.y > lo && v.y < hi) { n++; if (Mathf.Abs(v.x) < 0.15f * w95) mid++; }
+            return n > 20 ? (float)mid / n : 0f;
+        }
+        if (Share(0.20f * H, 0.36f * H) <= 0.08f) return false;
+
+        float hem = hipY;
+        for (float y = hipY - 0.03f * H; y > 0.06f * H && Share(y - 0.03f * H, y) > 0.06f; y -= 0.03f * H) hem = y - 0.03f * H;
+        hem = Mathf.Max(hem, 0.10f * H);
+        if (hem <= 0.121f * H) hem = 0f;                      // floor-length: the whole hem is cloth, only the feet step
+
+        var legSegs = new List<(Vector3 a, Vector3 b)>();
+        foreach (var sd in new[] { "R", "L" })
+        {
+            legSegs.Add((J["Thigh." + sd], J["Shin." + sd]));
+            legSegs.Add((J["Shin." + sd], J["Foot." + sd]));
+            legSegs.Add((J["Foot." + sd], J["Toe." + sd]));
+        }
+        float top = hipY - Mathf.Max(hem, 0.1f * H);
+        int changed = 0;
+        for (int i = 0; i < verts.Length; i++)
+        {
+            var p = verts[i];
+            if (p.y >= hipY || p.y <= hem) continue;
+            int dom = weights[i].boneIndex0;
+            if (dom != 0 && (dom < 11 || dom > 16)) continue;   // hands hanging beside the hips stay on the arms
+            bool nearLeg = false;
+            foreach (var sg in legSegs) if (SegDist(p, sg.a, sg.b) < 0.05f * H) { nearLeg = true; break; }
+            if (nearLeg) continue;
+            float t = Mathf.Clamp01((hipY - p.y) / Mathf.Max(1e-3f, top));
+            float infl = 0.55f * Mathf.Pow(t, 1.2f);
+            float right = 0.5f + 0.5f * (float)System.Math.Tanh(p.x / (0.35f * w95));   // +X side is ".R"
+            // Unity wants the biggest weight first
+            var bw = new[] { (0, 1f - infl), (11, infl * right), (14, infl * (1f - right)) };
+            System.Array.Sort(bw, (x, y) => y.Item2.CompareTo(x.Item2));
+            weights[i] = new BoneWeight
+            {
+                boneIndex0 = bw[0].Item1, weight0 = bw[0].Item2,
+                boneIndex1 = bw[1].Item1, weight1 = bw[1].Item2,
+                boneIndex2 = bw[2].Item1, weight2 = bw[2].Item2,
+                boneIndex3 = 0,           weight3 = 0f,
+            };
+            changed++;
+        }
+        Debug.Log($"[AutoRigger] skirt/robe found: hem at {hem / H:0.00} of height, {changed} cloth vertices now swing with the legs");
         return true;
     }
 
