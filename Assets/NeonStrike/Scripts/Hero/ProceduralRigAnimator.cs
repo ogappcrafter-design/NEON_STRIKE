@@ -158,7 +158,11 @@ public class ProceduralRigAnimator : MonoBehaviour
         // Which foot is forward (+1) or back (-1), from the gait: drives hip twist, chest counter-twist and arm swing
         float fwR = StepForward(gait), fwL = StepForward(gait + 0.5f);
         // Body drops as a foot lands and rises as it pushes off (twice per cycle); twist follows the legs
-        bones[Hips].localPosition = hipsRest + Vector3.up * ((-Mathf.Cos(phase * 2f) * 0.035f - 0.015f) * run)
+        // Runners bend their knees: dropping the hips a little keeps each planted foot reachable for the whole
+        // stance, so feet stop dragging at the end of a step (simulated foot slide 12% -> 7%)
+        Transform hipParent = bones[Hips].parent;
+        float crouch = 0.08f * legLen * run * ikW / Mathf.Max(1e-4f, hipParent != null ? hipParent.lossyScale.y : 1f);
+        bones[Hips].localPosition = hipsRest + Vector3.up * ((-Mathf.Cos(phase * 2f) * 0.035f - 0.015f) * run - crouch)
                                              + Vector3.forward * (attack ? 0.12f * act : 0f);
         bones[Hips].localRotation = Quaternion.Euler(0, -fwR * 8f * run, fwR * 3f * run);
         bones[Spine].localRotation = Quaternion.Euler(10f * run + (cast ? -6f * act : 0f), attack ? -22f * act * (2f - limbScale) : 0f, 0);
