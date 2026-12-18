@@ -56,7 +56,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
         var raw = map.gameObject.AddComponent<RawImage>();
         raw.raycastTarget = false;
         var painting = GameObject.Find("Map Painting");
-        var tex = painting != null ? painting.GetComponent<Renderer>()?.sharedMaterial?.mainTexture : null;
+        var tex = painting != null ? painting.GetComponent<Renderer>().Real()?.sharedMaterial?.mainTexture : null;
         if (tex != null) { raw.texture = tex; raw.color = new Color(0.9f, 0.9f, 0.95f, 1f); }
         else raw.color = new Color(0.08f, 0.08f, 0.12f, 1f);
 

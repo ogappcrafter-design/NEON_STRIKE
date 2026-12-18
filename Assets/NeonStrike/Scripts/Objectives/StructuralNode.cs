@@ -144,13 +144,13 @@ public class StructuralNode : NetworkBehaviour, ITargetable
         // Award Neon to killer
         if (NetworkManager.Singleton.ConnectedClients.TryGetValue(killerClientId, out var client))
         {
-            client.PlayerObject?.GetComponent<NeonCurrency>()?.OnTowerDestroyed();
+            client.PlayerObject?.GetComponent<NeonCurrency>().Real()?.OnTowerDestroyed();
         }
 
         // Corruption points to killer
         if (NetworkManager.Singleton.ConnectedClients.TryGetValue(killerClientId, out var client2))
         {
-            client2.PlayerObject?.GetComponent<CorruptionSystem>()?.AddCorruptionPoints(80f);
+            client2.PlayerObject?.GetComponent<CorruptionSystem>().Real()?.AddCorruptionPoints(80f);
         }
 
         // Empower allied minions in this lane

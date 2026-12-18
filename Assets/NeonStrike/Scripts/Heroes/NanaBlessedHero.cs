@@ -285,7 +285,7 @@ private IEnumerator ApplyPostFearSlow(BaseHero enemy)
 {
 yield return new WaitForSeconds(fearDuration);
 if (enemy == null) yield break;
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, fearSlowDuration, fearSlowAmount, OwnerClientId);
 }
 private void TickFear()
@@ -302,7 +302,7 @@ if (enemy == null || enemy.currentHP.Value <= 0f)
 // Force movement directly away from Nana
 Vector3 fleeDir = (enemy.transform.position - transform.position).normalized;
 fleeDir.y = 0f;
-enemy.GetComponent<CharacterController>()?.Move(
+enemy.GetComponent<CharacterController>().Real()?.Move(
 fleeDir * fearMoveSpeed * Time.deltaTime);
 if (fearTimers[id] <= 0f) toRemove.Add(id);
 }
@@ -367,7 +367,7 @@ foreach (var col in finalHits)
 {
 BaseHero enemy = col.GetComponent<BaseHero>();
 if (enemy == null || !IsEnemy(enemy)) continue;
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, endRootDuration, 0f, OwnerClientId);
 }
 TwoBlocksEndClientRpc(center);

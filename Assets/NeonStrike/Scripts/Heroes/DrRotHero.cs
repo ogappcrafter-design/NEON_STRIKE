@@ -405,7 +405,7 @@ enemy.TakeDamageFrom(this, totalDmg, DamageType.Magic);
 // 3+ stacks: root
 if (stacks >= formulaRootStacks)
 {
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, formulaRootDuration, 0f, OwnerClientId);
 }
 // Reapply full poison duration

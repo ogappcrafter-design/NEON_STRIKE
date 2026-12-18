@@ -277,7 +277,7 @@ venomStacks[id]);
 // At 8 stacks: apply poison
 if (venomStacks[id] >= MAX_VENOM_STACKS)
 {
-target.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+target.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Burn, poisonDuration, poisonDPSAtMaxStacks, OwnerClientId);
 venomStacks.Remove(id);
 venomTimers.Remove(id);
@@ -344,7 +344,7 @@ enemy.TeleportTo(tether.originPosition);
 float dmg = (yankDamage + abilityPower * yankAPScaling)
 * GetFullClarityMultiplier(enemy);
 enemy.TakeDamageFrom(this, dmg, DamageType.Magic);
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, yankStunDuration, 0f, OwnerClientId);
 tether.triggered = true;
 YankVFXClientRpc(enemy.GetComponent<NetworkObject>().NetworkObjectId,
@@ -379,7 +379,7 @@ if (enemy == null || !IsEnemy(enemy)) continue;
 enemy.TakeDamageFrom(this, 
 crystallizeDPS * Time.deltaTime * GetFullClarityMultiplier(enemy),
 DamageType.Magic);
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 0.3f, crystallizeSlowAmount, OwnerClientId);
 }
 HitUnits(hits, crystallizeDPS * Time.deltaTime, DamageType.Magic);
@@ -429,7 +429,7 @@ BaseHero enemy = col.GetComponent<BaseHero>();
 if (enemy == null || !IsEnemy(enemy)) continue;
 if (deployWebbed.Contains(enemy.NetworkObjectId)) continue;
 deployWebbed.Add(enemy.NetworkObjectId);
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, deployWebDuration, 0f, OwnerClientId);
 AutoWebClientRpc(enemy.GetComponent<NetworkObject>().NetworkObjectId);
 }

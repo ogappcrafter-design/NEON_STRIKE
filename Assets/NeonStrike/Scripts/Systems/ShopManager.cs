@@ -113,7 +113,7 @@ ApplyItemStats(hero, item);
 lastPurchase[clientId] = (itemId, Time.time);
 // Add corruption if applicable
 if (item.corruptionOnPurchase > 0f)
-hero.GetComponent<CorruptionSystem>()?.AddCorruptionDebt(item.corruptionOnPurchase);
+hero.GetComponent<CorruptionSystem>().Real()?.AddCorruptionDebt(item.corruptionOnPurchase);
 PurchaseSuccessClientRpc(itemId, nc.neon.Value, clientId);
 }
 // ─────────────────────────────────────────────────────────────────────────
@@ -134,7 +134,7 @@ BaseHero hero = GetHeroForClient(clientId);
 if (hero != null)
 {
 RemoveItemStats(hero, item);
-hero.GetComponent<NeonCurrency>()?.AwardNeon(item.sellValue);
+hero.GetComponent<NeonCurrency>().Real()?.AwardNeon(item.sellValue);
 }
 SellSuccessClientRpc(itemId, clientId);
 }
@@ -161,7 +161,7 @@ BaseHero hero = GetHeroForClient(clientId);
 if (item != null && hero != null)
 {
 RemoveItemStats(hero, item);
-hero.GetComponent<NeonCurrency>()?.AwardNeon(item.cost); // full refund on undo
+hero.GetComponent<NeonCurrency>().Real()?.AwardNeon(item.cost); // full refund on undo
 }
 lastPurchase.Remove(clientId);
 UndoSuccessClientRpc(itemId, clientId);

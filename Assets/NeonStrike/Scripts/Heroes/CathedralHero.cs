@@ -120,7 +120,7 @@ foreach (var c in nearby)
 {
 var e = c.GetComponent<BaseHero>();
 if (e == null || !IsEnemy(e)) continue;
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 0.2f, slowAmt, OwnerClientId);
 }
 }
@@ -172,7 +172,7 @@ if (e == null || !IsEnemy(e)) continue;
 if (Random.value < interferenceChance)
 {
 // Brief ability interference — electrical disruption
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Silence, 0.3f, 0f, OwnerClientId);
 ElectricalFlickerClientRpc(e.OwnerClientId);
 }
@@ -244,10 +244,10 @@ if (e == null || !IsEnemy(e)) continue;
 e.TakeDamageFrom(this, D(damage));
 // Pull toward Cathedral
 Vector3 pullDir = (transform.position - e.transform.position).normalized;
-e.GetComponent<CharacterController>()?.Move(pullDir * pullDist);
+e.GetComponent<CharacterController>().Real()?.Move(pullDir * pullDist);
 // Max resonance stun
 if (res >= 8)
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun,
 data != null ? data.signalMaxStunDur : 1.5f,
 0f, OwnerClientId);
@@ -296,7 +296,7 @@ float finalDmg = dmg;
 bool recentlyPulled = e.buffManager?.HasBuff("Signal_Pulled") ?? false;
 if (recentlyPulled) finalDmg *= 1.4f;
 e.TakeDamageFrom(this, D(finalDmg));
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, stunDur, 0f, OwnerClientId);
 // Only hit one target — this is precise
 return;
@@ -363,7 +363,7 @@ void SomethingTryingClientRpc(ulong targetNetObjId)
 // Trigger "reach" animation toward target
 // Animation system: Cathedral extends massive architectural arm
 
-GetComponent<Animator>()?.SetTrigger("SomethingTrying");
+GetComponent<Animator>().Real()?.SetTrigger("SomethingTrying");
 }
 // ─────────────────────────────────────────────────────────────────────────
 // R — FULL CATHEDRAL
@@ -433,14 +433,14 @@ void FullCathedralActivateClientRpc()
 // Trigger screen-edge corruption VFX for all players
 // Trigger reaction voice lines for all characters on map
 // CathedralMusicManager.Instance?.SetState(MusicState.CathedralActive);
-GetComponent<Animator>()?.SetTrigger("FullCathedral");
+GetComponent<Animator>().Real()?.SetTrigger("FullCathedral");
 }
 [ClientRpc]
 void FullCathedralExhaustClientRpc()
 {
 // Return music to previous state
 // Trigger exhaustion VFX
-GetComponent<Animator>()?.SetTrigger("CathedralExhaust");
+GetComponent<Animator>().Real()?.SetTrigger("CathedralExhaust");
 }
 // ─── Helpers ─────────────────────────────────────────────────────────────
 /// <summary>

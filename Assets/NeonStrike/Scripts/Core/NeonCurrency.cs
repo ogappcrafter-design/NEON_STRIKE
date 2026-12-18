@@ -99,33 +99,33 @@ public class NeonCurrency : NetworkBehaviour
         float reward = minionKillReward + (isLastHit ? lastHitBonusReward : 0f);
         AwardNeon(reward);
         // Also award corruption points
-        GetComponent<CorruptionSystem>()?.AddCorruptionPoints(15f);
+        GetComponent<CorruptionSystem>().Real()?.AddCorruptionPoints(15f);
     }
 
     public void OnPlayerKill()
     {
         try { HeroTakedown?.Invoke(this); } catch (System.Exception e) { Debug.LogException(e); }
         AwardNeon(playerKillReward);
-        GetComponent<CorruptionSystem>()?.AddCorruptionPoints(60f);
+        GetComponent<CorruptionSystem>().Real()?.AddCorruptionPoints(60f);
     }
 
     public void OnPlayerAssist()
     {
         try { HeroTakedown?.Invoke(this); } catch (System.Exception e) { Debug.LogException(e); }
         AwardNeon(playerAssistReward);
-        GetComponent<CorruptionSystem>()?.AddCorruptionPoints(25f);
+        GetComponent<CorruptionSystem>().Real()?.AddCorruptionPoints(25f);
     }
 
     public void OnTowerDestroyed()
     {
         AwardNeon(towerKillReward);
-        GetComponent<CorruptionSystem>()?.AddCorruptionPoints(80f);
+        GetComponent<CorruptionSystem>().Real()?.AddCorruptionPoints(80f);
     }
 
     public void OnCathedralSignalKill()
     {
         AwardNeon(cathedralSignalReward);
-        GetComponent<CorruptionSystem>()?.AddCorruptionPoints(120f);
+        GetComponent<CorruptionSystem>().Real()?.AddCorruptionPoints(120f);
     }
 
     public void SetZoneControl(bool active) => zoneControlActive = active;

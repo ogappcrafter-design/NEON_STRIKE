@@ -16,7 +16,7 @@ public class EchoNullHero : BaseHero
     void Update() { if (!IsServer) return; Tick(); }
     public override void CastAbility(int slot, Vector3 t) { switch (slot) { case 0: CastQ(); break; case 1: CastW(t); break; case 2: CastE(t); break; case 3: CastR(t); break; } }
     void CastQ() { if (qTimer > 0 || currentMP.Value < 60f) return; qTimer = qCooldown; currentMP.Value -= 60f; StartCoroutine(Unseen()); }
-    void CastW(Vector3 c) { if (wTimer > 0 || currentMP.Value < 65f) return; wTimer = wCooldown; currentMP.Value -= 65f; var h = Physics.OverlapSphere(c, 3f); foreach (var col in h) { var e = col.GetComponent<BaseHero>(); if (e != null && IsEnemy(e)) { e.TakeDamageFrom(this, D(signalJamDamage)); e.GetComponent<StatusEffectSystem>()?.ApplyEffect(StatusEffectType.Silence, 2f, 0f, OwnerClientId); } } }
+    void CastW(Vector3 c) { if (wTimer > 0 || currentMP.Value < 65f) return; wTimer = wCooldown; currentMP.Value -= 65f; var h = Physics.OverlapSphere(c, 3f); foreach (var col in h) { var e = col.GetComponent<BaseHero>(); if (e != null && IsEnemy(e)) { e.TakeDamageFrom(this, D(signalJamDamage)); e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(StatusEffectType.Silence, 2f, 0f, OwnerClientId); } } }
     void CastE(Vector3 t) { if (eTimer > 0 || currentMP.Value < 50f) return; eTimer = eCooldown; currentMP.Value -= 50f; StartCoroutine(GhostWalk(t)); }
     void CastR(Vector3 t) { if (rTimer > 0 || currentMP.Value < 130f) return; rTimer = rCooldown; currentMP.Value -= 130f; StartCoroutine(TheList(t)); }
     IEnumerator Unseen() { deepStealth = true; yield return new WaitForSeconds(unseenDuration); deepStealth = false; }

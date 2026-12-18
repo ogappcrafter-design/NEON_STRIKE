@@ -70,7 +70,7 @@ public class MarbleHero : BaseHero
             if (e != null && IsEnemy(e))
             {
                 e.TakeDamageFrom(this, D(levitateDamage));
-                e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+                e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
                     StatusEffectType.Stun, 1.2f, 0f, OwnerClientId);
                 if (wild) e.TakeDamageFrom(this, D(levitateDamage)); // Double hit on wild magic
             }
@@ -106,7 +106,7 @@ public class MarbleHero : BaseHero
                 dmg *= 1.2f; // Each bounce +20%
                 targets.Add(e);
                 if (targets.Count == 2 && wild)
-                    e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+                    e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
                         StatusEffectType.Stun, 0.5f, 0f, OwnerClientId);
             }
         }
@@ -126,7 +126,7 @@ public class MarbleHero : BaseHero
             if (e != null && IsEnemy(e))
             {
                 e.TakeDamageFrom(this, D(scatterDamage));
-                if (wild) e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+                if (wild) e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
                     StatusEffectType.Root, 1f, 0f, OwnerClientId);
                 break;
             }
@@ -144,8 +144,8 @@ public class MarbleHero : BaseHero
             {
                 e.TakeDamageFrom(this, D(bigTrickDamage));
                 Vector3 rnd = new Vector3(Random.Range(-1f, 1f), 0, Random.Range(-1f, 1f)).normalized;
-                e.GetComponent<CharacterController>()?.Move(rnd * (wild ? 8f : 5f));
-                e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+                e.GetComponent<CharacterController>().Real()?.Move(rnd * (wild ? 8f : 5f));
+                e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
                     StatusEffectType.Stun, 1.5f, 0f, OwnerClientId);
             }
         }

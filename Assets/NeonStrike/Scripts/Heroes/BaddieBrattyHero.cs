@@ -214,7 +214,7 @@ BaseHero enemy = col.GetComponent<BaseHero>();
 if (enemy != null && IsEnemy(enemy))
 {
 enemy.TakeDamageFrom(this, dmg, DamageType.Magic);
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, bratStompAirTime, 0f, OwnerClientId);
 }
 }

@@ -245,7 +245,7 @@ float dmg = (lanceDamage + abilityPower * lanceAPScaling)
 * GetPrismDamageMultiplier(enemy);
 enemy.TakeDamageFrom(this, dmg, DamageType.Magic);
 // Blind
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Blind, lanceBlindDuration, 0f, OwnerClientId);
 // Reveal (handled by BuffManager flag — VisionSystem reads it)
 enemy.buffManager?.AddBuff("Prism_Revealed", BuffType.DamageBonus,
@@ -308,7 +308,7 @@ else if (IsEnemy(hero))
 float dmg = (wallDamage + abilityPower * wallDamageAPScaling)
 * GetPrismDamageMultiplier(hero) * Time.deltaTime;
 hero.TakeDamageFrom(this, dmg, DamageType.Magic);
-hero.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+hero.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, wallSlowDuration, wallSlowAmount, OwnerClientId);
 }
 }
@@ -341,7 +341,7 @@ float dmg = (scatterDamage + abilityPower * scatterAPScaling)
 * GetPrismDamageMultiplier(hero);
 hero.TakeDamageFrom(this, dmg, DamageType.Magic);
 // Disorient — Stun repurposed for random movement VFX
-hero.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+hero.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, disorientDuration, 0f, OwnerClientId);
 }
 else if (IsAlly(hero) || hero == this)
@@ -402,7 +402,7 @@ yield return new WaitForSeconds(0.5f);
 float dmg = (findHerDamage + abilityPower * findHerAPScaling)
 * GetPrismDamageMultiplier(focusTarget);
 focusTarget.TakeDamageFrom(this, dmg, DamageType.Magic);
-focusTarget.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+focusTarget.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 
 StatusEffectType.Root, findHerRootDuration, 0f, OwnerClientId);
 // Step 4: Vision on focus target for 8s — all allies can see them

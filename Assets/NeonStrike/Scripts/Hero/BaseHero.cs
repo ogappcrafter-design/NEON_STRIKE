@@ -863,14 +863,14 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
 
         if (killer != null)
         {
-            killer.GetComponent<NeonCurrency>()?.OnPlayerKill();
+            killer.GetComponent<NeonCurrency>().Real()?.OnPlayerKill();
             killer.AddXP(120f + level.Value * 20f);
             foreach (var kv in recentAttackers)
             {
                 if (kv.Key == null || kv.Key == killer) continue;
                 if (Time.time - kv.Value <= assistWindow)
                 {
-                    kv.Key.GetComponent<NeonCurrency>()?.OnPlayerAssist();
+                    kv.Key.GetComponent<NeonCurrency>().Real()?.OnPlayerAssist();
                     kv.Key.AddXP(60f + level.Value * 10f);
                 }
             }

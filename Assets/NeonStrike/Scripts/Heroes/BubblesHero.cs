@@ -149,7 +149,7 @@ var e = c.GetComponent<BaseHero>();
 if (e != null && IsEnemy(e))
 {
 e.TakeDamageFrom(this, D(damage));
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 
 StatusEffectType.Slow, 0.8f, 0.3f, OwnerClientId);
 }
@@ -219,7 +219,7 @@ foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
 if (e != null && IsEnemy(e))
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 0.5f, 0.4f, OwnerClientId);
 }
 }
@@ -303,7 +303,7 @@ if (IsAlly(hero)) continue;
 if (hero.buffManager != null && hero.buffManager.HasBuff("Footage_Marked"))
 {
 hero.TakeDamageFrom(this, D(burstDmg));
-hero.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+hero.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, 0.6f, 0f, OwnerClientId);
 }
 }

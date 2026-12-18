@@ -149,7 +149,7 @@ public class TutorialDirector : MonoBehaviour
 
         // 5 ─ Shop
         Step("shop");
-        me.GetComponent<NeonCurrency>()?.AwardNeon(2000f);
+        me.GetComponent<NeonCurrency>().Real()?.AwardNeon(2000f);
         bought = false;
         yield return Task("scheming", "Money. We call it <color=#FFD240>Neon ¢</color>. It trickles in every second; kills pay extra. I have slipped you a <b>research grant</b>: two thousand. Tap <b>SHOP</b> and buy something nice. I will not ask for a receipt.",
                           "Open the SHOP and buy an item", "ShopButton", null,

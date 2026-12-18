@@ -234,7 +234,7 @@ foreach (var col in hits)
 BaseHero enemy = col.GetComponent<BaseHero>();
 if (enemy == null || !IsEnemy(enemy)) continue;
 enemy.TakeDamageFrom(this, dmg, DamageType.Magic);
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, gadgetSlowDuration, gadgetSlowAmount, OwnerClientId);
 }
 GadgetDetonateVFXClientRpc(center, walledFirst);
@@ -289,7 +289,7 @@ if (enemy == null || !IsEnemy(enemy)) continue;
 float dmg = (tripwireDamage + abilityPower * tripwireAPScaling)
 * GetDamageMultiplier();
 enemy.TakeDamageFrom(this, dmg, DamageType.Magic);
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, tripwireRootDur, 0f, OwnerClientId);
 TripwireTriggerClientRpc(wire.anchorA, wire.anchorB);
 wire.active = false;
@@ -356,7 +356,7 @@ float duration = ghostRunRange / ghostRunSpeed;
 GhostRunVFXClientRpc(true);
 while (elapsed < duration)
 {
-GetComponent<CharacterController>()?.Move(
+GetComponent<CharacterController>().Real()?.Move(
 dir * ghostRunSpeed * Time.deltaTime);
 elapsed += Time.deltaTime;
 yield return null;
@@ -428,7 +428,7 @@ foreach (var col in directHits)
 BaseHero enemy = col.GetComponent<BaseHero>();
 if (enemy != null && IsEnemy(enemy))
 {
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, bunbunStunDuration, 0f, OwnerClientId);
 directHit = true;
 }
@@ -447,7 +447,7 @@ if (IsEnemy(hero))
 {
 hero.TakeDamageFrom(this, dmg, DamageType.Magic);
 // Neon-slick slow zone
-hero.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+hero.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, bunbunSlowDuration, bunbunSlowAmount, OwnerClientId);
 }
 }

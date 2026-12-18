@@ -162,7 +162,7 @@ public class TeamManager : NetworkBehaviour
 
         // The player object may already exist — tag it so IsEnemy/IsAlly work immediately
         if (NetworkManager.Singleton.ConnectedClients.TryGetValue(clientId, out var c) && c.PlayerObject != null)
-            c.PlayerObject.GetComponent<BaseHero>()?.ServerSetTeam(assigned);
+            c.PlayerObject.GetComponent<BaseHero>().Real()?.ServerSetTeam(assigned);
 
         // Inform the client of their team assignment
         NotifyClientOfTeamClientRpc(clientId, (int)assigned);

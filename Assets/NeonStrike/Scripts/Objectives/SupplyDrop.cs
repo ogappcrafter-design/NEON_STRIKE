@@ -44,7 +44,7 @@ public class SupplyDrop : NetworkBehaviour
         isAvailable.Value    = false;
         float heal           = hero.maxHP.Value * healAmount;
         hero.currentHP.Value = Mathf.Min(hero.currentHP.Value + heal, hero.maxHP.Value);
-        hero.GetComponent<NeonCurrency>()?.AwardNeon(neonBonus);
+        hero.GetComponent<NeonCurrency>().Real()?.AwardNeon(neonBonus);
 
         SupplyClaimedClientRpc(hero.OwnerClientId);
     }

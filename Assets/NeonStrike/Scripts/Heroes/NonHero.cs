@@ -311,7 +311,7 @@ foreach (var c in hits)
 var e = c.GetComponent<BaseHero>();
 if (e == null || IsAlly(e)) continue;
 // Universal: slow + vision reduction
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 0.2f, 0.2f, OwnerClientId);
 
 // Config-specific per-tick
@@ -334,7 +334,7 @@ foreach (var c in hits)
 {
 var e = c.GetComponent<BaseHero>();
 if (e != null && IsEnemy(e))
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, 0.8f, 0f, OwnerClientId);
 }
 break;
@@ -374,7 +374,7 @@ void PresenceClientRpc(int config, bool activating)
 string trigger = activating
 ? $"Presence_{CONFIG_NAMES[config]}_Start"
 : $"Presence_{CONFIG_NAMES[config]}_End";
-GetComponent<Animator>()?.SetTrigger(trigger);
+GetComponent<Animator>().Real()?.SetTrigger(trigger);
 }
 // ─────────────────────────────────────────────────────────────────────────
 // W — CONFIGURATION ABILITY (Config-specific)
@@ -451,7 +451,7 @@ inPhase = false;
 GhostPhaseClientRpc(false);
 }
 [ClientRpc] void GhostPhaseClientRpc(bool active)
-{ GetComponent<Animator>()?.SetTrigger(active ? "GhostPhase_Start" : "GhostPhase_End"); }
+{ GetComponent<Animator>().Real()?.SetTrigger(active ? "GhostPhase_Start" : "GhostPhase_End"); }
 // ANCHOR W — HOLD
 // Creates an immovable zone that roots enemies who try to leave it.
 // Enemies inside are slowed. Zone lasts 4 seconds.
@@ -472,7 +472,7 @@ if (e == null || IsAlly(e)) continue;
 currentInside.Add(e.OwnerClientId);
 inside.Add(e.OwnerClientId);
 
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 0.2f, 0.35f, OwnerClientId);
 e.TakeDamageFrom(this, D(20f) * Time.deltaTime);
 }
@@ -485,7 +485,7 @@ var allHeroes = FindObjectsOfType<BaseHero>();
 foreach (var hero in allHeroes)
 {
 if (hero.OwnerClientId != id) continue;
-hero.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+hero.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, 1.5f, 0f, OwnerClientId);
 break;
 }
@@ -529,7 +529,7 @@ foreach (var hit in hits)
 var e = hit.collider.GetComponent<BaseHero>();
 if (e == null || IsAlly(e)) continue;
 e.TakeDamageFrom(this, D(dmg));
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Silence, 1f, 0f, OwnerClientId);
 }
 yield return null;
@@ -639,7 +639,7 @@ foreach (var c in hits)
 var e = c.GetComponent<BaseHero>();
 if (e == null || IsAlly(e)) continue;
 e.TakeDamageFrom(this, D(60f));
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, dur * 0.5f, 0f, OwnerClientId);
 e.buffManager?.AddBuff("NON_Weight_NoDash",
 BuffType.MoveSpeedBonus, -0.3f, dur);
@@ -756,7 +756,7 @@ foreach (var h in allHeroes)
 {
 if (IsAlly(h)) continue;
 h.TakeDamageFrom(this, D(baseDmg * 0.5f));
-h.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+h.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, 1.5f, 0f, OwnerClientId);
 }
 break;
@@ -773,7 +773,7 @@ foreach (var h in allHeroes)
 {
 if (IsAlly(h)) continue;
 h.TakeDamageFrom(this, D(baseDmg));
-h.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+h.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, 0.8f, 0f, OwnerClientId);
 }
 break;
@@ -797,12 +797,12 @@ void WhatIKnowActivateClientRpc(int config)
 {
 // Global vision pulse on minimap
 // Config-appropriate VFX
-GetComponent<Animator>()?.SetTrigger($"WhatIKnow_{CONFIG_NAMES[config]}");
+GetComponent<Animator>().Real()?.SetTrigger($"WhatIKnow_{CONFIG_NAMES[config]}");
 }
 [ClientRpc]
 void WhatIKnowDetonateClientRpc(int config)
 {
-GetComponent<Animator>()?.SetTrigger($"WhatIKnow_{CONFIG_NAMES[config]}_Detonate");
+GetComponent<Animator>().Real()?.SetTrigger($"WhatIKnow_{CONFIG_NAMES[config]}_Detonate");
 }
 [ClientRpc]
 void WhatIKnow_FragmentEchoClientRpc(Vector3[] positions)

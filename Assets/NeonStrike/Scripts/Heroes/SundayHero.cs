@@ -227,7 +227,7 @@ if (target == null) return;
 float heal = target.maxHP.Value * ultimateHealPercent;
 target.Heal(heal);
 // Cleanse all debuffs
-target.GetComponent<StatusEffectSystem>()?.Cleanse();
+target.GetComponent<StatusEffectSystem>().Real()?.Cleanse();
 // Shield
 float shield = ultimateShield + sundayAP * ultimateAPScaling;
 target.buffManager?.AddBuff("NotOnMyWatch_Shield", BuffType.ArmorBonus,

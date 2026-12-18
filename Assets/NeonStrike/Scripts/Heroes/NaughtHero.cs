@@ -155,7 +155,7 @@ stutterFlickerActive = false;
 [ClientRpc]
 void TriggerFlickerClientRpc()
 {
-GetComponent<Animator>()?.SetTrigger("StutterFlicker");
+GetComponent<Animator>().Real()?.SetTrigger("StutterFlicker");
 }
 /// <summary>
 /// Override TakeDamage to implement flicker dodge chance.
@@ -174,7 +174,7 @@ return amount;
 [ClientRpc]
 void TriggerDodgeClientRpc()
 {
-GetComponent<Animator>()?.SetTrigger("Dodge");
+GetComponent<Animator>().Real()?.SetTrigger("Dodge");
 }
 // ─── Ability Dispatch ────────────────────────────────────────────────────
 public override void CastAbility(int slot, Vector3 targetPos)
@@ -242,7 +242,7 @@ foreach (var c in hits)
 var e = c.GetComponent<BaseHero>();
 if (e == null || !IsEnemy(e)) continue;
 e.TakeDamageFrom(this, D(damage));
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, stunDuration, 0f, OwnerClientId);
 return e;
 }
@@ -303,7 +303,7 @@ foreach (var c in hits)
 var e = c.GetComponent<BaseHero>();
 if (e == null || !IsEnemy(e)) continue;
 e.TakeDamageFrom(this, D(impactDmg));
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 1f, 0.4f, OwnerClientId);
 }
 HitUnits(hits, D(impactDmg));
@@ -356,11 +356,11 @@ e.TakeDamageFrom(this, dps * Time.deltaTime);
 // Frozen cooldowns — flag on StatusEffectSystem
 // This prevents casting by applying a brief Silence type effect
 // (silenced = can't cast, which approximates cooldown freeze)
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Silence, 0.15f, 0f, OwnerClientId);
 
 // Slow
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 0.2f, slowAmt, OwnerClientId);
 }
 HitUnits(hits, dps * Time.deltaTime);
@@ -411,9 +411,9 @@ var victimCC = victim.GetComponent<CharacterController>();
 float capturedSpeed = victimCC != null ? victimCC.velocity.magnitude : 0f;
 
 // Freeze the target
-victim.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+victim.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, freezeDur, 0f, OwnerClientId);
-victim.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+victim.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Silence, freezeDur, 0f, OwnerClientId);
 // Wait for freeze duration — watch for early death
 float elapsed = 0f;
@@ -442,7 +442,7 @@ else if (victim != null)
 // Detonation — scales with captured velocity
 float scaledDmg = baseDmg + (capturedSpeed * velScale);
 victim.TakeDamageFrom(this, D(scaledDmg));
-victim.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+victim.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, 1.5f, 0f, OwnerClientId);
 }
 spaceActive.Value = false;
@@ -451,7 +451,7 @@ spaceActive.Value = false;
 void AbsorptionClientRpc()
 {
 // Trigger absorption VFX — time flows back into Naught
-GetComponent<Animator>()?.SetTrigger("TemporalAbsorb");
+GetComponent<Animator>().Real()?.SetTrigger("TemporalAbsorb");
 }
 // ─── Movement Helpers ────────────────────────────────────────────────────
 IEnumerator Blink(Vector3 target)

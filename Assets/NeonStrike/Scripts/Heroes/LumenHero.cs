@@ -135,7 +135,7 @@ AmberGlowIntensifyClientRpc();
 void AmberGlowIntensifyClientRpc()
 {
 // Trigger intensified amber glow shader on Lumen's model
-GetComponent<Animator>()?.SetTrigger("AmberIntensify");
+GetComponent<Animator>().Real()?.SetTrigger("AmberIntensify");
 }
 // Called whenever Lumen successfully heals someone
 void OnHealGiven()
@@ -208,7 +208,7 @@ void WarmthHealClientRpc(ulong targetId, bool critical)
 // Trigger heal VFX — amber pulse on target
 // Critical heal gets a brighter burst
 
-GetComponent<Animator>()?.SetTrigger(critical ? "WarmthCritical" : "Warmth");
+GetComponent<Animator>().Real()?.SetTrigger(critical ? "WarmthCritical" : "Warmth");
 }
 // ─────────────────────────────────────────────────────────────────────────
 // W — GOLDEN WALL
@@ -253,7 +253,7 @@ if (u != this) OnHealGiven();
 else
 {
 u.TakeDamageFrom(this, enemyDPS * Time.deltaTime);
-u.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+u.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 0.2f, 0.3f, OwnerClientId);
 }
 }
@@ -289,7 +289,7 @@ float allyHPS = data != null ? data.anchorAllyHPS : 35f;
 float enemyDPS = data != null ? data.anchorEnemyDPS : 50f;
 float healMult = buffManager?.GetHealingMultiplier() ?? 1f;
 // Root Lumen
-GetComponent<StatusEffectSystem>()?.ApplyEffect(
+GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, duration, 0f, OwnerClientId);
 // Damage reduction while anchored
 buffManager?.AddBuff("Anchor_DR", BuffType.ArmorBonus, 0.3f, duration);
@@ -309,7 +309,7 @@ if (u != this) OnHealGiven();
 else
 {
 u.TakeDamageFrom(this, enemyDPS * Time.deltaTime);
-u.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+u.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 0.2f, 0.45f, OwnerClientId);
 
 }
@@ -396,13 +396,13 @@ void IDecidedActivateClientRpc()
 {
 // Trigger ambient light burst — golden explosion outward
 // All nearby screens briefly wash amber
-GetComponent<Animator>()?.SetTrigger("IDecided");
+GetComponent<Animator>().Real()?.SetTrigger("IDecided");
 }
 [ClientRpc]
 void IDecidedCompleteClientRpc()
 {
 // Regen complete — amber glow settles
-GetComponent<Animator>()?.SetTrigger("IDecidedRegen");
+GetComponent<Animator>().Real()?.SetTrigger("IDecidedRegen");
 }
 // ─── Helpers ─────────────────────────────────────────────────────────────
 float D(float baseDmg) => baseDmg * (buffManager?.GetDamageMultiplier() ?? 1f);

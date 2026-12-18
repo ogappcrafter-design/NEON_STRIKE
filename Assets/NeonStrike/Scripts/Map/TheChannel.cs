@@ -37,7 +37,7 @@ public class TheChannel : NetworkBehaviour
         if (hero == null) return;
 
         heroesInChannel.Add(hero);
-        hero.GetComponent<CorruptionSystem>()?.EnterChannel();
+        hero.GetComponent<CorruptionSystem>().Real()?.EnterChannel();
 
         // Apply slow to clean characters
         CorruptionSystem cs = hero.GetComponent<CorruptionSystem>();
@@ -55,7 +55,7 @@ public class TheChannel : NetworkBehaviour
         if (hero == null) return;
 
         heroesInChannel.Remove(hero);
-        hero.GetComponent<CorruptionSystem>()?.ExitChannel();
+        hero.GetComponent<CorruptionSystem>().Real()?.ExitChannel();
 
         RemoveChannelSlowClientRpc(hero.OwnerClientId);
     }

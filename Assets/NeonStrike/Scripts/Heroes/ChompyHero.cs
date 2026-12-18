@@ -120,7 +120,7 @@ TriggerBigChompClientRpc();
 }
 e.TakeDamageFrom(this, D(dmg));
 // Bleed (Burn type — represents the bite wound)
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Burn,
 data != null ? data.chompBleedDuration : 3f,
 data != null ? data.chompBleedDPS : 18f,
@@ -135,7 +135,7 @@ return; // Only hit one target
 void TriggerBigChompClientRpc()
 {
 // Hook into Animator here — triggers the wide jaw animation
-GetComponent<Animator>()?.SetTrigger("BigChomp");
+GetComponent<Animator>().Real()?.SetTrigger("BigChomp");
 }
 // ─────────────────────────────────────────────────────────────────────────
 // W — THIS IS MINE
@@ -169,7 +169,7 @@ foreach (var c in hits)
 var e = c.GetComponent<BaseHero>();
 if (e == null || IsAlly(e)) continue;
 e.TakeDamageFrom(this, D(data != null ? data.thisIsMineBurstDamage : 40f));
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, 1f, 0f, OwnerClientId);
 }
 StartCoroutine(TerritoryZoneLifetime(target));
@@ -193,7 +193,7 @@ if (u == null) continue;
 if (IsEnemy(u))
 {
 // Slow enemies
-u.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+u.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 0.2f, slowAmount, OwnerClientId);
 }
 else if (u != this)
@@ -262,7 +262,7 @@ if (hitTarget == null) yield break;
 hitTarget.TakeDamageFrom(this, D(crunchDmg));
 // Launch them away
 Vector3 knockDir = (hitTarget.transform.position - transform.position).normalized;
-hitTarget.GetComponent<CharacterController>()?.Move(knockDir * knockDist);
+hitTarget.GetComponent<CharacterController>().Real()?.Move(knockDir * knockDist);
 // Check for wall collision after knockback
 yield return new WaitForSeconds(0.08f);
 if (Physics.Raycast(hitTarget.transform.position, knockDir, 1f,
@@ -270,7 +270,7 @@ LayerMask.GetMask("Default")))
 {
 // Wall hit — bonus damage + stun
 hitTarget.TakeDamageFrom(this, D(wallBonusDmg));
-hitTarget.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+hitTarget.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun,
 data != null ? data.crunchWallStunDuration : 1f,
 0f, OwnerClientId);
@@ -320,7 +320,7 @@ if (e == null || IsAlly(e)) continue;
 // Tick damage
 e.TakeDamageFrom(this, D(tickDmg) * Time.deltaTime);
 // Charm — pull enemies toward Chompy
-e.GetComponent<StatusEffectSystem>()?.ApplyCharmWithSource(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyCharmWithSource(
 1.5f, transform);
 // Kill extends frenzy
 if (e.currentHP.Value <= 0)

@@ -86,7 +86,7 @@ private void DestroySentry()
 // Notify Widget to remove from tracked list
 ownerWidget?.OnSentryDestroyed(this);
 DestroyVFXClientRpc();
-GetComponent<NetworkObject>()?.Despawn(true);
+GetComponent<NetworkObject>().Real()?.Despawn(true);
 }
 // ── Recall — called by WidgetHero when player recalls sentry ─────────────
 public void Recall()
@@ -94,7 +94,7 @@ public void Recall()
 if (!IsServer) return;
 ownerWidget?.OnSentryRecalled(this);
 
-GetComponent<NetworkObject>()?.Despawn(true);
+GetComponent<NetworkObject>().Real()?.Despawn(true);
 }
 // ─────────────────────────────────────────────────────────────────────────
 // CLIENT VFX

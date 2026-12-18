@@ -178,7 +178,7 @@ isEvading = true;
 CartWheelVFXClientRpc(start, dir);
 while (elapsed < cartWheelDuration)
 {
-GetComponent<CharacterController>()?.Move(
+GetComponent<CharacterController>().Real()?.Move(
 dir * cartWheelSpeed * Time.deltaTime);
 elapsed += Time.deltaTime;
 yield return null;
@@ -253,7 +253,7 @@ ulong id = hero.OwnerClientId;
 if (!mesmerizedThisShow.Contains(id))
 {
 mesmerizedThisShow.Add(id);
-hero.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+hero.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, showMesmerizeDur, 0f, OwnerClientId);
 }
 }
@@ -288,7 +288,7 @@ duration = Mathf.Clamp(duration, 0.15f, 0.5f);
 AerialVFXClientRpc(transform.position, targetPos);
 while (elapsed < duration)
 {
-GetComponent<CharacterController>()?.Move(
+GetComponent<CharacterController>().Real()?.Move(
 dir * aerialSpeed * Time.deltaTime);
 elapsed += Time.deltaTime;
 
@@ -311,7 +311,7 @@ if (isInShowZone) dmg *= (1f + showDamageBonus);
 enemy.TakeDamageFrom(this, dmg, DamageType.Physical);
 // Knockback
 Vector3 knockDir = (enemy.transform.position - transform.position).normalized;
-enemy.GetComponent<CharacterController>()?.Move(
+enemy.GetComponent<CharacterController>().Real()?.Move(
 knockDir * aerialKnockback * kbMult);
 }
 LandingImpactClientRpc(transform.position, fromCeiling);
@@ -342,7 +342,7 @@ ApplyNightlyAllyBuffs(true);
 var nearbyEnemies = FindEnemiesInRange(nightlyRange);
 foreach (var enemy in nearbyEnemies)
 {
-enemy.GetComponent<StatusEffectSystem>()?.ApplyCharmWithSource(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyCharmWithSource(
 nightlyCharmDur, transform);
 }
 NightlyStartClientRpc();

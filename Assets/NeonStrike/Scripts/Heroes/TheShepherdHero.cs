@@ -36,16 +36,16 @@ public class TheShepherdHero : BaseHero
             bool tracked = filed.ContainsKey(e.OwnerClientId) && filed[e.OwnerClientId] >= 10f;
             // Pull toward Shepherd
             Vector3 pullDir = (transform.position - e.transform.position).normalized;
-            e.GetComponent<CharacterController>()?.Move(pullDir * 4f);
+            e.GetComponent<CharacterController>().Real()?.Move(pullDir * 4f);
             e.TakeDamageFrom(this, D(55f));
-            e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+            e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
                 StatusEffectType.Root, tracked ? 2.5f : 1.5f, 0f, OwnerClientId);
             // Shepherd marks revealed enemies — they remain visible for 4s
             e.buffManager?.AddBuff("Shepherd_Marked", BuffType.DamageBonus, 0f, 4f);
             yield break;
         }
     }
-    void CastW(Vector3 t) { if (wTimer > 0 || currentMP.Value < 50f) return; wTimer = wCooldown; currentMP.Value -= 50f; var h = Physics.OverlapSphere(t, 8f); foreach (var c in h) { var e = c.GetComponent<BaseHero>(); if (e != null && IsEnemy(e)) { e.GetComponent<CharacterController>()?.Move((transform.position - e.transform.position).normalized * 3f); e.TakeDamageFrom(this, D(crookDamage)); bool f = filed.ContainsKey(e.OwnerClientId) && filed[e.OwnerClientId] >= 10f; e.GetComponent<StatusEffectSystem>()?.ApplyEffect(StatusEffectType.Root, f ? 2.5f : 1.5f, 0f, OwnerClientId); return; } } }
+    void CastW(Vector3 t) { if (wTimer > 0 || currentMP.Value < 50f) return; wTimer = wCooldown; currentMP.Value -= 50f; var h = Physics.OverlapSphere(t, 8f); foreach (var c in h) { var e = c.GetComponent<BaseHero>(); if (e != null && IsEnemy(e)) { e.GetComponent<CharacterController>().Real()?.Move((transform.position - e.transform.position).normalized * 3f); e.TakeDamageFrom(this, D(crookDamage)); bool f = filed.ContainsKey(e.OwnerClientId) && filed[e.OwnerClientId] >= 10f; e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(StatusEffectType.Root, f ? 2.5f : 1.5f, 0f, OwnerClientId); return; } } }
     void CastE(Vector3 t) { if (eTimer > 0 || currentMP.Value < 55f) return; eTimer = eCooldown; currentMP.Value -= 55f; var h = Physics.OverlapSphere(t, 2f); foreach (var c in h) { var a = c.GetComponent<BaseHero>(); if (a != null && IsAlly(a)) { a.buffManager?.AddBuff("SafePassage_Speed", BuffType.MoveSpeedBonus, 0.4f, 3f); a.buffManager?.AddBuff("SafePassage_Shield", BuffType.HealingBonus, 0.25f, 3f); return; } } }
     void CastR() { if (rTimer > 0 || currentMP.Value < 130f) return; rTimer = rCooldown; currentMP.Value -= 130f; var h = Physics.OverlapSphere(transform.position, 15f); foreach (var c in h) { var a = c.GetComponent<BaseHero>(); if (a != null && IsAlly(a)) a.buffManager?.AddBuff("NonLeftBehind_Speed", BuffType.MoveSpeedBonus, 0.3f, 4f); } }
     float D(float b) => b * (buffManager?.GetDamageMultiplier() ?? 1f);

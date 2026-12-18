@@ -207,7 +207,7 @@ void PhysicsUncertaintyClientRpc()
 {
 // Brief shadow flicker — the only tell that the dodge happened
 // Attacker's client sees nothing. Void's client sees a brief shimmer.
-GetComponent<Animator>()?.SetTrigger("PhysicsUncertainty");
+GetComponent<Animator>().Real()?.SetTrigger("PhysicsUncertainty");
 }
 
 void EnterStealth(float duration)
@@ -229,7 +229,7 @@ StealthChangeClientRpc(false);
 [ClientRpc]
 void StealthChangeClientRpc(bool entering)
 {
-GetComponent<Animator>()?.SetTrigger(entering ? "EnterStealth" : "ExitStealth");
+GetComponent<Animator>().Real()?.SetTrigger(entering ? "EnterStealth" : "ExitStealth");
 }
 // ─── CONTRACT SWITCH ─────────────────────────────────────────────────────
 /// <summary>
@@ -256,7 +256,7 @@ void ContractSwitchClientRpc(int oldContract, int newContract)
 {
 // Brief full-body flicker visible to ALL players
 // Enemy doesn't know what changed. Just that something did.
-GetComponent<Animator>()?.SetTrigger("ContractSwitch");
+GetComponent<Animator>().Real()?.SetTrigger("ContractSwitch");
 Debug.Log($"[VOID] Contract switched. From {oldContract} to {newContract}. " +
 "Is this the real one?");
 }
@@ -313,7 +313,7 @@ VoidStepClientRpc(target, false);
 void VoidStepClientRpc(Vector3 destination, bool returning)
 
 {
-GetComponent<Animator>()?.SetTrigger(returning ? "VoidReturn" : "VoidStep");
+GetComponent<Animator>().Real()?.SetTrigger(returning ? "VoidReturn" : "VoidStep");
 }
 // ─────────────────────────────────────────────────────────────────────────
 // W — CONTRACT MARK
@@ -371,7 +371,7 @@ BuffType.ArmorBonus,
 target.TakeDamageFrom(this, D(40f * damageBonus));
 break;
 case 1: // Syndicate — slow + Neon drain
-target.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+target.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, dur,
 data != null ? data.syndMarkSlow : 0.25f, OwnerClientId);
 target.TakeDamageFrom(this, D(35f * damageBonus));
@@ -436,7 +436,7 @@ void ClearMark() { markedTarget.Value = ulong.MaxValue; }
 [ClientRpc] void MarkRevealClientRpc(ulong targetId, float duration)
 { /* MinimapManager reveals target to own team */ }
 [ClientRpc] void MarkKillClientRpc()
-{ GetComponent<Animator>()?.SetTrigger("MarkKill"); }
+{ GetComponent<Animator>().Real()?.SetTrigger("MarkKill"); }
 // ─────────────────────────────────────────────────────────────────────────
 // E — SILENT APPROACH
 // Dash toward target. Deal damage on arrival.
@@ -475,7 +475,7 @@ var e = c.GetComponent<BaseHero>();
 if (e == null || IsAlly(e)) continue;
 e.TakeDamageFrom(this, D(baseDmg * mult));
 if (fromStealth)
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Silence,
 data != null ? data.approachStealthSilence : 0.8f,
 0f, OwnerClientId);
@@ -497,7 +497,7 @@ target.currentHP.Value - trueDmg);
 break;
 case 1: // Syndicate — lifesteal + secondary slow
 Heal(baseDmg * 0.2f);
-target.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+target.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 2f, 0.4f, OwnerClientId);
 break;
 case 2: // Remnants — heal self
@@ -600,7 +600,7 @@ VanishingActReappearClientRpc(target);
 [ClientRpc]
 void VanishingActReappearClientRpc(Vector3 pos)
 {
-GetComponent<Animator>()?.SetTrigger("VanishingActReappear");
+GetComponent<Animator>().Real()?.SetTrigger("VanishingActReappear");
 }
 IEnumerator WhichSide_WhichSide()
 {
@@ -626,7 +626,7 @@ yield return null;
 void WhichSideActivateClientRpc(int contract)
 {
 string[] triggers = { "WhichSide_Arch", "WhichSide_Synd", "WhichSide_Remn" };
-GetComponent<Animator>()?.SetTrigger(triggers[contract]);
+GetComponent<Animator>().Real()?.SetTrigger(triggers[contract]);
 }
 // ─── Helpers ─────────────────────────────────────────────────────────────
 IEnumerator Dash(Vector3 target, float dur, float spd)

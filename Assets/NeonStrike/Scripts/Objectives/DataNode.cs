@@ -56,7 +56,7 @@ public class DataNode : NetworkBehaviour
         controllingTeam.Value = team;
 
         if (NetworkManager.Singleton.ConnectedClients.TryGetValue(capturer, out var client))
-            client.PlayerObject?.GetComponent<NeonCurrency>()?.AwardNeon(neonBurst);
+            client.PlayerObject?.GetComponent<NeonCurrency>().Real()?.AwardNeon(neonBurst);
 
         NodeCapturedClientRpc(team);
     }

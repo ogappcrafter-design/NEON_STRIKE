@@ -225,7 +225,7 @@ public class Minion : NetworkBehaviour, ITargetable
     {
         if (killer != null)
         {
-            killer.GetComponent<NeonCurrency>()?.OnMinionKill(true);
+            killer.GetComponent<NeonCurrency>().Real()?.OnMinionKill(true);
             killer.AddXP(xpReward);
         }
         // XP share to enemy heroes nearby (no Neon — last hits matter)

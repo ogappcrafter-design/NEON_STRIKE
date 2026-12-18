@@ -261,7 +261,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
 
         if (killer != null)
         {
-            killer.GetComponent<NeonCurrency>()?.AwardNeon(neon);
+            killer.GetComponent<NeonCurrency>().Real()?.AwardNeon(neon);
             killer.AddXP(xpReward);
             var cs = killer.GetComponent<CorruptionSystem>();
             cs?.AddCorruptionPoints(corruptionPointsOnKill + (grantStrikeExposure ? 25f : 0f));

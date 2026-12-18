@@ -150,7 +150,7 @@ return amount;
 void NearDeathClientRpc()
 {
 // Burst of golden sparkles — the probability field protecting him
-GetComponent<Animator>()?.SetTrigger("NearDeath");
+GetComponent<Animator>().Real()?.SetTrigger("NearDeath");
 Sfx.At("nine_lucky_break", transform.position);   // he laughs it off
 }
 [ClientRpc]
@@ -158,7 +158,7 @@ void FatherResonanceClientRpc()
 
 {
 // Subtle warm gold spark — they don't know why
-GetComponent<Animator>()?.SetTrigger("FatherResonance");
+GetComponent<Animator>().Real()?.SetTrigger("FatherResonance");
 }
 // ─── Ability Dispatch ────────────────────────────────────────────────────
 public override void CastAbility(int slot, Vector3 targetPos)
@@ -213,7 +213,7 @@ var e = c.GetComponent<BaseHero>();
 if (e == null || !IsEnemy(e)) continue;
 e.TakeDamageFrom(this, D(baseDmg * dmgMult));
 if (maxStacks)
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun,
 data != null ? data.luckyShotMaxStackStun : 0.7f,
 0f, OwnerClientId);
@@ -287,19 +287,19 @@ e.TakeDamageFrom(this, D(baseDmg));
 switch (outcome)
 {
 case 0: // STUN
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun,
 data != null ? data.diceStunDuration : 0.8f,
 0f, OwnerClientId);
 break;
 case 1: // ROOT
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root,
 data != null ? data.diceRootDuration : 1f,
 0f, OwnerClientId);
 break;
 case 2: // SLOW
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow,
 data != null ? data.diceSlowDuration : 2f,
 data != null ? data.diceSlowAmount : 0.4f,
@@ -340,7 +340,7 @@ return 3; // Nothing
 void RollResultClientRpc(int outcome)
 {
 string[] outcomes = { "STUN", "ROOT", "SLOW", "NOTHING" };
-GetComponent<Animator>()?.SetTrigger($"Dice_{outcomes[outcome]}");
+GetComponent<Animator>().Real()?.SetTrigger($"Dice_{outcomes[outcome]}");
 }
 // ─────────────────────────────────────────────────────────────────────────
 // E — SCATTER DASH
@@ -396,7 +396,7 @@ hit.Add(e.NetworkObjectId);
 e.TakeDamageFrom(this, D(dmg));
 // Perfect dash stuns briefly
 if (perfect)
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, 0.4f, 0f, OwnerClientId);
 }
 HitUnits(hits, D(dmg), DamageType.Physical, int.MaxValue, null, unitHit);
@@ -482,13 +482,13 @@ void ElevenYearsActivateClientRpc()
 {
 // Full golden sparkle storm around Nine
 // The probability field visible as an aura
-GetComponent<Animator>()?.SetTrigger("ElevenYears");
+GetComponent<Animator>().Real()?.SetTrigger("ElevenYears");
 }
 [ClientRpc]
 void ElevenYearsExpireClientRpc()
 {
 // Sparkles fade — he's still here
-GetComponent<Animator>()?.SetTrigger("ElevenYearsEnd");
+GetComponent<Animator>().Real()?.SetTrigger("ElevenYearsEnd");
 }
 // ─── Helpers ─────────────────────────────────────────────────────────────
 /// <summary>

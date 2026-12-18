@@ -237,7 +237,7 @@ yield return new WaitForSeconds(0.18f); // two-hit cadence
 if (enemy == null || enemy.currentHP.Value <= 0f) yield break;
 enemy.TakeDamageFrom(this, damage, DamageType.Physical);
 // Second hit: Bleed (handled as Burn — same tick mechanic, different VFX)
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Burn, knifeBleedDuration, knifeBleedDPS, OwnerClientId);
 // Mise en Place active: armor shred
 if (armorShred)
@@ -275,7 +275,7 @@ if (enemy == null || !IsEnemy(enemy)) continue;
 float damage = (contaminatedDamage + abilityPower * contaminatedAP) * mult;
 enemy.TakeDamageFrom(this, damage, DamageType.Magic);
 // Apply poison
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Burn, poisonDuration, poisonDPS, OwnerClientId);
 // Track for kill bonus
 poisonedTargets.Add(enemy.NetworkObjectId);
@@ -414,7 +414,7 @@ float t = elapsed / dashTime;
 
 Vector3 pos = Vector3.Lerp(start, end, t);
 Vector3 moveDelta = pos - transform.position;
-GetComponent<CharacterController>()?.Move(moveDelta);
+GetComponent<CharacterController>().Real()?.Move(moveDelta);
 // Check for enemies along path
 Collider[] hits = Physics.OverlapSphere(transform.position, 0.8f);
 foreach (var col in hits)

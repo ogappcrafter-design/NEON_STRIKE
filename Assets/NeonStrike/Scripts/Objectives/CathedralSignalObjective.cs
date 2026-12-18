@@ -170,7 +170,7 @@ public class CathedralSignalObjective : NetworkBehaviour, ITargetable
 
         // Apply Neon award
         if (NetworkManager.Singleton.ConnectedClients.TryGetValue(killerClientId, out var client))
-            client.PlayerObject?.GetComponent<NeonCurrency>()?.OnCathedralSignalKill();
+            client.PlayerObject?.GetComponent<NeonCurrency>().Real()?.OnCathedralSignalKill();
 
         // Stack buff duration
         if (!buffStacks.ContainsKey(winningTeam)) buffStacks[winningTeam] = 0;

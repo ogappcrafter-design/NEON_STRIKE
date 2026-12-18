@@ -75,7 +75,7 @@ public class BiscuitHero : BaseHero
             {
                 enemy.TakeDamageFrom(this, D(slamDamage));
                 Vector3 dir = (col.transform.position - center).normalized;
-                col.GetComponent<CharacterController>()?.Move(dir * slamKnockback * 0.01f);
+                col.GetComponent<CharacterController>().Real()?.Move(dir * slamKnockback * 0.01f);
             }
         }
     }
@@ -115,7 +115,7 @@ public class BiscuitHero : BaseHero
                 var e = col.GetComponent<BaseHero>();
                 if (e != null && IsEnemy(e))
                 {
-                    e.GetComponent<StatusEffectSystem>()?.ApplyCharmWithSource(
+                    e.GetComponent<StatusEffectSystem>().Real()?.ApplyCharmWithSource(
                         cookieCharmDuration, transform);
                     Heal(cookieHealPerCookie);
                 }

@@ -214,7 +214,7 @@ e.TakeDamageFrom(this, D(finalDmg));
 AddOptimizationStack(); // Hit reward
 // Max stack silence
 if (maxStack)
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Silence,
 data != null ? data.precisionMaxStackSilence : 0.8f,
 0f, OwnerClientId);
@@ -322,11 +322,11 @@ float falloff = Mathf.Lerp(1f, 0.5f, dist / radius);
 e.TakeDamageFrom(this, D(damage * falloff));
 // Knockback away from blast
 Vector3 knockDir = (e.transform.position - pos).normalized;
-e.GetComponent<CharacterController>()?.Move(knockDir * 3f);
+e.GetComponent<CharacterController>().Real()?.Move(knockDir * 3f);
 AddOptimizationStack(); // Successful mine = optimization data
 // Upgraded mine roots
 if (upgraded)
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, 1f, 0f, OwnerClientId);
 }
 DetonateClientRpc(pos, upgraded);
@@ -379,7 +379,7 @@ SelfModClientRpc(lowHP);
 [ClientRpc]
 void SelfModClientRpc(bool lowHP)
 {
-GetComponent<Animator>()?.SetTrigger(lowHP ? "SelfModCritical" : "SelfMod");
+GetComponent<Animator>().Real()?.SetTrigger(lowHP ? "SelfModCritical" : "SelfMod");
 }
 // ─────────────────────────────────────────────────────────────────────────
 // R — WEAPONIZED
@@ -449,7 +449,7 @@ void WeaponizedDetonateClientRpc(int stacksBuilt)
 {
 // Detonate VFX — color/intensity scales with stacks
 // The color is not Architecture white/blue. It's something else.
-GetComponent<Animator>()?.SetTrigger("WeaponizedDetonate");
+GetComponent<Animator>().Real()?.SetTrigger("WeaponizedDetonate");
 }
 // ─── Helpers ─────────────────────────────────────────────────────────────
 

@@ -442,7 +442,7 @@ public static class CISmoke
             var smr = po.GetComponentInChildren<SkinnedMeshRenderer>(true);
             Note($"RESPAWN VISUALS: capsuleOn={(capsule != null && capsule.enabled)} (expect False when a model exists) modelOn={(smr != null && smr.enabled)} (expect True)");
         }
-        foreach (var br in pausedBrains) if (br != null) { br.enabled = true; br.GetComponent<BaseHero>()?.SetMoveInputLocal(Vector2.zero); }
+        foreach (var br in pausedBrains) if (br != null) { br.enabled = true; br.GetComponent<BaseHero>().Real()?.SetMoveInputLocal(Vector2.zero); }
         pausedBrains.Clear();
         BoardroomCheck();
         if (burnTest != null)

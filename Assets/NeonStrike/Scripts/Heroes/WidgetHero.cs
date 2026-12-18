@@ -304,7 +304,7 @@ float dmg = (grappleDamage + abilityPower * grappleAPScaling)
 * ConsumeOverclock(enemy);
 enemy.TakeDamageFrom(this, dmg, DamageType.Magic);
 // Stun
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, grappleStunDuration, 0f, OwnerClientId);
 // Pull enemy to Widget's position
 float pullTime = 0.3f;

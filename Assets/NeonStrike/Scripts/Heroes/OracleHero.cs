@@ -255,7 +255,7 @@ float finalDmg = accurate ? baseDmg : baseDmg * 0.75f;
 float filedMult = FiledMultiplier(enemy.NetworkObjectId);
 enemy.TakeDamageFrom(this, D(finalDmg * filedMult));
 if (accurate)
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, slowDur, slowAmt, OwnerClientId);
 GazeResultClientRpc(enemy.NetworkObjectId, accurate);
 }
@@ -313,7 +313,7 @@ var e = c.GetComponent<BaseHero>();
 if (e == null || !IsEnemy(e)) continue;
 e.TakeDamageFrom(this, D(dmg * filedMult));
 
-e.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+e.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Root, rootDur, 0f, OwnerClientId);
 // Broadcast position to all allies
 AncestralRevealClientRpc(e.NetworkObjectId);
@@ -375,7 +375,7 @@ yield return new WaitForSeconds(0.15f);
 bool perfectPrediction = PredictionWasAccurate(enemy, destination);
 float finalDmg = perfectPrediction ? baseDmg * 1.25f : baseDmg;
 enemy.TakeDamageFrom(this, D(finalDmg * filedMult));
-enemy.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+enemy.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Silence, silenceDur, 0f, OwnerClientId);
 if (perfectPrediction)
 AlreadyWrittenPerfectClientRpc();
@@ -384,13 +384,13 @@ AlreadyWrittenPerfectClientRpc();
 void AlreadyWrittenClientRpc(Vector3 destination)
 {
 // Silver displacement VFX — Oracle vanishes and reappears
-GetComponent<Animator>()?.SetTrigger("AlreadyWritten");
+GetComponent<Animator>().Real()?.SetTrigger("AlreadyWritten");
 }
 [ClientRpc]
 void AlreadyWrittenPerfectClientRpc()
 {
 // Extra silver flash — perfect prediction acknowledged
-GetComponent<Animator>()?.SetTrigger("AlreadyWrittenPerfect");
+GetComponent<Animator>().Real()?.SetTrigger("AlreadyWrittenPerfect");
 }
 // ─────────────────────────────────────────────────────────────────────────
 // R — THE KNOWING
@@ -461,14 +461,14 @@ void TheKnowingActivateClientRpc()
 // Global minimap pulse — silver wash over entire map
 
 // All enemy positions visible on minimap including NON
-GetComponent<Animator>()?.SetTrigger("TheKnowing");
+GetComponent<Animator>().Real()?.SetTrigger("TheKnowing");
 }
 [ClientRpc]
 void TheKnowingDetonateClientRpc()
 {
 // Silver detonation wave visible globally
 // All ghost projection VFX burst simultaneously
-GetComponent<Animator>()?.SetTrigger("TheKnowingDetonate");
+GetComponent<Animator>().Real()?.SetTrigger("TheKnowingDetonate");
 }
 // ─── Helpers ─────────────────────────────────────────────────────────────
 BaseHero FindNearestEnemyTo(Vector3 pos, float radius)

@@ -258,7 +258,7 @@ batteryCDR, 0.3f);
 else if (IsEnemy(h))
 {
 h.TakeDamageFrom(this, batteryDPS * Time.deltaTime, DamageType.Magic);
-h.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+h.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Slow, 0.3f, batterySlowAmount, OwnerClientId);
 }
 }
@@ -300,7 +300,7 @@ if (h == null) continue;
 if (IsEnemy(h))
 {
 h.TakeDamageFrom(this, damage, DamageType.Magic);
-h.GetComponent<StatusEffectSystem>()?.ApplyEffect(
+h.GetComponent<StatusEffectSystem>().Real()?.ApplyEffect(
 StatusEffectType.Stun, dischargeStunDur, 0f, OwnerClientId);
 }
 else if (IsAlly(h) || h == this)
