@@ -12,6 +12,8 @@ using UnityEngine.UI;
 public class MatchMenu : MonoBehaviour
 {
     RectTransform gear, overlay, mainPage, surrenderPage, quitPage, voteCard;
+    FrontEnd frontEnd;
+    bool lookedForFrontEnd;
     TMP_Text clockText, surrenderHint, quitBody, voteTally, voteTimer;
     Image voteFill;
     GameObject voteButtons, votedTag;
@@ -181,7 +183,12 @@ public class MatchMenu : MonoBehaviour
 
     void Update()
     {
-        bool hide = EndScreen.IsShowing || MatchConduct.Leaving;
+        // Only during a match: the HUD (and this menu) is built with the scene, so on the main menu the button
+        // sat on top of the EVENTS tab
+        var nm = NetworkManager.Singleton;
+        if (!lookedForFrontEnd) { frontEnd = FindObjectOfType<FrontEnd>(true); lookedForFrontEnd = true; }
+        bool inMatch = nm != null && nm.IsListening && (frontEnd == null || !frontEnd.gameObject.activeInHierarchy);
+        bool hide = !inMatch || EndScreen.IsShowing || MatchConduct.Leaving;
         if (gear.gameObject.activeSelf == hide) gear.gameObject.SetActive(!hide);
         if (hide) { overlay.gameObject.SetActive(false); voteCard.gameObject.SetActive(false); return; }
 

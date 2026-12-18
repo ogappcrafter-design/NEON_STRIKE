@@ -63,10 +63,32 @@ public static class CISmoke
     {
         if (type != LogType.Exception && type != LogType.Error && type != LogType.Assert) return;
         if (msg.StartsWith("[SMOKE]")) return;
+        if (msg.Contains("duplicate GlobalObjectIdHash")) dupHash++;
         string first = msg.Split('\n')[0];
         if (!seen.Add(first)) return;
         var lines = (stack ?? "").Split('\n').Where(l => l.Trim().Length > 0).Take(4);
         lock (report) report.Add($"{type.ToString().ToUpper()}: {first} @ {string.Join(" <- ", lines.Select(l => l.Trim()))}");
+    }
+
+    static int dupHash;
+
+    /// <summary>On the main menu, before any match: (1) re-run Netcode's prefab registration the way a phone does when
+    /// NetworkManager wakes after our registrar; it must not find duplicates. (2) The in-match menu button is hidden.</summary>
+    static void FrontEndChecks()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm != null && nm.NetworkConfig?.Prefabs != null)
+        {
+            int before = dupHash;
+            var init = typeof(NetworkPrefabs).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            try { init?.Invoke(nm.NetworkConfig.Prefabs, new object[] { true }); }
+            catch (Exception e) { Note("PREFAB LIST: re-init threw " + (e.InnerException ?? e).Message); }
+            int listed = nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Sum(l => l != null ? l.PrefabList.Count : 0);
+            Note($"PREFAB LIST: inLists={listed} registered={nm.NetworkConfig.Prefabs.Prefabs.Count} duplicateErrors={dupHash - before} (expect 0)");
+        }
+        var mm = UnityEngine.Object.FindObjectOfType<MatchMenu>(true);
+        var btn = mm != null ? mm.transform.Find("MenuButton") : null;
+        Note($"MENU BUTTON ON MAIN MENU: {(btn == null ? "not built yet" : btn.gameObject.activeInHierarchy ? "VISIBLE" : "hidden")} (expect hidden or not built yet)");
     }
 
     static float animAt;
@@ -137,6 +159,7 @@ public static class CISmoke
                 // Run the first-time tutorial on autopilot during the same match
                 TutorialDirector.Requested = true;
                 TutorialDirector.AutoPilot = true;
+                FrontEndChecks();
                 Debug.Log("[SMOKE] pressing LOCK IN");
                 lockIn.Invoke(fe, null);
                 lockAt = t; phase = 1;
