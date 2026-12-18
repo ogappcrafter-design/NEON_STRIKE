@@ -388,6 +388,26 @@ public static class CISmoke
     }
     static BaseHero burnTest;
 
+    /// <summary>The Boardroom (Architecture spawn platform): every spawn spot must be on the walkable floor and have a
+    /// complete path out to mid lane, so nobody respawns stuck inside a room of the platform.</summary>
+    static void BoardroomCheck()
+    {
+        var tm = TeamManager.Instance;
+        var pts = tm != null ? tm.architectureSpawnPoints : null;
+        if (pts == null || pts.Length == 0) { Note("BOARDROOM: no Architecture spawn points"); return; }
+        bool art = GameObject.Find("ArchFountain (art)") != null;
+        int onMesh = 0, paths = 0;
+        var path = new NavMeshPath();
+        foreach (var t in pts)
+        {
+            if (t == null || !NavMesh.SamplePosition(t.position, out var hit, 1.2f, NavMesh.AllAreas)) continue;
+            onMesh++;
+            if (NavMesh.CalculatePath(hit.position, new Vector3(38f, 0f, 38f), NavMesh.AllAreas, path) &&
+                path.status == NavMeshPathStatus.PathComplete) paths++;
+        }
+        Note($"BOARDROOM: art={art} spawnsOnFloor={onMesh}/{pts.Length} pathsToMid={paths}/{pts.Length} (expect True 5/5 5/5)");
+    }
+
     static void VisualCheckAfter()
     {
         var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
@@ -401,6 +421,7 @@ public static class CISmoke
         }
         foreach (var br in pausedBrains) if (br != null) { br.enabled = true; br.GetComponent<BaseHero>()?.SetMoveInputLocal(Vector2.zero); }
         pausedBrains.Clear();
+        BoardroomCheck();
         if (burnTest != null)
             Note($"FX BURN: {burnTest.heroDisplayName} burning={burnTest.GetComponent<StatusEffectSystem>().isBurning.Value} fireOnScreen={NeonFX.ActiveCount("Burn")} (expect True / 1+)");
         var sb = new StringBuilder("HERO ANIMATION (3 s, bots released):");

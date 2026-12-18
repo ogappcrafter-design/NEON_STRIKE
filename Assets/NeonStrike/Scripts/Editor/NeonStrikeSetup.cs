@@ -788,13 +788,38 @@ public static class NeonStrikeSetup
         root.gameObject.AddComponent<Fountain>().team = team;        // heals its team, burns enemies
         var pad = Block("Pad", root, pos + Vector3.up * -0.45f, new Vector3(8, 0.1f, 8), m, collider: false);
         pad.transform.SetParent(root);
+
+        // Architecture: Kayla's Boardroom platform (slot ArchFountain). Its json carries the layout measured off
+        // the model: solid rooms/tower/crystal pad (heroes walk round them) and five open-floor spawn spots.
+        string slot = team == NeonTeam.Architecture ? "ArchFountain" : null;
+        PropInfo info = null;
+        if (slot != null && PlaceProp(slot, root, pos, 0f) != null)
+        {
+            info = PropInfoFor(slot);
+            hideAfterBake.Add(pad.GetComponent<Renderer>());
+            if (info?.solids != null)
+                for (int i = 0; i + 4 < info.solids.Length; i += 5)
+                {
+                    float h = Mathf.Max(info.solids[i + 4], 1f);
+                    var solid = Block($"Boardroom solid {i / 5 + 1}", root,
+                                      pos + new Vector3(info.solids[i], h * 0.5f, info.solids[i + 1]),
+                                      new Vector3(info.solids[i + 2], h, info.solids[i + 3]), m, navStatic: true, carve: true);
+                    hideAfterBake.Add(solid.GetComponent<Renderer>());
+                }
+        }
+
         var points = new List<Transform>();
         for (int i = 0; i < 5; i++)
         {
             var p = new GameObject("Spawn " + (i + 1)).transform;
             p.SetParent(root);
-            float a = i * 72f * Mathf.Deg2Rad;
-            p.position = pos + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 2.5f + Vector3.up;
+            if (info?.spawns != null && info.spawns.Length >= 10)
+                p.position = pos + new Vector3(info.spawns[i * 2], 1f, info.spawns[i * 2 + 1]);
+            else
+            {
+                float a = i * 72f * Mathf.Deg2Rad;
+                p.position = pos + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 2.5f + Vector3.up;
+            }
             points.Add(p);
         }
         return points.ToArray();
@@ -810,7 +835,8 @@ public static class NeonStrikeSetup
         var n = go.AddComponent<NexusCore>();
         n.owningTeam = team;
         n.displayName = team == NeonTeam.TheStrip ? "The Signal Tower" : "The Mainframe";
-        AttachProp(go, slot);
+        // The Mainframe faces its round plaza toward mid lane, which leaves the corner behind it for The Boardroom
+        AttachProp(go, slot, team == NeonTeam.Architecture ? 180f : 0f);
     }
 
     // ── map art ───────────────────────────────────────────────────────────────
@@ -820,17 +846,20 @@ public static class NeonStrikeSetup
     //   <Slot>_normal.jpg   optional normal map
     //   <Slot>_emit.jpg     optional glow map (the neon parts)
     //   <Slot>.json         optional {"size":[x,y,z]} in metres, so import scale can never shrink it
-    // Slots the scene asks for: StripCastle, ArchNexus, TowerStrip, TowerArchitecture, WallStrip, WallArchitecture,
-    // Channel, KurosRestaurant, LullabysCorner,
+    // Slots the scene asks for: StripCastle, ArchNexus, ArchFountain, TowerStrip, TowerArchitecture, WallStrip,
+    // WallArchitecture, Channel, KurosRestaurant, LullabysCorner,
     // WallCornerStrip/WallCornerArchitecture, plus numbered variants (WallStrip2, WallCornerStrip3 ...).
     // The greybox keeps its collider and scripts; only its mesh is hidden.
     // Slot notes:
     //   StripCastle      Kayla's purple castle = the Strip nexus (the base you destroy to win)
     //   TowerStrip       her purple spire: every Strip turret (Tier 1, Tier 2, Inhibitor in all three lanes)
     //   TowerArchitecture   her blue crystal turret: every Architecture turret (crossed preview cards removed).
-    //   ArchNexus        origin = the Mainframe tower (on the nexus); its round platform points at the Architecture
-    //                    fountain, toward the corner. The platform top is level with the floor; the slab under it
-    //                    is buried ~0.6 m.
+    //   ArchNexus        Kayla's full-quality crystal base (Dec 18). Origin = the Mainframe tower (on the nexus). In the
+    //                    file its round plaza points toward the corner; the scene turns it 180° so the plaza faces mid
+    //                    lane and the corner is free for The Boardroom. The plaza top is level with the floor.
+    //   ArchFountain     The Boardroom, the Architecture spawn/healing platform: her silver tech platform, origin =
+    //                    footprint centre, interior floor at 0, front stairs face the nexus (south-west). Its json
+    //                    lists the solid rooms and the five spawn spots (see Fountain).
     //   Channel          world-space: already bent along THE CHANNEL path, so it is placed at the origin.
     //   KurosRestaurant, LullabysCorner   stand in the middle of their zone with a solid footprint (see Landmark).
     // OBJ files are right-handed; Unity negates X on import. A Unity position (x, z) is (-x, z) in the file.
@@ -851,7 +880,18 @@ public static class NeonStrikeSetup
     static readonly List<Renderer> hideAfterBake = new List<Renderer>();
     static readonly Dictionary<string, Material> propMats = new Dictionary<string, Material>();
 
-    [Serializable] class PropInfo { public float[] size; public float yaw; }
+    [Serializable] class PropInfo
+    {
+        public float[] size; public float yaw;
+        public float[] solids;   // optional: [centreX, centreZ, sizeX, sizeZ, height] per block, metres from the art's origin
+        public float[] spawns;   // optional: [x, z] per spawn spot, metres from the art's origin
+    }
+
+    static PropInfo PropInfoFor(string slot)
+    {
+        var infoAsset = AssetDatabase.LoadAssetAtPath<TextAsset>($"{MapArtDir}/{slot}/{slot}.json");
+        return infoAsset != null ? JsonUtility.FromJson<PropInfo>(infoAsset.text) : null;
+    }
 
     static string PropObjPath(string slot) => $"{MapArtDir}/{slot}/{slot}.obj";
 
