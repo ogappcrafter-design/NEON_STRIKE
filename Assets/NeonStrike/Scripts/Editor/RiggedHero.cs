@@ -154,8 +154,10 @@ public static class RiggedHero
                     ac.SetCurve(p, typeof(Transform), props[comp], Linear(cv.t, cv.v, comp, props.Length));
             }
             ac.EnsureQuaternionContinuity();
-            Save(ac, $"{genDir}/{hero.name}_{c.name}.anim");
-            anim.AddClip(ac, c.name);
+            // The asset's file name becomes the clip's name, and the Animation component looks clips up by that
+            // name after the prefab reloads, so the file is named exactly like the clip (rig.json uses these names)
+            Save(ac, $"{genDir}/{c.name}.anim");
+            anim.AddClip(ac, ac.name);
         }
 
         // ── Hand over to the clip player; the capsule and its facing arrow go ──
