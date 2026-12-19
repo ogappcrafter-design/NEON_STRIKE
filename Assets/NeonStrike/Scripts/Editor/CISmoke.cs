@@ -72,6 +72,34 @@ public static class CISmoke
 
     static int dupHash;
 
+    // Creature posture: while alive and in Idle/Attack/Hit/Roar, a creature's body should stay within ~30° of rest
+    static readonly List<JungleCamp> respawned = new List<JungleCamp>();
+    static readonly Dictionary<string, (float tilt, string clip, float at)> worstTilt = new Dictionary<string, (float, string, float)>();
+    static float postureFrom = -1f;
+
+    static void SamplePosture(float t)
+    {
+        if (postureFrom < 0f) return;
+        foreach (var c in UnityEngine.Object.FindObjectsOfType<JungleCamp>())
+        {
+            if (!c.isAlive.Value) continue;
+            var ca = c.GetComponentInChildren<CreatureAnimator>();
+            if (ca == null || !ca.isActiveAndEnabled) continue;
+            string clip = ca.CurrentClip;
+            if (clip == "Death" || clip == "Spawn") continue;
+            float tilt = ca.BodyTilt();
+            if (!worstTilt.TryGetValue(c.monsterName, out var w) || tilt > w.tilt) worstTilt[c.monsterName] = (tilt, clip, t - postureFrom);
+        }
+    }
+
+    static void PostureReport()
+    {
+        var sb = new StringBuilder("CREATURE POSTURE (worst body tilt while alive, not dying/spawning; expect < 35):");
+        foreach (var kv in worstTilt.OrderBy(k => k.Key)) sb.Append($" [{kv.Key} {kv.Value.tilt:0}° in {kv.Value.clip} at +{kv.Value.at:0.0}s]");
+        sb.Append(" respawned: " + string.Join(",", respawned.Select(c => $"{c.monsterName} alive={c.isAlive.Value}")));
+        Note(sb.ToString());
+    }
+
     /// <summary>On the main menu, before any match: (1) re-run Netcode's prefab registration the way a phone does when
     /// NetworkManager wakes after our registrar; it must not find duplicates. (2) The in-match menu button is hidden.</summary>
     static void FrontEndChecks()
@@ -148,6 +176,7 @@ public static class CISmoke
         if (!EditorApplication.isPlaying) return;
         if (playStart < 0f) { playStart = Time.realtimeSinceStartup; return; }
         float t = Time.realtimeSinceStartup - playStart;
+        SamplePosture(t);
 
         try
         {
@@ -237,6 +266,16 @@ public static class CISmoke
                     pounceHpBefore = pounceHero.currentHP.Value;
                     pounceCamp.ServerTakeDamage(1f, pounceHero);
                 }
+                // Death -> hidden -> respawn on the two creatures that die flipped on their backs (Spider, Rat),
+                // fast-forwarded: they should come back standing normally
+                foreach (var c in camps.Where(c => c != boss && c != pounceCamp && c.isAlive.Value &&
+                                                   (c.monsterName.Contains("SPIDER") || c.monsterName.Contains("RAT"))))
+                {
+                    c.respawnTime = 5f;
+                    c.ServerTakeDamage(99999f, (BaseHero)null);
+                    respawned.Add(c);
+                }
+                postureFrom = t;
                 phase = 5;
             }
             else if (phase == 5 && t > lockAt + 16f)
@@ -450,6 +489,7 @@ public static class CISmoke
         foreach (var br in pausedBrains) if (br != null) { br.enabled = true; br.GetComponent<BaseHero>().Real()?.SetMoveInputLocal(Vector2.zero); }
         pausedBrains.Clear();
         BoardroomCheck();
+        PostureReport();
         if (burnTest != null)
             Note($"FX BURN: {burnTest.heroDisplayName} burning={burnTest.GetComponent<StatusEffectSystem>().isBurning.Value} fireOnScreen={NeonFX.ActiveCount("Burn")} (expect True / 1+)");
         var sb = new StringBuilder("HERO ANIMATION (3 s, bots released):");

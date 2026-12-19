@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
@@ -18,6 +19,14 @@ public class CreatureAnimator : MonoBehaviour
     [Tooltip("Attack clips longer than this play faster so the creature isn't stuck mid-attack between hits")]
     public float maxAttackSeconds = 0.85f;
 
+    // The skeleton's rest pose, taken the first time the creature wakes up. Put back whenever the creature is
+    // hidden or shown again, so the Animator never re-binds while the bones are frozen in the death pose.
+    // Spider and Rat die flipped on their backs (180°); re-binding there made any blend lean halfway toward
+    // it, which is the "standing up on its back legs / sitting on its butt" look.
+    Transform[] bones;
+    Vector3[] restPos; Quaternion[] restRot; Vector3[] restScale;
+    Transform body;
+
     PlayableGraph graph;
     AnimationMixerPlayable mixer;
     AnimationClipPlayable[] players;
@@ -25,10 +34,33 @@ public class CreatureAnimator : MonoBehaviour
     float fadeT = 1f, lastHit;
     bool ready;
 
+    void Awake()
+    {
+        bones = GetComponentsInChildren<Transform>(true).Where(t => t != transform).ToArray();
+        restPos = new Vector3[bones.Length]; restRot = new Quaternion[bones.Length]; restScale = new Vector3[bones.Length];
+        for (int i = 0; i < bones.Length; i++)
+        { restPos[i] = bones[i].localPosition; restRot[i] = bones[i].localRotation; restScale[i] = bones[i].localScale; }
+        body = bones.FirstOrDefault(t => t.name == "Body") ?? bones.FirstOrDefault(t => t.name == "Hips") ??
+               bones.FirstOrDefault(t => t.name == "Pelvis");
+    }
+
+    void RestorePose()
+    {
+        if (bones == null) return;
+        for (int i = 0; i < bones.Length; i++)
+            if (bones[i] != null) { bones[i].localPosition = restPos[i]; bones[i].localRotation = restRot[i]; bones[i].localScale = restScale[i]; }
+    }
+
+    /// <summary>How far the main body bone is turned from its rest pose, in degrees (CI posture check).</summary>
+    public float BodyTilt() => body == null || bones == null ? 0f : Quaternion.Angle(body.localRotation, restRot[System.Array.IndexOf(bones, body)]);
+    public string CurrentClip => current >= 0 ? ((Clip)current).ToString() : "none";
+
     void OnEnable()
     {
         var animator = GetComponent<Animator>();
         animator.applyRootMotion = false;
+        RestorePose();
+        animator.Rebind();          // defaults = the rest pose, whatever the bones were doing before
         graph = PlayableGraph.Create("Creature_" + name);
         graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
         mixer = AnimationMixerPlayable.Create(graph, clips.Length);
@@ -53,6 +85,7 @@ public class CreatureAnimator : MonoBehaviour
     {
         ready = false;
         if (graph.IsValid()) graph.Destroy();
+        RestorePose();
     }
 
     public void Play(Clip c, float fadeTime = -1f)
@@ -69,6 +102,7 @@ public class CreatureAnimator : MonoBehaviour
         if (current == (int)Clip.Death && c != Clip.Spawn) return;   // dead stays dead until respawn
 
         previous = current == i ? -1 : current;
+        if (previous < 0) fadeTime = 0f;   // restarting the same clip: no fade, or it would blend with the default pose
         current = i;
         players[i].SetTime(0);
         float speed = c == Clip.Attack && clips[i].length > maxAttackSeconds ? clips[i].length / maxAttackSeconds : 1f;
