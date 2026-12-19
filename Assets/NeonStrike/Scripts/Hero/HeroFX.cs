@@ -156,6 +156,7 @@ public class HeroFX : MonoBehaviour
         var r = Recipe();
         if (slot < 0) { BasicAttack(target); return; }
         if (slot >= r.Length) return;
+        CastFlash(slot);
         foreach (var s in r[slot]) Play(s, target);
     }
 
@@ -168,29 +169,50 @@ public class HeroFX : MonoBehaviour
         if (ranged)
         {
             Vector3 hand = from + (dist > 0.01f ? dir / dist : transform.forward) * 0.7f + Vector3.up * 0.4f;
-            NeonFX.Play("Muzzle", hand, 0.8f, theme);
-            NeonFX.Play("ShotHit", Ground(target), 1.0f, theme, delay: Mathf.Clamp(dist / 24f, 0.04f, 0.4f));
+            NeonFX.Play("Muzzle", hand, 1.3f, Boost(theme));
+            NeonFX.Play("ShotHit", Ground(target) + Vector3.up * 0.9f, 1.8f, Boost(theme), delay: Mathf.Clamp(dist / 24f, 0.04f, 0.4f));
         }
         else
         {
-            NeonFX.Play("WhipHit", transform.position + Vector3.up * 0.2f, 2.0f, theme, spin: -720f, life: 0.3f);
-            NeonFX.Play("Scratch", Ground(target) + Vector3.up * 1f, 1.3f, theme, delay: 0.08f);
+            NeonFX.Play("WhipHit", transform.position + Vector3.up * 0.2f, 2.8f, Boost(theme), spin: -720f, life: 0.3f);
+            NeonFX.Play("Scratch", Ground(target) + Vector3.up * 1f, 2.1f, Boost(theme), delay: 0.08f);
         }
     }
+
+    // From the game camera, effects sized like the hero (1.5–2.5 m) read as specks. Bursts play this much bigger;
+    // ground zones stay close to their real size because they show where the ability actually works.
+    const float BurstScale = 1.7f, ZoneScale = 1.1f, Bright = 1.45f;
+
+    /// <summary>Hotter colour: the flipbook tint is HDR, so >1 makes the glow read on a bright map.</summary>
+    static Color Boost(Color c, float k = Bright) => new Color(c.r * k, c.g * k, c.b * k, Mathf.Min(1f, c.a * 1.15f));
 
     void Play(S s, Vector3 target)
     {
         Vector3 caster = Ground(transform.position), tgt = Ground(target);
+        float burst = s.size * BurstScale, zone = s.size * ZoneScale;
+        Color tint = Boost(s.tint);
         switch (s.at)
         {
-            case At.Caster:       NeonFX.Play(s.fx, caster + Vector3.up * (1f + s.height * 0.5f), s.size, s.tint, s.life, delay: s.delay, spin: s.spin); break;
-            case At.Target:       NeonFX.Play(s.fx, tgt + Vector3.up * 1f, s.size, s.tint, s.life, delay: s.delay, spin: s.spin); break;
-            case At.CasterGround: NeonFX.Play(s.fx, caster, s.size, s.tint, s.life, ground: true, spin: s.spin, delay: s.delay); break;
-            case At.TargetGround: NeonFX.Play(s.fx, tgt, s.size, s.tint, s.life, ground: true, spin: s.spin, delay: s.delay); break;
+            case At.Caster:       NeonFX.Play(s.fx, caster + Vector3.up * (1f + s.height * 0.5f), burst, tint, s.life, delay: s.delay, spin: s.spin); break;
+            case At.Target:       NeonFX.Play(s.fx, tgt + Vector3.up * 1f, burst, tint, s.life, delay: s.delay, spin: s.spin); break;
+            case At.CasterGround: NeonFX.Play(s.fx, caster, zone, tint, s.life, ground: true, spin: s.spin, delay: s.delay); break;
+            case At.TargetGround: NeonFX.Play(s.fx, tgt, zone, tint, s.life, ground: true, spin: s.spin, delay: s.delay); break;
             case At.Body:
                 var d = NeonFX.Get(s.fx);
                 Vector3 off = d != null && d.anchor == "bottom" ? Vector3.down * 0.95f : Vector3.up * (0.2f + s.height * 0.5f);   // flames rise from the feet
-                NeonFX.Play(s.fx, transform, off, s.size, s.tint, s.life, spin: s.spin, delay: s.delay); break;
+                NeonFX.Play(s.fx, transform, off, burst, tint, s.life, spin: s.spin, delay: s.delay); break;
+        }
+    }
+
+    /// <summary>Every ability cast pops at the caster first (in the hero's colour), so you can tell who cast what;
+    /// the ultimate adds a shock ring on the floor.</summary>
+    void CastFlash(int slot)
+    {
+        NeonFX.Play("Shine", transform, Vector3.up * 0.5f, slot == 3 ? 4.6f : 3.2f, Boost(theme, 1.6f), 0.45f);
+        if (slot == 3)
+        {
+            NeonFX.Play("PurpleWave", Ground(transform.position), 8f, Boost(theme), 0.9f, ground: true);
+            NeonFX.Play("Charged", transform, Vector3.up * 0.4f, 4.4f, Boost(theme), 0.9f);
         }
     }
 
@@ -233,9 +255,9 @@ public class HeroFX : MonoBehaviour
         wasDead = dead;
         if (dead || status == null) return;
 
-        Marker(ref burnFx,  status.isBurning.Value,  () => NeonFX.Play("Burn", transform, Vector3.down * 1f, 1.7f, Color.white, -1f));
-        Marker(ref stunFx,  status.isStunned.Value,  () => NeonFX.Play("SparkCloud", transform, Vector3.up * 1.6f, 1.2f, new Color(1f, 0.95f, 0.6f), -1f, spin: 220f));
-        Marker(ref rootFx,  status.isRooted.Value,   () => NeonFX.Play("ElectricDrain", transform, Vector3.down * 0.95f, 1.8f, Cyan, -1f, ground: true));
+        Marker(ref burnFx,  status.isBurning.Value,  () => NeonFX.Play("Burn", transform, Vector3.down * 1f, 2.2f, Color.white, -1f));
+        Marker(ref stunFx,  status.isStunned.Value,  () => NeonFX.Play("SparkCloud", transform, Vector3.up * 1.7f, 1.7f, new Color(1f, 0.95f, 0.6f), -1f, spin: 220f));
+        Marker(ref rootFx,  status.isRooted.Value,   () => NeonFX.Play("ElectricDrain", transform, Vector3.down * 0.95f, 2.4f, Boost(Cyan), -1f, ground: true));
         Marker(ref charmFx, status.isCharmed.Value,  () => NeonFX.Play("Heart", transform, Vector3.up * 1.7f, 0.8f, Pink, -1f));
     }
 

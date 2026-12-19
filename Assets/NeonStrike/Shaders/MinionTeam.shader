@@ -17,6 +17,8 @@ Shader "NeonStrike/MinionTeam"
         _UseVertexColor ("Use vertex colour", Float) = 0
         _RimPower ("Rim sharpness", Float) = 2.5
         _RimStrength ("Rim strength", Float) = 0.7
+        _Brightness ("Brightness", Float) = 1.0
+        _SelfLit ("Self light (shows detail in shade)", Range(0,1)) = 0.0
     }
 
     SubShader
@@ -35,6 +37,8 @@ Shader "NeonStrike/MinionTeam"
         half _UseVertexColor;
         half _RimPower;
         half _RimStrength;
+        half _Brightness;
+        half _SelfLit;
 
         struct Input
         {
@@ -49,9 +53,9 @@ Shader "NeonStrike/MinionTeam"
             c *= lerp(fixed3(1,1,1), IN.color.rgb, _UseVertexColor);
             half lum = dot(c, half3(0.299, 0.587, 0.114));
             fixed3 team = saturate(lum * _TeamColor.rgb * 2.0);
-            o.Albedo = lerp(c, team, _HueAmount) * _Color.rgb;
+            o.Albedo = saturate(lerp(c, team, _HueAmount) * _Color.rgb * _Brightness);
             half rim = 1.0 - saturate(dot(normalize(IN.viewDir), o.Normal));
-            o.Emission = _TeamColor.rgb * pow(rim, _RimPower) * _RimStrength;
+            o.Emission = _TeamColor.rgb * pow(rim, _RimPower) * _RimStrength + o.Albedo * _SelfLit;
             o.Alpha = 1;
         }
         ENDCG

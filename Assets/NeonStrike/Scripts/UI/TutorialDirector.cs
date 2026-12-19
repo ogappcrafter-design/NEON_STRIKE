@@ -609,7 +609,9 @@ public class TutorialDirector : MonoBehaviour
         if (guide != null && guideTarget.HasValue)
         {
             var me = Me();
-            Vector3 tgt = guideTarget.Value; tgt.y = 0.12f;
+            Vector3 tgt = guideTarget.Value;
+            // sit on whatever floor is there (the nexus plazas stand 1.4 m above the lanes)
+            tgt.y = (UnityEngine.AI.NavMesh.SamplePosition(tgt, out var floorHit, 4f, UnityEngine.AI.NavMesh.AllAreas) ? floorHit.position.y : 0f) + 0.12f;
             float r = 2.2f + 0.4f * pulse;
             for (int i = 0; i < 48; i++)
             {

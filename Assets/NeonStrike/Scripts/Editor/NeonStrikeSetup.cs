@@ -245,14 +245,15 @@ public static class NeonStrikeSetup
 
     static GameObject[] BuildMinionPrefabs()
     {
-        // Heights in metres. Heroes stand ~1.8 m, so minions are about half that (siege a bit bigger).
+        // Heights in metres. Heroes stand ~1.8 m; at half that the minions were specks from the game camera
+        // (Kayla, Dec 19), so they're about 70% of a hero now, the siege unit nearly hero height.
         minionTeamMats.Clear();
         minionArtConfigured = false;
         return new[]
         {
-            Minion("Minion_Melee",  MinionType.Melee,  0.95f, 450f, 14f, 1.8f, 1.2f, 1f),
-            Minion("Minion_Ranged", MinionType.Ranged, 0.85f, 300f, 22f, 5.5f, 1.4f, 1f),
-            Minion("Minion_Siege",  MinionType.Siege,  1.25f, 800f, 40f, 6.5f, 2.0f, 2.5f),
+            Minion("Minion_Melee",  MinionType.Melee,  1.3f,  450f, 14f, 1.8f, 1.2f, 1f),
+            Minion("Minion_Ranged", MinionType.Ranged, 1.2f,  300f, 22f, 5.5f, 1.4f, 1f),
+            Minion("Minion_Siege",  MinionType.Siege,  1.65f, 800f, 40f, 6.5f, 2.0f, 2.5f),
         };
     }
 
@@ -462,6 +463,10 @@ public static class NeonStrikeSetup
         if (shader == null) { Debug.LogWarning("[NeonStrike] MinionTeam shader missing, using Standard"); shader = Shader.Find("Standard"); }
         var mat = new Material(shader) { name = strip ? "MinionStrip" : "MinionArchitecture", enableInstancing = true };
         mat.SetColor("_TeamColor", strip ? MinionTeamStrip : MinionTeamArch);
+        mat.SetFloat("_Brightness", 1.45f);   // they read almost black from the camera (Kayla, Dec 19)
+        mat.SetFloat("_SelfLit", 0.35f);
+        mat.SetFloat("_RimStrength", 1.15f);
+        mat.SetFloat("_RimPower", 2f);
         if (strip)
         {
             mat.SetFloat("_UseVertexColor", 1f);       // the demon's colours live in its vertices
@@ -522,6 +527,7 @@ public static class NeonStrikeSetup
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         hideAfterBake.Clear();
         propMats.Clear();
+        archPlateauLoaded = false;
         InitWallPool();
 
         // Lighting. The painted floor is unlit (it carries its own neon), so these lights only touch the 3D
@@ -582,6 +588,9 @@ public static class NeonStrikeSetup
             Block("Architecture Floor", world, new Vector3(30, -0.48f, 30), new Vector3(60, 0.02f, 60), mats.archSide, rotY: 0, navStatic: false, collider: false);
             Block("Strip Floor",        world, new Vector3(-30, -0.48f, -30), new Vector3(60, 0.02f, 60), mats.stripSide, navStatic: false, collider: false);
         }
+
+        // The Mainframe's painted octagon, raised, with real stairs where the painting draws them
+        ArchPlateau(world, paintTex, mats.arch);
 
         // Lanes (Strip end → Architecture end)
         var top = new[] { new Vector3(-46, 0, -36), new Vector3(-46, 0, 46), new Vector3(36, 0, 46) };   // The Elevated
@@ -661,12 +670,12 @@ public static class NeonStrikeSetup
         matchSpawner.heroPrefabs = heroes;
 
         // Fountains (spawn points)
-        teams.stripSpawnPoints        = Fountain("Strip Fountain", world, StripNexus + new Vector3(-6, 0, -6), mats.strip, NeonTeam.TheStrip);
-        teams.architectureSpawnPoints = Fountain("Architecture Fountain", world, ArchNexus + new Vector3(6, 0, 6), mats.arch, NeonTeam.Architecture);
+        teams.stripSpawnPoints        = Fountain("Strip Fountain", world, OnGround(StripNexus + new Vector3(-6, 0, -6)), mats.strip, NeonTeam.TheStrip);
+        teams.architectureSpawnPoints = Fountain("Architecture Fountain", world, OnGround(ArchNexus + new Vector3(6, 0, 6)), mats.arch, NeonTeam.Architecture);
 
         // Nexus cores
-        Nexus("THE SIGNAL TOWER (Strip Nexus)", world, StripNexus, NeonTeam.TheStrip, mats.strip);
-        Nexus("THE MAINFRAME (Architecture Nexus)", world, ArchNexus, NeonTeam.Architecture, mats.arch);
+        Nexus("THE SIGNAL TOWER (Strip Nexus)", world, OnGround(StripNexus), NeonTeam.TheStrip, mats.strip);
+        Nexus("THE MAINFRAME (Architecture Nexus)", world, OnGround(ArchNexus), NeonTeam.Architecture, mats.arch);
 
         // Structural Nodes: Tier1 / Tier2 / Inhibitor per lane per team
         var lanes = new Dictionary<LaneID, Vector3[]> { { LaneID.Top, top }, { LaneID.Mid, mid }, { LaneID.Bot, bot } };
@@ -704,8 +713,8 @@ public static class NeonStrikeSetup
         ArenaWalls(world, mats.wall, top, mid, bot, channelPath, obj);
 
         // Neon accent lights at each base
-        PointLight("Strip Neon", world, StripNexus + Vector3.up * 6, Pink, 40);
-        PointLight("Architecture Neon", world, ArchNexus + Vector3.up * 6, Cyan, 40);
+        PointLight("Strip Neon", world, OnGround(StripNexus) + Vector3.up * 6, Pink, 40);
+        PointLight("Architecture Neon", world, OnGround(ArchNexus) + Vector3.up * 6, Cyan, 40);
         PointLight("Channel Glow", world, new Vector3(0, 4, 0), Acid, 30);
 
         // Camera
@@ -716,7 +725,7 @@ public static class NeonStrikeSetup
         camGo.AddComponent<AudioListener>();
         var follow = camGo.AddComponent<CameraFollow>();   // League angle: 56° down, 40° FOV, never turns
         camGo.transform.rotation = CameraFollow.Rotation;
-        camGo.transform.position = StripNexus + follow.Offset;
+        camGo.transform.position = OnGround(StripNexus) + follow.Offset;
 
         // HUD + launcher
         BuildHud();
@@ -914,7 +923,7 @@ public static class NeonStrikeSetup
         go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
         go.transform.localScale = new Vector3(fix * scale / hs.x, fix * scale / hs.y, fix * scale / hs.z);
         Vector3 hp = host.transform.position;
-        go.transform.position = new Vector3(hp.x, 0f, hp.z);   // base on the floor
+        go.transform.position = new Vector3(hp.x, GroundAt(hp), hp.z);   // base on the floor (the Arch plateau is 1.2 m up)
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var mr = go.AddComponent<MeshRenderer>();
         mr.sharedMaterial = PropMaterial(dir, slot);
@@ -1013,13 +1022,135 @@ public static class NeonStrikeSetup
         if (mesh == null) return null;
         var go = new GameObject(slot + " (art)");
         go.transform.SetParent(parent, false);
-        go.transform.position = new Vector3(pos.x, 0f, pos.z);
+        go.transform.position = new Vector3(pos.x, GroundAt(pos), pos.z);
         go.transform.rotation = Quaternion.Euler(0, yaw, 0);
         go.transform.localScale = new Vector3(fix * scale, fix * scale * heightScale, fix * scale);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         go.AddComponent<MeshRenderer>().sharedMaterial = PropMaterial($"{MapArtDir}/{slot}", slot);
         if (staticBatch) GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
         return go;
+    }
+
+    // ── the Architecture plateau ───────────────────────────────────────────────
+    // Kayla's painting draws the Mainframe on an octagon with stairs on its west, south-west and south sides, right
+    // where the three lanes arrive, framed by a glowing console (north end) and pillar (east end). Flat, you walked
+    // straight over painted steps (Kayla, Dec 19: "the stairs from the base ... where you won't walk down it weird
+    // because it's flat"). Now the octagon stands 1.2 m up and those stairs are real: 5 steps on the painted lines
+    // with cyan neon nosings, the console and pillar are raised blocks, and the octagon's other sides are walls.
+    // The shapes are traced off the painting (tools/arch_plateau.py → Art/Map/ArchPlateau.json); this only loads them.
+    // Walking: heroes (CharacterController) and minions (NavMesh) never touch the visible steps. A hidden ramp runs
+    // through the middle of every tread, so feet stay within 10 cm of each step and nobody bumps or hops down.
+    // The Strip side is streets in the painting (no stairs drawn), so it stays at street level.
+    const string ArchPlateauPath = Root + "/Art/Map/ArchPlateau.json";
+
+    [Serializable] class PlateauMesh { public float[] v, uv, col; public int[] paint, flat; }
+    [Serializable] class PlateauData { public float height; public float[] plateau, solids; public PlateauMesh look, walk; }
+    static PlateauData archPlateau;
+    static bool archPlateauLoaded;
+
+    static PlateauData ArchPlateauData()
+    {
+        if (!archPlateauLoaded)
+        {
+            archPlateauLoaded = true;
+            archPlateau = System.IO.File.Exists(ArchPlateauPath) ? JsonUtility.FromJson<PlateauData>(System.IO.File.ReadAllText(ArchPlateauPath)) : null;
+        }
+        return archPlateau;
+    }
+
+    /// <summary>Height of the floor you stand on at <paramref name="p"/>: the Arch plateau top, or 0 on the streets.
+    /// (Stair edges count as street; nothing is placed on the steps themselves.)</summary>
+    static float GroundAt(Vector3 p)
+    {
+        var d = ArchPlateauData();
+        if (d?.plateau == null || d.plateau.Length < 6) return 0f;
+        bool inside = false;
+        int n = d.plateau.Length / 2;
+        for (int i = 0, j = n - 1; i < n; j = i++)
+        {
+            float xi = d.plateau[i * 2], zi = d.plateau[i * 2 + 1], xj = d.plateau[j * 2], zj = d.plateau[j * 2 + 1];
+            if ((zi > p.z) != (zj > p.z) && p.x < (xj - xi) * (p.z - zi) / (zj - zi) + xi) inside = !inside;
+        }
+        return inside ? d.height : 0f;
+    }
+
+    /// <summary><paramref name="p"/> lifted onto the floor (keeps its own height above it).</summary>
+    static Vector3 OnGround(Vector3 p) => p + Vector3.up * GroundAt(p);
+
+    static Mesh PlateauMeshFrom(PlateauMesh m, string name)
+    {
+        var mesh = new Mesh { name = name };
+        int n = m.v.Length / 3;
+        var v = new Vector3[n]; var uv = new Vector2[n]; var col = new Color[n];
+        for (int i = 0; i < n; i++)
+        {
+            v[i] = new Vector3(m.v[i * 3], m.v[i * 3 + 1], m.v[i * 3 + 2]);
+            if (m.uv != null && m.uv.Length >= n * 2) uv[i] = new Vector2(m.uv[i * 2], m.uv[i * 2 + 1]);
+            col[i] = m.col != null && m.col.Length >= n * 4 ? new Color(m.col[i * 4], m.col[i * 4 + 1], m.col[i * 4 + 2], m.col[i * 4 + 3]) : Color.white;
+        }
+        if (n > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.vertices = v; mesh.uv = uv; mesh.colors = col;
+        bool flat = m.flat != null && m.flat.Length > 0;
+        mesh.subMeshCount = flat ? 2 : 1;
+        mesh.SetTriangles(m.paint ?? new int[0], 0);
+        if (flat) mesh.SetTriangles(m.flat, 1);
+        mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    static void ArchPlateau(Transform world, Texture paint, Material greybox)
+    {
+        var d = ArchPlateauData();
+        if (d?.look == null || d.walk == null) { Debug.LogWarning("NeonStrike: no Art/Map/ArchPlateau.json, the Arch base stays flat"); return; }
+        var root = new GameObject("ARCHITECTURE PLATEAU").transform;
+        root.SetParent(world);
+
+        // Unlit like the painted floor, so the plateau top matches the ground round it exactly. The steps,
+        // risers and neon edges carry their own colours (white texture); everything else wears the painting.
+        var shader = Shader.Find("NeonStrike/PaintedSteps");
+        var paintMat = new Material(shader) { name = "ArchPlateauPaint" };
+        if (paint != null) paintMat.mainTexture = paint;
+        SaveAsset(paintMat, $"{MatDir}/ArchPlateauPaint.mat");
+        var flatMat = new Material(shader) { name = "ArchPlateauSteps" };
+        SaveAsset(flatMat, $"{MatDir}/ArchPlateauSteps.mat");
+
+        var lookMesh = PlateauMeshFrom(d.look, "ArchPlateau");
+        SaveAsset(lookMesh, $"{MatDir}/ArchPlateau.asset");
+        var look = new GameObject("Plateau + stairs");
+        look.transform.SetParent(root, false);
+        look.AddComponent<MeshFilter>().sharedMesh = lookMesh;
+        var lr = look.AddComponent<MeshRenderer>();
+        lr.sharedMaterials = new[] { paintMat, flatMat };
+        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        lr.receiveShadows = false;
+        GameObjectUtility.SetStaticEditorFlags(look, StaticEditorFlags.BatchingStatic);
+
+        var walkMesh = PlateauMeshFrom(d.walk, "ArchPlateauWalk");
+        SaveAsset(walkMesh, $"{MatDir}/ArchPlateauWalk.asset");
+        var floor = new GameObject("Plateau walk surface");
+        floor.transform.SetParent(root, false);
+        floor.layer = 2;   // Ignore Raycast: wall checks (dashes, wall runs) don't take the ramp for a wall
+        floor.AddComponent<MeshFilter>().sharedMesh = walkMesh;
+        var fr = floor.AddComponent<MeshRenderer>();
+        fr.sharedMaterial = paintMat;
+        floor.AddComponent<MeshCollider>().sharedMesh = walkMesh;
+        GameObjectUtility.SetStaticEditorFlags(floor, StaticEditorFlags.NavigationStatic);
+        hideAfterBake.Add(fr);   // shapes the NavMesh, then only its collider is left
+
+        // Plateau sides without stairs, the console and the pillar: solid, and taller than they look so nobody climbs them
+        if (d.solids != null)
+            for (int i = 0; i + 5 < d.solids.Length; i += 6)
+            {
+                var solid = Block($"Plateau solid {i / 6 + 1}", root, new Vector3(d.solids[i], d.solids[i + 1], d.solids[i + 2]),
+                                  new Vector3(d.solids[i + 3], d.solids[i + 4], d.solids[i + 5]), greybox, navStatic: true, carve: true);
+                hideAfterBake.Add(solid.GetComponent<Renderer>());
+            }
+    }
+
+    static void SaveAsset(UnityEngine.Object asset, string path)
+    {
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(asset, path);
     }
 
     // ── rock walls ─────────────────────────────────────────────────────────────
@@ -1035,7 +1166,7 @@ public static class NeonStrikeSetup
     const float WallDepth   = 3f;     // collider thickness
     const float WallHeight  = 3f;
     const float BorderEdge  = 61.5f;  // centre line of the border wall, just outside the 120 m painting
-    const float BaseClear   = 16f;    // no lane walls this close to a nexus: the base stays open
+    const float BaseClear   = 16f;    // no lane walls this close to a nexus: the base stays open (clears the Arch stairs too)
     const float ChannelClear = 11f;   // ...or this close to The Channel's centre line (the river is ~14 m wide)
 
     static System.Random wallRng;
@@ -1323,15 +1454,15 @@ public static class NeonStrikeSetup
             var list = new List<Transform>();
             for (int i = 0; i < pts.Length; i++)
             {
-                var w = new GameObject($"{kv.Key} WP{i}").transform; w.SetParent(wpRoot); w.position = pts[i];
+                var w = new GameObject($"{kv.Key} WP{i}").transform; w.SetParent(wpRoot); w.position = OnGround(pts[i]);
                 list.Add(w);
             }
             // Final waypoint: the enemy Nexus
             var end = new GameObject($"{kv.Key} WP_Nexus").transform; end.SetParent(wpRoot);
-            end.position = team == NeonTeam.TheStrip ? ArchNexus : StripNexus;
+            end.position = OnGround(team == NeonTeam.TheStrip ? ArchNexus : StripNexus);
             list.Add(end);
             var spawn = new GameObject($"{kv.Key} Spawn").transform; spawn.SetParent(wpRoot);
-            spawn.position = Vector3.MoveTowards(team == NeonTeam.TheStrip ? StripNexus : ArchNexus, pts[0], 6f);
+            spawn.position = OnGround(Vector3.MoveTowards(team == NeonTeam.TheStrip ? StripNexus : ArchNexus, pts[0], 6f));
             sp.lanes.Add(new MinionSpawner.Lane { lane = kv.Key, spawnPoint = spawn, waypoints = list.ToArray() });
         }
     }

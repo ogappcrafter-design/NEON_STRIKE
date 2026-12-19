@@ -276,6 +276,10 @@ public static class CISmoke
                     respawned.Add(c);
                 }
                 postureFrom = t;
+                // -nographics: nothing is ever on screen, so culled animators never pose their bones and the
+                // posture read 0° for everything (Dec 19 run). Make them animate so the check sees real poses.
+                foreach (var cc in camps)
+                    foreach (var an in cc.GetComponentsInChildren<Animator>(true)) an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 phase = 5;
             }
             else if (phase == 5 && t > lockAt + 16f)
@@ -400,7 +404,7 @@ public static class CISmoke
             if (m == null) { Note($"MINION {team}: none alive"); continue; }
             var model = m.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy && !(r is LineRenderer)).ToArray();
             ModelMeasure.WorldBounds(m.gameObject, out var b);
-            Note($"MINION {team}: renderers={model.Length} posedHeight={b.size.y:0.00}m (expect ~0.85-1.25) centerOffset={(b.center - m.transform.position).magnitude:0.00}m");
+            Note($"MINION {team}: renderers={model.Length} posedHeight={b.size.y:0.00}m (expect ~1.2-1.65) centerOffset={(b.center - m.transform.position).magnitude:0.00}m");
         }
 
         // Top lane: are waves getting past the corner? (top-left of the map; index 2+ = past it)
@@ -469,11 +473,53 @@ public static class CISmoke
         {
             if (t == null || !NavMesh.SamplePosition(t.position, out var hit, 1.2f, NavMesh.AllAreas)) continue;
             onMesh++;
-            if (NavMesh.CalculatePath(hit.position, new Vector3(38f, 0f, 38f), NavMesh.AllAreas, path) &&
+            Vector3 mid = new Vector3(38f, 0f, 38f);   // on the plaza steps now: stand on the ramp there
+            if (NavMesh.SamplePosition(mid + Vector3.up, out var midHit, 3f, NavMesh.AllAreas)) mid = midHit.position;
+            if (NavMesh.CalculatePath(hit.position, mid, NavMesh.AllAreas, path) &&
                 path.status == NavMeshPathStatus.PathComplete) paths++;
         }
         Note($"BOARDROOM: art={art} spawnsOnFloor={onMesh}/{pts.Length} pathsToMid={paths}/{pts.Length} (expect True 5/5 5/5)");
     }
+
+    /// <summary>The raised Architecture plateau: the floor really is up there (hero collider and minion NavMesh),
+    /// the painted stairs ramp evenly down to the lanes, and both fountains can walk out to all three of their lanes.</summary>
+    static void PlazaCheck()
+    {
+        float top = FloorAt(new Vector3(47f, 0f, 47f)), stairs = FloorAt(new Vector3(38.85f, 0f, 46.5f)), lane = FloorAt(new Vector3(35f, 0f, 46f));
+        float navTop = NavMesh.SamplePosition(new Vector3(47f, 1.2f, 47f), out var nt, 1f, NavMesh.AllAreas) ? nt.position.y : float.NaN;
+        bool art = GameObject.Find("Plateau + stairs") != null;
+        Note($"ARCH PLATEAU: art={art} floorTop={top:0.00} navTop={navTop:0.00} (expect ~1.20) stairsHalfway={stairs:0.00} (expect ~0.60) lane={lane:0.00} (expect 0.00)");
+        var tm = TeamManager.Instance;
+        var nodes = UnityEngine.Object.FindObjectsOfType<StructuralNode>();
+        var nexus = UnityEngine.Object.FindObjectsOfType<NexusCore>();
+        foreach (var (name, team, spawns) in new[]
+        {
+            ("STRIP", NeonTeam.TheStrip, tm != null ? tm.stripSpawnPoints : null),
+            ("ARCH", NeonTeam.Architecture, tm != null ? tm.architectureSpawnPoints : null),
+        })
+        {
+            int routes = 0, tried = 0;
+            var path = new NavMeshPath();
+            Transform from = spawns != null && spawns.Length > 0 ? spawns[0] : null;
+            float spawnY = from != null ? from.position.y : float.NaN;
+            if (from != null && NavMesh.SamplePosition(from.position, out var fh, 1.5f, NavMesh.AllAreas))
+                foreach (var n in nodes)
+                {
+                    if (n == null || n.owningTeam != team || n.nodeType != NodeType.Inhibitor) continue;
+                    tried++;
+                    if (NavMesh.SamplePosition(n.transform.position, out var nh, 6f, NavMesh.AllAreas) &&
+                        NavMesh.CalculatePath(fh.position, nh.position, NavMesh.AllAreas, path) &&
+                        path.status == NavMeshPathStatus.PathComplete) routes++;
+                }
+            var core = nexus.FirstOrDefault(c => c != null && c.owningTeam == team);
+            Note($"BASE {name}: spawnY={spawnY:0.00} (expect {(team == NeonTeam.Architecture ? "~2.20" : "~1.00")}) " +
+                 $"nexusY={(core != null ? core.transform.position.y : float.NaN):0.00} fountainToInhibitors={routes}/{tried} (expect 3/3)");
+        }
+    }
+
+    /// <summary>Height of the first solid floor under p (everything that blocks a hero, plaza ramps included).</summary>
+    static float FloorAt(Vector3 p) =>
+        Physics.Raycast(new Vector3(p.x, 30f, p.z), Vector3.down, out var hit, 60f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : float.NaN;
 
     static void VisualCheckAfter()
     {
@@ -489,6 +535,7 @@ public static class CISmoke
         foreach (var br in pausedBrains) if (br != null) { br.enabled = true; br.GetComponent<BaseHero>().Real()?.SetMoveInputLocal(Vector2.zero); }
         pausedBrains.Clear();
         BoardroomCheck();
+        PlazaCheck();
         PostureReport();
         if (burnTest != null)
             Note($"FX BURN: {burnTest.heroDisplayName} burning={burnTest.GetComponent<StatusEffectSystem>().isBurning.Value} fireOnScreen={NeonFX.ActiveCount("Burn")} (expect True / 1+)");

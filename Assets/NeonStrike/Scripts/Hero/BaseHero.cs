@@ -787,14 +787,27 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
             motion = dir.normalized * moveSpeed * statusMult * Mathf.Max(0.1f, buffMult) * dt;
             transform.forward = dir.normalized;
         }
-        if (!controller.isGrounded) motion += Vector3.down * 9.8f * dt;
-        if (motion != Vector3.zero) controller.Move(motion);
+        // On the floor, hold the feet down a little more than the slope drops: walking down the plaza steps (a
+        // smooth hidden ramp) then stays glued to it instead of stepping off the slope and dropping back every
+        // frame, which read as hopping down the stairs. The controller climbs and slides sideways in a separate
+        // pass from this downward push, so it costs no speed going up.
+        if (controller.isGrounded) motion.y -= Mathf.Max(0.02f, new Vector2(motion.x, motion.z).magnitude * 1.2f);
+        else motion += Vector3.down * 9.8f * dt;
+        controller.Move(motion);
     }
 
     /// <summary>Instantly moves the hero. Server only. Safe with CharacterController and NetworkTransform.</summary>
     public void TeleportTo(Vector3 position)
     {
         if (!IsServer) return;
+        // Land on the floor that's actually there: the Architecture plateau stands 1.2 m above the lanes, and a
+        // blink onto it at lane height would otherwise put the hero inside it (or under its top).
+        if (UnityEngine.AI.NavMesh.SamplePosition(position, out var floorHit, 2.5f, UnityEngine.AI.NavMesh.AllAreas))
+        {
+            Vector2 off = new Vector2(floorHit.position.x - position.x, floorHit.position.z - position.z);
+            float standY = floorHit.position.y + (controller != null ? controller.height * 0.5f - controller.center.y : 1f);
+            if (off.sqrMagnitude < 0.6f * 0.6f && Mathf.Abs(standY - position.y) > 0.25f) position.y = standY;
+        }
         if (controller != null) controller.enabled = false;
         var nt = GetComponent<Unity.Netcode.Components.NetworkTransform>();
         if (nt != null) nt.Teleport(position, transform.rotation, transform.localScale);

@@ -73,6 +73,7 @@ public class MinionVisual : MonoBehaviour
     {
         if (dead) return;
         bool ranged = type == MinionType.Ranged || type == MinionType.Siege;
+        HitFx(targetPos, ranged);
 
         string pick = null;
         if (anim != null)
@@ -203,6 +204,17 @@ public class MinionVisual : MonoBehaviour
         if (k >= 1f) rig.gameObject.SetActive(false);
     }
 
+    /// <summary>A hit you can see from the game camera: a team-coloured slash on the target for melee,
+    /// a flash where the bolt lands for ranged, a big blast for siege.</summary>
+    void HitFx(Vector3 targetPos, bool ranged)
+    {
+        Color c = new Color(teamColor.r * 1.5f, teamColor.g * 1.5f, teamColor.b * 1.5f, 1f);
+        Vector3 at = new Vector3(targetPos.x, transform.position.y + 0.9f, targetPos.z);
+        if (type == MinionType.Siege) NeonFX.Play("BigHit", at, 2.2f, c, delay: 0.42f);
+        else if (ranged) NeonFX.Play("ShotHit", at, 1.5f, c, delay: 0.32f);
+        else NeonFX.Play("Scratch", at, 1.5f, c, delay: 0.22f);
+    }
+
     // ── ranged bolt ─────────────────────────────────────────────────────────
 
     void FireBolt(Vector3 targetPos)
@@ -236,7 +248,7 @@ public class MinionVisual : MonoBehaviour
         float tail = Mathf.Max(0f, k - 0.35f);
         bolt.SetPosition(0, Vector3.Lerp(boltFrom, boltTo, tail));
         bolt.SetPosition(1, Vector3.Lerp(boltFrom, boltTo, k));
-        float w = type == MinionType.Siege ? 0.22f : 0.12f;
+        float w = type == MinionType.Siege ? 0.34f : 0.2f;
         bolt.widthMultiplier = w;
         bolt.startColor = new Color(teamColor.r, teamColor.g, teamColor.b, 0.2f);
         bolt.endColor = new Color(1f, 1f, 1f, 1f);

@@ -110,9 +110,37 @@ public class BotBrain : MonoBehaviour
         MoveToward(home.position);
     }
 
+    // Bots walk the NavMesh route (refreshed twice a second) instead of a straight line, so the Architecture
+    // plateau's walls, the lane walls and the jungle walls send them round to the stairs and gaps, not into a corner.
+    readonly UnityEngine.AI.NavMeshPath route = new UnityEngine.AI.NavMeshPath();
+    Vector3[] corners;
+    int corner;
+    float repathAt;
+    Vector3 routeGoal;
+
     void MoveToward(Vector3 p)
     {
-        Vector3 d = p - transform.position; d.y = 0f;
+        if (Time.time >= repathAt || (Flat(p) - Flat(routeGoal)).sqrMagnitude > 4f)
+        {
+            repathAt = Time.time + 0.5f;
+            routeGoal = p;
+            corners = null;
+            if (UnityEngine.AI.NavMesh.SamplePosition(transform.position, out var from, 2.5f, UnityEngine.AI.NavMesh.AllAreas) &&
+                UnityEngine.AI.NavMesh.SamplePosition(p, out var to, 4f, UnityEngine.AI.NavMesh.AllAreas) &&
+                UnityEngine.AI.NavMesh.CalculatePath(from.position, to.position, UnityEngine.AI.NavMesh.AllAreas, route) &&
+                route.status != UnityEngine.AI.NavMeshPathStatus.PathInvalid && route.corners.Length > 1)
+            {
+                corners = route.corners;
+                corner = 1;
+            }
+        }
+        Vector3 aim = p;
+        if (corners != null)
+        {
+            while (corner < corners.Length - 1 && (Flat(corners[corner]) - Flat(transform.position)).sqrMagnitude < 1.2f * 1.2f) corner++;
+            if (corner < corners.Length - 1) aim = corners[corner];   // the last corner is the goal itself
+        }
+        Vector3 d = aim - transform.position; d.y = 0f;
         hero.SetMoveInputLocal(d.sqrMagnitude > 0.25f ? new Vector2(d.x, d.z).normalized : Vector2.zero);
     }
 
