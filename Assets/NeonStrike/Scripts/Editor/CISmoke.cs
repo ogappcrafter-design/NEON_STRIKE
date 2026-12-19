@@ -86,6 +86,11 @@ public static class CISmoke
             int listed = nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Sum(l => l != null ? l.PrefabList.Count : 0);
             Note($"PREFAB LIST: inLists={listed} registered={nm.NetworkConfig.Prefabs.Prefabs.Count} duplicateErrors={dupHash - before} (expect 0)");
         }
+        string[] shared = { "match_victory", "match_defeat", "gen_hurt_m", "gen_hurt_f", "gen_death_m", "gen_death_f",
+                            "gen_attack_melee_f", "gen_beam", "gen_crystal_form", "gen_crystal_shatter", "gen_dash", "gen_tether" };
+        int loaded = shared.Count(Sfx.Has);
+        bool takes = Resources.Load<AudioClip>("Audio/Sfx/gen_hurt_m_v2") != null && Sfx.Clip("gen_hurt_m") != null;
+        Note($"SOUNDS: {loaded}/{shared.Length} shared sounds load, extra takes {(takes ? "found" : "MISSING")} (expect 12/12, found)");
         var mm = UnityEngine.Object.FindObjectOfType<MatchMenu>(true);
         var btn = mm != null ? mm.transform.Find("MenuButton") : null;
         Note($"MENU BUTTON ON MAIN MENU: {(btn == null ? "not built yet" : btn.gameObject.activeInHierarchy ? "VISIBLE" : "hidden")} (expect hidden or not built yet)");

@@ -209,7 +209,7 @@ public class HeroSfx : MonoBehaviour
         string[] names = options.Split('|');
         for (int i = 0; i < names.Length; i++)
         {
-            if (Sfx.Clip(names[i]) == null) continue;
+            if (!Sfx.Has(names[i])) continue;
             float pitch = (IsShared(names[i]) ? kit.pitch : 1f) * pitchJitter;
             Sfx.At(names[i], transform.position, volume, pitch);
             return;
