@@ -517,6 +517,39 @@ public static class CISmoke
         }
     }
 
+    /// <summary>Heroes built from Kayla's own rig (RiggedHero): the clips are there and really move the bones.
+    /// Poses a copy of the model off to the side, so it works whether or not that hero is in this match.</summary>
+    static void RiggedHeroCheck()
+    {
+        foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/NeonStrike/Prefabs" }))
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
+            var player = prefab != null ? prefab.GetComponent<HeroClipAnimator>() : null;
+            if (player == null) continue;
+            var modelSrc = prefab.transform.Find("Model");
+            var copy = UnityEngine.Object.Instantiate(modelSrc.gameObject, new Vector3(0f, -50f, 0f), Quaternion.identity);
+            var anim = copy.GetComponent<Animation>();
+            var smr = copy.GetComponentInChildren<SkinnedMeshRenderer>();
+            int clips = anim != null ? anim.GetClipCount() : 0;
+            string probe = player.casts != null && player.casts.Length > 0 ? player.casts[0] : player.idle;
+            var hand = copy.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name.ToLowerInvariant().StartsWith("hand"));
+            float moved = -1f;
+            var clip = anim != null ? anim.GetClip(probe ?? "") : null;
+            if (clip != null && hand != null)
+            {
+                clip.SampleAnimation(copy, 0f); Vector3 a0 = hand.position;
+                clip.SampleAnimation(copy, clip.length * 0.45f); moved = Vector3.Distance(a0, hand.position);
+            }
+            var missing = new[] { player.idle, player.move, player.spawn, player.death, player.hit }
+                .Concat(player.attacks ?? new string[0]).Concat(player.casts ?? new string[0])
+                .Where(n => !string.IsNullOrEmpty(n) && (anim == null || anim.GetClip(n) == null)).ToArray();
+            Note($"RIGGED HERO {prefab.name}: clips={clips} bones={(smr != null ? smr.bones.Length : 0)} tris={(smr != null && smr.sharedMesh != null ? smr.sharedMesh.triangles.Length / 3 : 0)} " +
+                 $"tex={(smr != null && smr.sharedMaterial != null && smr.sharedMaterial.mainTexture != null ? smr.sharedMaterial.mainTexture.name : "none")} " +
+                 $"handMoved={moved:0.00}m in {probe} (expect > 0.1) missingClips=[{string.Join(",", missing)}] (expect none)");
+            UnityEngine.Object.Destroy(copy);
+        }
+    }
+
     /// <summary>Height of the first solid floor under p (everything that blocks a hero, plaza ramps included).</summary>
     static float FloorAt(Vector3 p) =>
         Physics.Raycast(new Vector3(p.x, 30f, p.z), Vector3.down, out var hit, 60f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : float.NaN;
@@ -536,6 +569,7 @@ public static class CISmoke
         pausedBrains.Clear();
         BoardroomCheck();
         PlazaCheck();
+        RiggedHeroCheck();
         PostureReport();
         if (burnTest != null)
             Note($"FX BURN: {burnTest.heroDisplayName} burning={burnTest.GetComponent<StatusEffectSystem>().isBurning.Value} fireOnScreen={NeonFX.ActiveCount("Burn")} (expect True / 1+)");

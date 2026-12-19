@@ -71,6 +71,11 @@ public static class AutoRigger
         public float height = 0f;        // in-game height in metres; 0 = default
         public string[] names;
         public float[] values;           // x,y,z per name, measured on a 2 m-tall copy of the model
+        // Rigged heroes (RiggedHero): which of the model's own clips plays when
+        public string idle, move, spawn, death, hit;
+        public string[] attacks;         // basic attacks take turns
+        public string[] casts;           // Q, W, E, R
+        public float[] castSeconds;      // how long each cast animation may take on screen (sped up to fit)
     }
 
     /// <summary>

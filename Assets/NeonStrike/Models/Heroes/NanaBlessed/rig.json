@@ -1,5 +1,13 @@
 {
  "tPose": true,
  "limbScale": 0.6,
- "height": 1.8
+ "height": 1.8,
+ "idle": "Levitate_Idle",
+ "move": "Levitate_Idle",
+ "spawn": "Levitate_Entrance",
+ "death": "Hit_Knockback",
+ "hit": "Hit_Chest",
+ "attacks": ["Fighting_Left_Jab", "Fighting_Right_Jab"],
+ "casts": ["Two_Handed_Overhead_Slam", "Pray", "Idle_Shield_Break", "Sword_Regular_C"],
+ "castSeconds": [1.0, 1.6, 1.0, 1.3]
 }
