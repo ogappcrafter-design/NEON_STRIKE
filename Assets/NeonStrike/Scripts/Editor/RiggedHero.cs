@@ -129,9 +129,9 @@ public static class RiggedHero
 
         // ── Size: rig.json height (metres), feet on the controller's floor ──
         float height = hints != null && hints.height > 0f ? hints.height : 1.8f;
-        float k = height / Mathf.Max(0.01f, mb.size.y);
-        modelRoot.localScale = Vector3.one * k;
-        modelRoot.localPosition = new Vector3(0f, -1f - mb.min.y * k, 0f);   // controller: 2 m tall, centred on the hero
+        float fit = height / Mathf.Max(0.01f, mb.size.y);
+        modelRoot.localScale = Vector3.one * fit;
+        modelRoot.localPosition = new Vector3(0f, -1f - mb.min.y * fit, 0f);   // controller: 2 m tall, centred on the hero
 
         // ── Clips ──
         var anim = modelRoot.gameObject.AddComponent<Animation>();
