@@ -77,6 +77,8 @@ public static class CISmoke
     // Creature posture: while alive and in Idle/Attack/Hit/Roar, a creature's body should stay within ~30° of rest
     static readonly List<JungleCamp> respawned = new List<JungleCamp>();
     static readonly Dictionary<string, (float tilt, string clip, float at)> worstTilt = new Dictionary<string, (float, string, float)>();
+    static readonly Dictionary<string, (float ratio, float rest, string clip, float at)> worstShape = new Dictionary<string, (float, float, string, float)>();
+    static int shapeTick;
     static float postureFrom = -1f;
 
     static void SamplePosture(float t)
@@ -88,6 +90,11 @@ public static class CISmoke
             var ca = c.GetComponentInChildren<CreatureAnimator>();
             if (ca == null || !ca.isActiveAndEnabled) continue;
             string clip = ca.CurrentClip;
+            if (clip != "Death" && (shapeTick++ % 4) == 0)   // the drawn shape, spawning included (baking is slow-ish)
+            {
+                float ratio = ca.ShapeRatio();
+                if (!worstShape.TryGetValue(c.monsterName, out var ws) || ratio > ws.ratio) worstShape[c.monsterName] = (ratio, ca.RestShapeRatio, clip, t - postureFrom);
+            }
             if (clip == "Death" || clip == "Spawn") continue;
             float tilt = ca.BodyTilt();
             if (!worstTilt.TryGetValue(c.monsterName, out var w) || tilt > w.tilt) worstTilt[c.monsterName] = (tilt, clip, t - postureFrom);
@@ -100,6 +107,9 @@ public static class CISmoke
         foreach (var kv in worstTilt.OrderBy(k => k.Key)) sb.Append($" [{kv.Key} {kv.Value.tilt:0}° in {kv.Value.clip} at +{kv.Value.at:0.0}s]");
         sb.Append(" respawned: " + string.Join(",", respawned.Select(c => $"{c.monsterName} alive={c.isAlive.Value}")));
         Note(sb.ToString());
+        var sh = new StringBuilder("CREATURE SHAPE (height/length as drawn; worst while alive vs at rest; tipped up onto its tail = about 1 or more):");
+        foreach (var kv in worstShape.OrderBy(k => k.Key)) sh.Append($" [{kv.Key} {kv.Value.ratio:0.00} vs rest {kv.Value.rest:0.00} in {kv.Value.clip} at +{kv.Value.at:0.0}s]");
+        Note(sh.ToString());
     }
 
     /// <summary>On the main menu, before any match: (1) re-run Netcode's prefab registration the way a phone does when

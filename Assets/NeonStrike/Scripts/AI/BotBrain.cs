@@ -112,7 +112,9 @@ public class BotBrain : MonoBehaviour
 
     // Bots walk the NavMesh route (refreshed twice a second) instead of a straight line, so the Architecture
     // plateau's walls, the lane walls and the jungle walls send them round to the stairs and gaps, not into a corner.
-    readonly UnityEngine.AI.NavMeshPath route = new UnityEngine.AI.NavMeshPath();
+    // Made on first use, not in a field initializer: a NavMeshPath built while Unity constructs the component has
+    // no native path behind it, and every CalculatePath then threw (bots stood still instead of walking the lane).
+    UnityEngine.AI.NavMeshPath route;
     Vector3[] corners;
     int corner;
     float repathAt;
@@ -125,6 +127,7 @@ public class BotBrain : MonoBehaviour
             repathAt = Time.time + 0.5f;
             routeGoal = p;
             corners = null;
+            if (route == null) route = new UnityEngine.AI.NavMeshPath();
             if (UnityEngine.AI.NavMesh.SamplePosition(transform.position, out var from, 2.5f, UnityEngine.AI.NavMesh.AllAreas) &&
                 UnityEngine.AI.NavMesh.SamplePosition(p, out var to, 4f, UnityEngine.AI.NavMesh.AllAreas) &&
                 UnityEngine.AI.NavMesh.CalculatePath(from.position, to.position, UnityEngine.AI.NavMesh.AllAreas, route) &&

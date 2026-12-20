@@ -44,7 +44,40 @@ public class CreatureAnimator : MonoBehaviour
         body = bones.FirstOrDefault(t => t.name == "Body") ?? bones.FirstOrDefault(t => t.name == "Hips") ??
                bones.FirstOrDefault(t => t.name == "Pelvis");
         if (body != null) restBodyInModel = Quaternion.Inverse(transform.rotation) * body.rotation;
+        RestShapeRatio = ShapeRatio();
     }
+
+    // ── CI: the drawn shape ──────────────────────────────────────────────────
+    SkinnedMeshRenderer[] skins;
+    Mesh baked;
+    readonly System.Collections.Generic.List<Vector3> bakedVerts = new System.Collections.Generic.List<Vector3>();
+
+    /// <summary>Height over length of the creature as it is drawn right now (skinned vertices, in the creature's
+    /// own space). Taken at rest in Awake, a standing spider is ~0.4; one tipped up onto its tail is ~1 or more.
+    /// This reads the skin, so it sees a tip wherever it comes from (bones, armature, import).</summary>
+    public float ShapeRatio()
+    {
+        if (skins == null) skins = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        if (skins.Length == 0) return 0f;
+        if (baked == null) baked = new Mesh();
+        Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+        foreach (var smr in skins)
+        {
+            if (smr == null || !smr.gameObject.activeInHierarchy || smr.sharedMesh == null) continue;
+            smr.BakeMesh(baked, true);
+            baked.GetVertices(bakedVerts);
+            Transform st = smr.transform;
+            for (int i = 0; i < bakedVerts.Count; i += 3)   // every 3rd vertex is plenty for a box
+            {
+                Vector3 p = transform.InverseTransformPoint(st.position + st.rotation * bakedVerts[i]);
+                min = Vector3.Min(min, p); max = Vector3.Max(max, p);
+            }
+        }
+        if (min.x > max.x) return 0f;
+        Vector3 e = max - min;
+        return e.y / Mathf.Max(0.001f, Mathf.Max(e.x, e.z));
+    }
+    public float RestShapeRatio { get; private set; }
 
     void RestorePose()
     {
@@ -60,7 +93,7 @@ public class CreatureAnimator : MonoBehaviour
     {
         if (body == null) return 0f;
         Quaternion now = Quaternion.Inverse(transform.rotation) * body.rotation;
-        return Vector3.Angle(restBodyInModel * Vector3.up, now * Vector3.up);
+        return Quaternion.Angle(restBodyInModel, now);   // the whole turn: pitch, roll or yaw (bone axes vary per rig)
     }
     public string CurrentClip => current >= 0 ? ((Clip)current).ToString() : "none";
 
