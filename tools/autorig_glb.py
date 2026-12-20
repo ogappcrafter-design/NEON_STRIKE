@@ -1,182 +1,220 @@
-# AutoRigger (Editor/AutoRigger.cs) as a standalone tool: static T-pose OBJ+JPG -> rigged, animated GLB.
-# Same joint guesses and skin weights as the game's rig, exported as a normal glTF skin with
-# humanoid bone names (Hips, Spine, Spine2, Neck, Head, Left/RightArm, ForeArm, Hand, UpLeg, Leg, Foot)
-# and three clips: TPose, Idle, Walk.  python3 tools/autorig_glb.py model.obj texture.jpg height_m out.glb
+# Hero OBJ + texture -> auto-rigged, animated GLB (same joint guesses and weights as Editor/AutoRigger.cs).
+# python3 tools/autorig_glb.py model.obj texture.jpg out.glb [heightMetres]
+# Bones use Mixamo-style names so Unity's Humanoid mapper, Blender and Mixamo recognise them. The model faces +Z
+# (glTF), so the character's right side is -X. Clips: Idle, Walk, Run, Attack, Cast.
 import sys, json, struct, numpy as np
 from scipy.spatial.transform import Rotation as R
-obj, tex, height, out = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4]
-V, VT, VN, F = [], [], [], []
+obj, tex, out = sys.argv[1], sys.argv[2], sys.argv[3]
+HEIGHT = float(sys.argv[4]) if len(sys.argv) > 4 else 1.7
+
+# ── load OBJ (split by position/uv/normal) ──
+V, VT, VN, Fc = [], [], [], []
 for line in open(obj):
-    if line.startswith('v '): V.append([float(x) for x in line.split()[1:4]])
-    elif line.startswith('vt '): VT.append([float(x) for x in line.split()[1:3]])
-    elif line.startswith('vn '): VN.append([float(x) for x in line.split()[1:4]])
-    elif line.startswith('f '): F.append([[int(i) for i in t.split('/')] for t in line.split()[1:4]])
-V, VT, VN, F = np.array(V), np.array(VT), np.array(VN), np.array(F) - 1
-# one vertex per (position, uv) corner
-keys = F[:, :, :2].reshape(-1, 2)
+    t = line.split()
+    if not t: continue
+    if t[0] == 'v': V.append([float(x) for x in t[1:4]])
+    elif t[0] == 'vt': VT.append([float(x) for x in t[1:3]])
+    elif t[0] == 'vn': VN.append([float(x) for x in t[1:4]])
+    elif t[0] == 'f':
+        c = [[int(i) if i else 0 for i in (p.split('/') + ['', ''])[:3]] for p in t[1:]]
+        for k in range(1, len(c) - 1): Fc.append([c[0], c[k], c[k + 1]])
+V, VT, VN = np.array(V), np.array(VT), np.array(VN) if VN else None
+Fc = np.array(Fc) - 1
+keys = Fc.reshape(-1, 3)
 uniq, inv = np.unique(keys, axis=0, return_inverse=True)
 pos = V[uniq[:, 0]]; uv = VT[uniq[:, 1]].copy(); uv[:, 1] = 1 - uv[:, 1]
-nrm = VN[uniq[:, 0]] if len(VN) == len(V) else np.zeros_like(pos)
+nrm = VN[uniq[:, 2]] if VN is not None and len(VN) else None
 idx = inv.reshape(-1).astype(np.uint32)
 
-# ── Normalize: feet on the floor, centred, 2 m tall (the rig maths is in these units), facing +Z ──
-H = 2.0
-lo, hi = pos.min(0), pos.max(0)
-s = H / (hi[1] - lo[1])
-v = (pos - np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])) * s
-foot = v[v[:, 1] < 0.04 * H, 2]; shin = v[(v[:, 1] > 0.12 * H) & (v[:, 1] < 0.22 * H) & (np.abs(v[:, 0]) < 0.25 * H), 2]
-if len(foot) and len(shin) and foot.mean() < shin.mean():      # toes behind the shins: it faces -Z, turn it round
-    v[:, [0, 2]] *= -1; nrm[:, [0, 2]] *= -1
-pct = lambda a, p: np.sort(a)[int(np.clip(round(p * (len(a) - 1)), 0, len(a) - 1))]
-
-band = v[(v[:, 1] > 0.55 * H) & (v[:, 1] < 0.65 * H)]
-torsoHalf = pct(np.abs(band[:, 0]), 0.95)
-zc = np.median(v[(v[:, 1] > 0.55 * H) & (v[:, 1] < 0.75 * H), 2])
-torsoA = 1e9
+# ── normalise: feet on the floor, centred, 2 m tall (AutoRigger's working size) ──
+TH = 2.0
+mn, mx = pos.min(0), pos.max(0)
+s = TH / (mx[1] - mn[1])
+p = (pos - np.array([(mn[0] + mx[0]) / 2, mn[1], (mn[2] + mx[2]) / 2])) * s
+# toes in front of the shins = facing +Z
+foot = p[p[:, 1] < 0.04 * TH]; shin = p[(p[:, 1] > 0.12 * TH) & (p[:, 1] < 0.22 * TH) & (np.abs(p[:, 0]) < 0.25 * TH)]
+if len(foot) and len(shin) and foot[:, 2].mean() < shin[:, 2].mean():
+    p[:, 0] *= -1; p[:, 2] *= -1
+    if nrm is not None: nrm = nrm * np.array([-1, 1, -1])   # a 180° turn, not a mirror: winding stays as it is
+H = TH
+def pct(a, q): return float(np.percentile(a, q * 100)) if len(a) else 0.0
+torsoHalf = pct(np.abs(p[(p[:, 1] > 0.55 * H) & (p[:, 1] < 0.65 * H), 0]), 0.95)
+zc = pct(p[(p[:, 1] > 0.55 * H) & (p[:, 1] < 0.75 * H), 2], 0.5)
+torsoA = np.inf
 for a0 in (0.56, 0.60, 0.64, 0.68):
-    m = (v[:, 1] > a0 * H) & (v[:, 1] < (a0 + 0.04) * H) & (np.abs(v[:, 2] - zc) < 0.15 * H)
-    if m.sum() > 10: torsoA = min(torsoA, pct(np.abs(v[m, 0]), 0.6))
-torsoA = torsoHalf if torsoA == 1e9 else torsoA * 1.25
-arm = v[(np.abs(v[:, 0]) > torsoA * 2.6) & (v[:, 1] > 0.62 * H) & (v[:, 1] < 0.90 * H)]
-assert len(arm) > 60, 'not a T-pose'
-armY, armZ = np.median(arm[:, 1]), np.median(arm[:, 2])
-armXs = np.abs(v[(np.abs(v[:, 0]) > torsoA * 1.6) & (np.abs(v[:, 1] - armY) < 0.08 * H), 0])
-handTip = pct(armXs, 0.995); shoulderX = torsoA * 0.95
-def legx(a, b, side):
-    xs = v[(v[:, 1] > a * H) & (v[:, 1] < b * H) & (np.sign(v[:, 0]) == side), 0]
-    return np.median(xs) if len(xs) else side * 0.1 * H
-J = {'Hips': [0, 0.52 * H, 0], 'Spine': [0, 0.62 * H, 0], 'Spine2': [0, 0.72 * H, 0],
-     'Neck': [0, armY + 0.05 * H, 0], 'Head': [0, armY + 0.12 * H, 0]}
-J['HeadTop'] = [0, armY + 0.27 * H, 0]
-# Facing +Z, the character's right hand is on -X
-for side, sx in (('Right', -1), ('Left', 1)):
-    J[side + 'Arm'] = [sx * shoulderX, armY, armZ]
-    J[side + 'ForeArm'] = [sx * (shoulderX + (handTip - shoulderX) * 0.45), armY, armZ]
-    J[side + 'Hand'] = [sx * (shoulderX + (handTip - shoulderX) * 0.82), armY, armZ]
-    J[side + 'HandTip'] = [sx * handTip, armY, armZ]
-    J[side + 'UpLeg'] = [legx(0.40, 0.46, sx), 0.48 * H, 0]
-    J[side + 'Leg'] = [legx(0.24, 0.30, sx), 0.27 * H, 0]
-    J[side + 'Foot'] = [legx(0.04, 0.08, sx), 0.06 * H, 0]
-    J[side + 'Toe'] = list(np.array(J[side + 'Foot']) + [0, -0.025 * H, 0.08 * H])
-J = {k: np.array(x, float) for k, x in J.items()}
-BONES = ['Hips', 'Spine', 'Spine2', 'Neck', 'Head', 'RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand',
-         'RightUpLeg', 'RightLeg', 'RightFoot', 'LeftUpLeg', 'LeftLeg', 'LeftFoot']
-PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15]
-segs = [(J['Hips'], J['Spine'], 0, 0, 0), (J['Spine'], J['Spine2'], 1, 0, 0), (J['Spine2'], J['Neck'], 2, 0, 0),
-        (J['Neck'], J['Head'], 3, 0, 0), (J['Head'], J['HeadTop'], 4, 0, 0)]
-for side, sx, b0, l0 in (('Right', -1, 5, 11), ('Left', 1, 8, 14)):
-    segs += [(J['Spine2'], J[side + 'Arm'], 2, sx, 1), (J[side + 'Arm'], J[side + 'ForeArm'], b0, sx, 2),
-             (J[side + 'ForeArm'], J[side + 'Hand'], b0 + 1, sx, 2), (J[side + 'Hand'], J[side + 'HandTip'], b0 + 2, sx, 2),
-             (J[side + 'UpLeg'], J[side + 'Leg'], l0, sx, 3), (J[side + 'Leg'], J[side + 'Foot'], l0 + 1, sx, 3),
-             (J[side + 'Foot'], J[side + 'Toe'], l0 + 2, sx, 3)]
-# ── Skin weights: distance to bone segments, gated so limbs don't bleed (as in the game) ──
-vSide = np.where(v[:, 0] > 0.02, 1, np.where(v[:, 0] < -0.02, -1, 0))
-score = np.zeros((len(v), len(BONES)))
-for a, b, bone, side, kind in segs:
-    ok = np.ones(len(v), bool)
-    if side: ok &= ~((vSide != 0) & (vSide != side))
-    if kind == 2: ok &= (np.abs(v[:, 2] - a[2]) <= 0.10 * H) | (np.abs(v[:, 0]) >= torsoA * 1.6)   # hair behind the arms stays on the body; out past the shoulders it's all arm
-    if kind == 0 and bone >= 3: ok &= np.abs(v[:, 0]) <= torsoA * 1.2
-    if kind == 3: ok &= v[:, 1] <= J['Hips'][1]
-    ab = b - a; t = np.clip(((v - a) @ ab) / max(ab @ ab, 1e-9), 0, 1)
-    d = np.linalg.norm(v - (a + t[:, None] * ab), axis=1) + 0.01
-    w = np.where(ok, 1 / d ** 4, 0)
-    score[:, bone] = np.maximum(score[:, bone], w)
+    band = p[(p[:, 1] > a0 * H) & (p[:, 1] < (a0 + 0.04) * H) & (np.abs(p[:, 2] - zc) < 0.15 * H)]
+    if len(band) > 10: torsoA = min(torsoA, pct(np.abs(band[:, 0]), 0.6))
+torsoA = torsoHalf if torsoA == np.inf else torsoA * 1.25
+arms = p[(np.abs(p[:, 0]) > torsoA * 2.6) & (p[:, 1] > 0.62 * H) & (p[:, 1] < 0.90 * H)]
+tpose = len(arms) > 60
+armY = pct(arms[:, 1], 0.5) if tpose else 0.80 * H
+armZ = pct(arms[:, 2], 0.5) if len(arms) else zc
+ax = np.abs(p[(np.abs(p[:, 0]) > torsoA * 1.6) & (np.abs(p[:, 1] - armY) < 0.08 * H), 0])
+handTip = pct(ax, 0.995) if len(ax) else torsoA * 3
+shX = torsoA * 0.95
+def legx(lo, hi, side):
+    xs = p[(p[:, 1] > lo * H) & (p[:, 1] < hi * H) & (np.sign(p[:, 0]) == side), 0]
+    return pct(xs, 0.5) if len(xs) else side * 0.1 * H
+J = {'Hips': [0, .52 * H, 0], 'Spine': [0, .62 * H, 0], 'Spine2': [0, .72 * H, 0], 'Neck': [0, armY + .05 * H, 0], 'Head': [0, armY + .12 * H, 0]}
+J['HeadTop_End'] = [0, J['Head'][1] + .15 * H, 0]
+for side, sg in (('Left', 1), ('Right', -1)):   # facing +Z: the character's left is +X
+    J[side + 'Arm'] = [sg * shX, armY, armZ]
+    J[side + 'ForeArm'] = [sg * (shX + (handTip - shX) * .45), armY, armZ]
+    J[side + 'Hand'] = [sg * (shX + (handTip - shX) * .82), armY, armZ]
+    J[side + 'HandTip_End'] = [sg * handTip, armY, armZ]
+    J[side + 'UpLeg'] = [legx(.40, .46, sg), .48 * H, 0]
+    J[side + 'Leg'] = [legx(.24, .30, sg), .27 * H, 0]
+    J[side + 'Foot'] = [legx(.04, .08, sg), .06 * H, 0]
+    J[side + 'ToeBase'] = [J[side + 'Foot'][0], .06 * H - .025 * H, .08 * H]
+J = {k: np.array(v, float) for k, v in J.items()}
+print(f'tpose={tpose} armY={armY:.2f} handTip={handTip:.2f} torsoA={torsoA:.2f}')
+
+BONES = ['Hips', 'Spine', 'Spine2', 'Neck', 'Head', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand',
+         'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot',
+         'HeadTop_End', 'LeftHandTip_End', 'RightHandTip_End', 'LeftToeBase', 'RightToeBase']
+PARENT = {'Spine': 'Hips', 'Spine2': 'Spine', 'Neck': 'Spine2', 'Head': 'Neck', 'HeadTop_End': 'Head',
+          'LeftArm': 'Spine2', 'LeftForeArm': 'LeftArm', 'LeftHand': 'LeftForeArm', 'LeftHandTip_End': 'LeftHand',
+          'RightArm': 'Spine2', 'RightForeArm': 'RightArm', 'RightHand': 'RightForeArm', 'RightHandTip_End': 'RightHand',
+          'LeftUpLeg': 'Hips', 'LeftLeg': 'LeftUpLeg', 'LeftFoot': 'LeftLeg', 'LeftToeBase': 'LeftFoot',
+          'RightUpLeg': 'Hips', 'RightLeg': 'RightUpLeg', 'RightFoot': 'RightLeg', 'RightToeBase': 'RightFoot'}
+BI = {b: i for i, b in enumerate(BONES)}
+
+# ── weights: distance to bone segments, gated like AutoRigger ──
+segs = [('Hips', 'Spine', 'Hips', 0, 0), ('Spine', 'Spine2', 'Spine', 0, 0), ('Spine2', 'Neck', 'Spine2', 0, 0),
+        ('Neck', 'Head', 'Neck', 0, 0), ('Head', 'HeadTop_End', 'Head', 0, 0)]
+for side, sg in (('Left', 1), ('Right', -1)):
+    segs += [('Spine2', side + 'Arm', 'Spine2', sg, 1), (side + 'Arm', side + 'ForeArm', side + 'Arm', sg, 2),
+             (side + 'ForeArm', side + 'Hand', side + 'ForeArm', sg, 2), (side + 'Hand', side + 'HandTip_End', side + 'Hand', sg, 2),
+             (side + 'UpLeg', side + 'Leg', side + 'UpLeg', sg, 3), (side + 'Leg', side + 'Foot', side + 'Leg', sg, 3),
+             (side + 'Foot', side + 'ToeBase', side + 'Foot', sg, 3)]
+def segdist(P, a, b):
+    ab = b - a; t = np.clip(((P - a) @ ab) / max(ab @ ab, 1e-9), 0, 1)
+    return np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
+score = np.zeros((len(p), len(BONES)))
+vside = np.where(p[:, 0] > 0.02, 1, np.where(p[:, 0] < -0.02, -1, 0))
+for a, b, bone, sg, kind in segs:
+    ok = np.ones(len(p), bool)
+    if sg: ok &= ~((vside != 0) & (vside != sg))
+    if kind == 2: ok &= ~((np.abs(p[:, 2] - J[a][2]) > 0.10 * H) & (np.abs(p[:, 0]) < torsoA * 1.6)) if tpose else ok
+    if kind == 2 and tpose: ok &= np.abs(p[:, 0]) >= torsoA * 0.9
+    if kind == 0 and BI[bone] >= 3: ok &= np.abs(p[:, 0]) <= torsoA * 1.2
+    if kind == 3: ok &= p[:, 1] <= J['Hips'][1]
+    w = 1 / (segdist(p, J[a], J[b]) + 0.01) ** 4
+    score[:, BI[bone]] = np.maximum(score[:, BI[bone]], np.where(ok, w, 0))
 top = np.argsort(-score, axis=1)[:, :4]
-tw = np.take_along_axis(score, top, 1); tw[tw < 0] = 0
-sw = tw.sum(1, keepdims=True); none = sw[:, 0] <= 0
-tw = np.where(none[:, None], np.array([1, 0, 0, 0]), tw / np.where(sw > 0, sw, 1))
-top = np.where(none[:, None], 0, top)
+tw = np.take_along_axis(score, top, 1)
+tw = tw / np.maximum(tw.sum(1, keepdims=True), 1e-12)
+none = score.max(1) == 0
+top[none] = [0, 0, 0, 0]; tw[none] = [1, 0, 0, 0]
 
-# ── To metres ──
-k = height / H
-vm = (v * k).astype(np.float32); Jm = {n: J[n] * k for n in J}
-local = [Jm[BONES[i]] - (Jm[BONES[PARENT[i]]] if PARENT[i] >= 0 else 0) for i in range(len(BONES))]
+# ── final scale ──
+k = HEIGHT / TH
+p *= k
+for n in J: J[n] = J[n] * k
+if nrm is None:
+    nrm = np.zeros_like(p); F3 = idx.reshape(-1, 3)
+    fn = np.cross(p[F3[:, 1]] - p[F3[:, 0]], p[F3[:, 2]] - p[F3[:, 0]])
+    for c in range(3): np.add.at(nrm, F3[:, c], fn)
+nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
 
-# ── Clips (local rotations on identity-rest bones; Hips also moves) ──
-def q(axis, deg): return R.from_euler(axis, deg, degrees=True)
-down = 72
-def pose(t, walk):
-    """Rotation per bone (scipy Rotation) and hips offset, at time t (s)."""
-    rot = [R.identity()] * len(BONES); hip = np.zeros(3)
-    if walk is None: return rot, hip
-    w = 2 * np.pi * t / walk if walk > 0 else 2 * np.pi * t / 3.0
-    if walk > 0:
-        sw = np.sin(w)
-        rot[11] = q('x', -28 * sw); rot[14] = q('x', 28 * sw)                       # thighs swing (forward = -x rot)
-        rot[12] = q('x', 30 * max(0, np.sin(w + 1.3))); rot[15] = q('x', 30 * max(0, np.sin(w + 1.3 + np.pi)))  # knees
-        rot[13] = q('x', -10 * sw); rot[16] = q('x', 10 * sw)
-        rot[5] = q('x', 22 * sw) * q('z', down); rot[8] = q('x', -22 * sw) * q('z', -down)
-        rot[6] = q('x', -12); rot[9] = q('x', -12)
-        rot[1] = q('y', 6 * sw); rot[2] = q('x', 4)
-        hip = np.array([0, -0.03 * k * H / 2 + 0.03 * k * H / 2 * abs(np.cos(w)), 0])
-    else:   # idle: arms down, breathing, slight sway
-        b = np.sin(w)
-        rot[5] = q('z', down + 3 * b); rot[8] = q('z', -down - 3 * b)
-        rot[6] = q('x', -10); rot[9] = q('x', -10)
-        rot[2] = q('x', 2 * b); rot[4] = q('x', -2 * b)
-        rot[1] = q('z', 1.5 * np.sin(w / 2))
-        hip = np.array([0, 0.006 * b, 0])
-    return rot, hip
-clips = {'TPose': (None, 1.0), 'Idle': (-1, 3.0), 'Walk': (0.9, 0.9)}
+# ── animations (local rotations per bone; rest pose = T-pose, identity rotations) ──
+FPS = 30
+def q(axis, deg): return R.from_rotvec(np.radians(deg) * np.array(axis, float))
+def arms_down(lower, swingL=0, swingR=0, elbow=0, side_out=0):
+    return {'LeftArm': q([1, 0, 0], swingL) * q([0, 0, 1], -lower + side_out), 'RightArm': q([1, 0, 0], swingR) * q([0, 0, 1], lower - side_out),
+            'LeftForeArm': q([0, 1, 0], -elbow), 'RightForeArm': q([0, 1, 0], elbow)}
+def clip_idle(t):
+    b = np.sin(2 * np.pi * t / 2.4)
+    r = arms_down(72 + 2 * b, elbow=12)
+    r['Spine2'] = q([1, 0, 0], 1.5 * b); r['Head'] = q([1, 0, 0], -1.0 * b)
+    return r, np.array([0, 0.008 * b, 0])
+def clip_walk(t, period=1.0, amp=28, run=False):
+    ph = 2 * np.pi * t / period; s1 = np.sin(ph)
+    r = arms_down(70 if not run else 62, swingL=amp * 0.8 * s1, swingR=-amp * 0.8 * s1, elbow=18 if not run else 70)
+    r['LeftUpLeg'] = q([1, 0, 0], -amp * s1); r['RightUpLeg'] = q([1, 0, 0], amp * s1)
+    r['LeftLeg'] = q([1, 0, 0], (1.6 if run else 1.1) * amp * max(0, np.sin(ph + 0.6)))
+    r['RightLeg'] = q([1, 0, 0], (1.6 if run else 1.1) * amp * max(0, np.sin(ph + np.pi + 0.6)))
+    r['Spine'] = q([0, 1, 0], 4 * s1) * q([1, 0, 0], 10 if run else 3)
+    return r, np.array([0, 0.025 * abs(np.cos(ph)) * (1.6 if run else 1), 0])
+def clip_attack(t, dur=0.7):
+    u = min(t / dur, 1); wind = np.sin(np.pi * min(u / 0.4, 1)) if u < 0.4 else 0
+    hit = np.sin(np.pi * max(0, (u - 0.35) / 0.65))
+    r = arms_down(70, elbow=15)
+    r['RightArm'] = q([0, 1, 0], -60 * wind + 75 * hit) * q([0, 0, 1], 70 - 60 * hit)
+    r['RightForeArm'] = q([0, 1, 0], 70 * wind - 10 * hit)
+    r['Spine2'] = q([0, 1, 0], 25 * wind - 30 * hit)
+    return r, np.zeros(3)
+def clip_cast(t, dur=1.0):
+    u = min(t / dur, 1); up = np.sin(np.pi * u)
+    r = arms_down(70 - 100 * up, elbow=20 * (1 - up))
+    r['Spine2'] = q([1, 0, 0], -8 * up); r['Head'] = q([1, 0, 0], -10 * up)
+    return r, np.array([0, 0.05 * up, 0])
+CLIPS = [('Idle', 2.4, clip_idle), ('Walk', 1.0, lambda t: clip_walk(t)), ('Run', 0.66, lambda t: clip_walk(t, 0.66, 38, True)),
+         ('Attack', 0.7, clip_attack), ('Cast', 1.0, clip_cast)]
 
-# ── GLB ──
-BIN = bytearray(); bvs = []; accs = []
-def add(arr, ctype, typ, target=None, mm=False):
+# ── write GLB ──
+BIN = bytearray(); gl = {'asset': {'version': '2.0', 'generator': 'NeonStrike autorig_glb.py'}, 'scene': 0, 'scenes': [{'nodes': [0]}],
+                         'nodes': [], 'meshes': [], 'skins': [], 'accessors': [], 'bufferViews': [], 'buffers': [], 'animations': [],
+                         'materials': [], 'textures': [], 'images': [], 'samplers': [{'magFilter': 9729, 'minFilter': 9987}]}
+def view(data, target=None):
     while len(BIN) % 4: BIN.append(0)
-    o = len(BIN); BIN.extend(arr.tobytes())
-    bvs.append({'buffer': 0, 'byteOffset': o, 'byteLength': arr.nbytes, **({'target': target} if target else {})})
-    a = {'bufferView': len(bvs) - 1, 'componentType': ctype, 'count': int(arr.shape[0]),
-         'type': {1: 'SCALAR', 2: 'VEC2', 3: 'VEC3', 4: 'VEC4', 16: 'MAT4'}[arr.shape[1] if arr.ndim > 1 else 1]}
-    if mm: a['min'] = arr.min(0).tolist(); a['max'] = arr.max(0).tolist()
-    accs.append(a); return len(accs) - 1
-nn = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-8)
-attrs = {'POSITION': add(vm, 5126, 'VEC3', 34962, True), 'NORMAL': add(nn.astype(np.float32), 5126, 'VEC3', 34962),
-         'TEXCOORD_0': add(uv.astype(np.float32), 5126, 'VEC2', 34962),
-         'JOINTS_0': add(top.astype(np.uint16), 5123, 'VEC4', 34962), 'WEIGHTS_0': add(tw.astype(np.float32), 5126, 'VEC4', 34962)}
-ind = add(idx.reshape(-1, 1), 5125, 'SCALAR', 34963)
-ibm = np.stack([np.eye(4) for _ in BONES]).astype(np.float32)
-for i, n in enumerate(BONES): ibm[i, :3, 3] = -Jm[n]
-ibm_acc = add(ibm.transpose(0, 2, 1).reshape(-1, 16).astype(np.float32), 5126, 'MAT4')
+    o = len(BIN); BIN.extend(data)
+    gl['bufferViews'].append({'buffer': 0, 'byteOffset': o, 'byteLength': len(data), **({'target': target} if target else {})})
+    return len(gl['bufferViews']) - 1
+def accessor(arr, ctype, typ, target=None, mm=False, norm=False):
+    a = {'bufferView': view(arr.tobytes(), target), 'componentType': ctype, 'count': int(len(arr)), 'type': typ}
+    if norm: a['normalized'] = True
+    if mm: a['min'] = np.asarray(arr).reshape(len(arr), -1).min(0).tolist(); a['max'] = np.asarray(arr).reshape(len(arr), -1).max(0).tolist()
+    gl['accessors'].append(a); return len(gl['accessors']) - 1
+# nodes: 0 = scene root "Nine", 1 = mesh, 2.. = bones
+gl['nodes'].append({'name': 'Nine', 'children': [1, 2]})
+gl['nodes'].append({'name': 'NineMesh', 'mesh': 0, 'skin': 0})
+node_of = {}
+for i, b in enumerate(BONES): node_of[b] = 2 + i
+for b in BONES:
+    par = PARENT.get(b)
+    t = J[b] - (J[par] if par else 0)
+    gl['nodes'].append({'name': b, 'translation': [float(x) for x in t]})
+for b in BONES:
+    kids = [node_of[c] for c, pr in PARENT.items() if pr == b]
+    if kids: gl['nodes'][node_of[b]]['children'] = kids
+ibm = np.zeros((len(BONES), 16), np.float32)
+for i, b in enumerate(BONES):
+    M = np.eye(4); M[:3, 3] = -J[b]; ibm[i] = M.T.reshape(-1)
+gl['skins'].append({'joints': [node_of[b] for b in BONES], 'skeleton': node_of['Hips'], 'inverseBindMatrices': accessor(ibm, 5126, 'MAT4')})
 img = open(tex, 'rb').read()
-while len(BIN) % 4: BIN.append(0)
-bvs.append({'buffer': 0, 'byteOffset': len(BIN), 'byteLength': len(img)}); BIN.extend(img); img_bv = len(bvs) - 1
-nodes = [{'name': 'Nine', 'children': [1, 2]}, {'name': 'Body', 'mesh': 0, 'skin': 0}]
-for i, n in enumerate(BONES):
-    nodes.append({'name': n, 'translation': [float(x) for x in local[i]]})
-for i in range(len(BONES)):
-    kids = [2 + c for c in range(len(BONES)) if PARENT[c] == i]
-    if kids: nodes[2 + i]['children'] = kids
-nodes[0]['children'] = [1, 2]
-anims = []
-for name, (walk, dur) in clips.items():
-    T = np.linspace(0, dur, int(dur * 30) + 1).astype(np.float32)
-    tin = add(T.reshape(-1, 1), 5126, 'SCALAR'); accs[tin]['min'] = [float(T[0])]; accs[tin]['max'] = [float(T[-1])]
-    samplers, channels = [], []
-    poses = [pose(t, walk) for t in T]
-    for i in range(len(BONES)):
-        qs = np.array([p[0][i].as_quat() for p in poses], np.float32)
-        for j in range(1, len(qs)):
-            if np.dot(qs[j], qs[j - 1]) < 0: qs[j] = -qs[j]
-        samplers.append({'input': tin, 'output': add(qs, 5126, 'VEC4'), 'interpolation': 'LINEAR'})
-        channels.append({'sampler': len(samplers) - 1, 'target': {'node': 2 + i, 'path': 'rotation'}})
-    hp = np.array([local[0] + p[1] for p in poses], np.float32)
-    samplers.append({'input': tin, 'output': add(hp, 5126, 'VEC3'), 'interpolation': 'LINEAR'})
-    channels.append({'sampler': len(samplers) - 1, 'target': {'node': 2, 'path': 'translation'}})
-    anims.append({'name': name, 'samplers': samplers, 'channels': channels})
-G = {'asset': {'version': '2.0', 'generator': 'Neon Strike autorig_glb.py'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': nodes,
-     'meshes': [{'name': 'Body', 'primitives': [{'attributes': attrs, 'indices': ind, 'material': 0}]}],
-     'skins': [{'name': 'Rig', 'joints': list(range(2, 2 + len(BONES))), 'skeleton': 2, 'inverseBindMatrices': ibm_acc}],
-     'materials': [{'name': 'Nine', 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0.0, 'roughnessFactor': 0.8}}],
-     'textures': [{'source': 0, 'sampler': 0}], 'samplers': [{'magFilter': 9729, 'minFilter': 9987}],
-     'images': [{'bufferView': img_bv, 'mimeType': 'image/jpeg'}],
-     'animations': anims, 'accessors': accs, 'bufferViews': bvs, 'buffers': [{'byteLength': len(BIN)}]}
-js = json.dumps(G, separators=(',', ':')).encode()
+gl['images'].append({'bufferView': view(img), 'mimeType': 'image/jpeg', 'name': 'NineTexture'})
+gl['textures'].append({'source': 0, 'sampler': 0})
+gl['materials'].append({'name': 'Nine', 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0.0, 'roughnessFactor': 0.8}})
+attrs = {'POSITION': accessor(p.astype(np.float32), 5126, 'VEC3', 34962, mm=True), 'NORMAL': accessor(nrm.astype(np.float32), 5126, 'VEC3', 34962),
+         'TEXCOORD_0': accessor(uv.astype(np.float32), 5126, 'VEC2', 34962),
+         'JOINTS_0': accessor(top.astype(np.uint8), 5121, 'VEC4', 34962), 'WEIGHTS_0': accessor(tw.astype(np.float32), 5126, 'VEC4', 34962)}
+gl['meshes'].append({'name': 'Nine', 'primitives': [{'attributes': attrs, 'indices': accessor(idx, 5125, 'SCALAR', 34963), 'material': 0}]})
+for name, dur, fn in CLIPS:
+    n = int(round(dur * FPS)) + 1; ts = np.linspace(0, dur, n).astype(np.float32)
+    frames = [fn(t) for t in ts]
+    tacc = accessor(ts, 5126, 'SCALAR', mm=True)
+    chans, samps = [], []
+    for b in BONES:
+        rots = []
+        for r, _ in frames:
+            rots.append((r[b] if b in r else R.identity()).as_quat())
+        rots = np.array(rots, np.float32)
+        for i in range(1, len(rots)):
+            if np.dot(rots[i], rots[i - 1]) < 0: rots[i] = -rots[i]
+        if np.allclose(rots, [0, 0, 0, 1], atol=1e-6) and b != 'Hips': continue
+        samps.append({'input': tacc, 'output': accessor(rots, 5126, 'VEC4'), 'interpolation': 'LINEAR'})
+        chans.append({'sampler': len(samps) - 1, 'target': {'node': node_of[b], 'path': 'rotation'}})
+    hip = np.array([J['Hips'] + off for _, off in frames], np.float32)
+    samps.append({'input': tacc, 'output': accessor(hip, 5126, 'VEC3'), 'interpolation': 'LINEAR'})
+    chans.append({'sampler': len(samps) - 1, 'target': {'node': node_of['Hips'], 'path': 'translation'}})
+    gl['animations'].append({'name': name, 'channels': chans, 'samplers': samps})
+gl['buffers'].append({'byteLength': len(BIN)})
+js = json.dumps(gl, separators=(',', ':')).encode()
 while len(js) % 4: js += b' '
 while len(BIN) % 4: BIN.append(0)
 with open(out, 'wb') as f:
     f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(BIN)))
     f.write(struct.pack('<II', len(js), 0x4E4F534A)); f.write(js)
     f.write(struct.pack('<II', len(BIN), 0x004E4942)); f.write(BIN)
-print('rigged', len(vm), 'verts', len(idx) // 3, 'tris', len(BONES), 'bones, clips', list(clips), '->', out)
-print('joints (m):', {n: np.round(Jm[n], 3).tolist() for n in ('Hips', 'Head', 'RightHand', 'LeftHand', 'RightFoot')})
+print('wrote', out, f'{len(p)} verts {len(idx)//3} tris {len(BONES)} bones {len(CLIPS)} clips, {(12+8+len(js)+8+len(BIN))/1e6:.1f} MB')
