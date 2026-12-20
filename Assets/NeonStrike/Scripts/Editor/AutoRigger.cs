@@ -271,7 +271,9 @@ public static class AutoRigger
                 if (sg.side != 0 && vSide != 0 && sg.side != vSide) continue;
                 if (sg.kind == 2 && hints == null && Mathf.Abs(p.x) < torsoA * 0.9f) continue;
                 if (sg.kind == 2 && !tPose && (p.y > 0.84f * H || p.z < -0.10f * H)) continue;   // wings / capes stay on the torso
-                if (sg.kind == 2 && tPose && Mathf.Abs(p.z - sg.a.z) > 0.10f * H) continue;      // long hair behind the arms stays on the body
+                // Long hair behind the arms stays on the body, but out past the shoulders everything is arm: thick
+                // sleeves and charms (Nine's dice) used to fall onto the chest and streak out when the arms came down.
+                if (sg.kind == 2 && tPose && Mathf.Abs(p.z - sg.a.z) > 0.10f * H && Mathf.Abs(p.x) < torsoA * 1.6f) continue;
                 if (sg.kind == 0 && sg.bone >= 3 && Mathf.Abs(p.x) > torsoA * 1.2f) continue;          // head doesn't drag wings
                 if (sg.kind == 3 && p.y > J["Hips"].y) continue;
                 float d = SegDist(p, sg.a, sg.b) + 0.01f;
