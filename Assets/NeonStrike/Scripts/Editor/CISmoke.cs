@@ -291,7 +291,10 @@ public static class CISmoke
                 // -nographics: nothing is ever on screen, so culled animators never pose their bones and the
                 // posture read 0° for everything (Dec 19 run). Make them animate so the check sees real poses.
                 foreach (var cc in camps)
+                {
                     foreach (var an in cc.GetComponentsInChildren<Animator>(true)) an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                    foreach (var an in cc.GetComponentsInChildren<Animation>(true)) an.cullingType = AnimationCullingType.AlwaysAnimate;
+                }
                 phase = 5;
             }
             else if (phase == 5 && t > lockAt + 16f)
@@ -600,37 +603,22 @@ public static class CISmoke
             var body = bones.FirstOrDefault(t => t.name == "Body") ?? bones.FirstOrDefault(t => t.name == "Hips") ?? bones.FirstOrDefault(t => t.name == "Pelvis");
             if (body == null) { UnityEngine.Object.Destroy(copy); continue; }
             Quaternion rest = Quaternion.Inverse(copy.transform.rotation) * body.rotation;
-            // Posed the way the game poses them (Animator + playable, Generic avatar, the clip's root settings),
-            // not with SampleAnimation, which writes the curves straight onto the bones and hid the bug.
-            var an = copy.GetComponent<Animator>() ?? copy.AddComponent<Animator>();
-            if (an.avatar == null) an.avatar = AssetDatabase.LoadAllAssetsAtPath($"Assets/NeonStrike/Models/Creatures/{creature}/{creature}.fbx").OfType<Avatar>().FirstOrDefault();
-            an.runtimeAnimatorController = null; an.applyRootMotion = false; an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            var restPts = bones.Select(b => copy.transform.InverseTransformPoint(b.position)).ToArray();
+            float moved = 0f;
+            // Creatures play legacy clips now (CreatureAnimator), and SampleAnimation is exactly how those pose
             float Tilt(AnimationClip c, float f)
             {
                 if (c == null) return float.NaN;
-                an.Rebind();
-                var g = UnityEngine.Playables.PlayableGraph.Create("posture");
-                var output = UnityEngine.Animations.AnimationPlayableOutput.Create(g, "a", an);
-                var cp = UnityEngine.Animations.AnimationClipPlayable.Create(g, c);
-                cp.SetApplyFootIK(false);
-                output.SetSourcePlayable(cp);
-                cp.SetTime(c.length * f);
-                g.Evaluate(0f);
+                c.SampleAnimation(copy, c.length * f);
+                for (int k = 0; k < bones.Length; k++)
+                    moved = Mathf.Max(moved, Vector3.Distance(restPts[k], copy.transform.InverseTransformPoint(bones[k].position)) / Mathf.Max(0.01f, copy.transform.lossyScale.x));
                 Quaternion now = Quaternion.Inverse(copy.transform.rotation) * body.rotation;
-                g.Destroy();
-                return Vector3.Angle(rest * Vector3.up, now * Vector3.up);
+                return Quaternion.Angle(rest, now);
             }
             float idle = Mathf.Max(Tilt(ca.clips[0], 0.25f), Tilt(ca.clips[0], 0.75f));
             float attack = Tilt(ca.clips[1], 0.5f);
-            float rawIdle = Tilt(raw, 0.5f);
-            // The old way, for comparison: the same idle with the root rotation not baked into the pose
-            var unbaked = UnityEngine.Object.Instantiate(ca.clips[0]);
-            var us = AnimationUtility.GetAnimationClipSettings(unbaked);
-            us.loopBlendOrientation = false; us.keepOriginalOrientation = false; us.loopBlendPositionY = false; us.keepOriginalPositionY = false;
-            AnimationUtility.SetAnimationClipSettings(unbaked, us);
-            float oldWay = Tilt(unbaked, 0.5f);
-            UnityEngine.Object.Destroy(unbaked);
-            Note($"CREATURE WORLD POSTURE {creature}: idle={idle:0}° attack={attack:0}° importedIdle={rawIdle:0}° (expect < 35) oldUnbakedIdle={oldWay:0}° (90 = the tipped-over bug)");
+            float spawnEnd = ca.clips.Length > 4 ? Tilt(ca.clips[4], 0.999f) : float.NaN;
+            Note($"CREATURE CLIP POSTURE {creature}: idle={idle:0}° attack={attack:0}° spawnEnd={spawnEnd:0}° (expect < 35) bonesMoved={moved:0.00} (expect > 0: the clips really move it) legacy={ca.clips.All(x => x == null || x.legacy)}");
             UnityEngine.Object.Destroy(copy);
         }
     }

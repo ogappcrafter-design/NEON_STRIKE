@@ -144,13 +144,15 @@ public static class JungleCreatures
             Vector3 toCenter = -camp.transform.position; toCenter.y = 0f;
             if (toCenter.sqrMagnitude > 0.1f) pivot.rotation = Quaternion.LookRotation(toCenter.normalized);
 
-            // Animation
+            // Animation: legacy clips on an Animation component (no Animator / avatar; see CreatureAnimator)
             var animator = model.GetComponent<Animator>();
-            if (animator == null) animator = model.AddComponent<Animator>();
-            animator.runtimeAnimatorController = null;
-            animator.avatar = avatar;
-            animator.applyRootMotion = false;
-            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            if (animator != null) Object.DestroyImmediate(animator);
+            var legacy = model.GetComponent<Animation>() ?? model.AddComponent<Animation>();
+            legacy.playAutomatically = false;
+            legacy.cullingType = AnimationCullingType.AlwaysAnimate;
+            for (int i = 0; i < clips.Length; i++)
+                if (clips[i] != null) legacy.AddClip(clips[i], ((CreatureAnimator.Clip)i).ToString());
+            if (clips[0] != null) legacy.clip = clips[0];
             var ca2 = model.AddComponent<CreatureAnimator>();
             ca2.clips = clips;
 
@@ -173,8 +175,10 @@ public static class JungleCreatures
     /// </summary>
     static AnimationClip WithoutRigCurves(AnimationClip src, string dir, string creature)
     {
-        var copy = new AnimationClip { name = src.name, frameRate = src.frameRate, wrapMode = src.wrapMode };
         var settings = AnimationUtility.GetAnimationClipSettings(src);
+        // Legacy, for CreatureAnimator's Animation player (see there). Loop flag comes from the pack's clips.json.
+        var copy = new AnimationClip { name = src.name, frameRate = src.frameRate, legacy = true,
+                                       wrapMode = settings.loopTime ? WrapMode.Loop : WrapMode.ClampForever };
         settings.loopBlendOrientation = true; settings.keepOriginalOrientation = true;   // see the import settings above
         settings.loopBlendPositionY = true;   settings.keepOriginalPositionY = true;
         settings.loopBlendPositionXZ = true;  settings.keepOriginalPositionXZ = true;

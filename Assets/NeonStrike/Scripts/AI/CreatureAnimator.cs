@@ -1,38 +1,37 @@
 using System.Linq;
 using UnityEngine;
-using UnityEngine.Animations;
-using UnityEngine.Playables;
 
 /// <summary>
-/// Plays a jungle creature's animation clips (Idle, Attack, Hit, Death, Spawn, Roar)
-/// with smooth crossfades, without needing an Animator Controller asset.
+/// Plays a jungle creature's animation clips (Idle, Attack, Hit, Death, Spawn, Roar) with smooth crossfades.
 /// One-shots return to Idle by themselves; Death holds its last pose.
+///
+/// Dec 20: legacy Animation (the same player Nana's rig uses), no longer Mecanim. Through the Generic avatar the
+/// whole skeleton could play tipped 90° onto its tail (Kayla's spider, rhino and rat), and in the CI playtest the
+/// Mecanim pose never moved at all, so nothing could check it. Legacy clips write the bones exactly as authored,
+/// and the playtest can measure them.
 /// </summary>
-[RequireComponent(typeof(Animator))]
+[RequireComponent(typeof(Animation))]
 public class CreatureAnimator : MonoBehaviour
 {
     public enum Clip { Idle, Attack, Hit, Death, Spawn, Roar }
 
-    [Tooltip("Order: Idle, Attack, Hit, Death, Spawn, Roar")]
+    [Tooltip("Order: Idle, Attack, Hit, Death, Spawn, Roar (legacy clips)")]
     public AnimationClip[] clips = new AnimationClip[6];
     public float fade = 0.15f;
     [Tooltip("Attack clips longer than this play faster so the creature isn't stuck mid-attack between hits")]
     public float maxAttackSeconds = 0.85f;
 
     // The skeleton's rest pose, taken the first time the creature wakes up. Put back whenever the creature is
-    // hidden or shown again, so the Animator never re-binds while the bones are frozen in the death pose.
-    // Spider and Rat die flipped on their backs (180°); re-binding there made any blend lean halfway toward
-    // it, which is the "standing up on its back legs / sitting on its butt" look.
+    // hidden or shown again, so a creature never comes back frozen in its death pose.
     Transform[] bones;
     Vector3[] restPos; Quaternion[] restRot; Vector3[] restScale;
     Transform body;
     Quaternion restBodyInModel;   // the body bone's turn relative to the creature itself, at rest
 
-    PlayableGraph graph;
-    AnimationMixerPlayable mixer;
-    AnimationClipPlayable[] players;
-    int current = -1, previous = -1;
-    float fadeT = 1f, lastHit;
+    Animation anim;
+    string[] names;
+    int current = -1;
+    float lastHit;
     bool ready;
 
     void Awake()
@@ -45,6 +44,95 @@ public class CreatureAnimator : MonoBehaviour
                bones.FirstOrDefault(t => t.name == "Pelvis");
         if (body != null) restBodyInModel = Quaternion.Inverse(transform.rotation) * body.rotation;
         RestShapeRatio = ShapeRatio();
+
+        anim = GetComponent<Animation>();
+        anim.playAutomatically = false;
+        anim.animatePhysics = false;
+        anim.cullingType = AnimationCullingType.AlwaysAnimate;   // six creatures; never freeze half-way off screen
+        names = new string[clips.Length];
+        for (int i = 0; i < clips.Length; i++)
+        {
+            if (clips[i] == null) continue;
+            names[i] = ((Clip)i).ToString();
+            if (anim.GetClip(names[i]) == null) anim.AddClip(clips[i], names[i]);
+            var st = anim[names[i]];
+            if (st == null) continue;
+            bool loop = clips[i].wrapMode == WrapMode.Loop || i == (int)Clip.Idle;
+            st.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
+            st.layer = 0;
+        }
+    }
+
+    void RestorePose()
+    {
+        if (bones == null) return;
+        for (int i = 0; i < bones.Length; i++)
+            if (bones[i] != null) { bones[i].localPosition = restPos[i]; bones[i].localRotation = restRot[i]; bones[i].localScale = restScale[i]; }
+    }
+
+    /// <summary>How far the main body is turned from its rest pose, relative to the creature itself, in degrees
+    /// (CI posture check). A turn anywhere above the body bone (armature, Root) counts too.</summary>
+    public float BodyTilt()
+    {
+        if (body == null) return 0f;
+        Quaternion now = Quaternion.Inverse(transform.rotation) * body.rotation;
+        return Quaternion.Angle(restBodyInModel, now);
+    }
+    public string CurrentClip => current >= 0 ? ((Clip)current).ToString() : "none";
+
+    void OnEnable()
+    {
+        if (anim == null) return;
+        anim.Stop();
+        RestorePose();
+        ready = true;
+        current = -1;
+        Play(Clip.Idle, 0f);
+    }
+
+    void OnDisable()
+    {
+        ready = false;
+        if (anim != null) anim.Stop();
+        RestorePose();
+    }
+
+    public void Play(Clip c, float fadeTime = -1f)
+    {
+        if (!ready) return;
+        int i = (int)c;
+        if (i >= clips.Length || clips[i] == null || names[i] == null || anim[names[i]] == null)
+        { if (c != Clip.Idle) Play(Clip.Idle, fadeTime); return; }
+        if (c == Clip.Hit)
+        {
+            // Don't interrupt an attack, death or spawn with a flinch; throttle spam
+            if (current == (int)Clip.Death || current == (int)Clip.Attack || current == (int)Clip.Spawn || Time.time - lastHit < 0.6f) return;
+            lastHit = Time.time;
+        }
+        if (current == (int)Clip.Death && c != Clip.Spawn) return;   // dead stays dead until respawn
+
+        if (current < 0 || (c == Clip.Spawn && current == (int)Clip.Death)) fadeTime = 0f;   // no blending out of nothing or out of death
+        var st = anim[names[i]];
+        st.time = 0f;
+        st.speed = c == Clip.Attack && st.length > maxAttackSeconds ? st.length / maxAttackSeconds : 1f;
+        float f = fadeTime >= 0f ? fadeTime : fade;
+        if (f <= 0f) { anim.Stop(); anim.Play(names[i]); }
+        else anim.CrossFade(names[i], f);
+        current = i;
+    }
+
+    public bool IsPlaying(Clip c) => current == (int)c;
+
+    void Update()
+    {
+        if (!ready || current < 0) return;
+        var st = anim[names[current]];
+        if (st == null || st.wrapMode == WrapMode.Loop) return;
+        if (st.time >= st.length)
+        {
+            if (current == (int)Clip.Death) return;   // ClampForever holds the last frame
+            Play(Clip.Idle, 0.25f);
+        }
     }
 
     // ── CI: the drawn shape ──────────────────────────────────────────────────
@@ -78,103 +166,4 @@ public class CreatureAnimator : MonoBehaviour
         return e.y / Mathf.Max(0.001f, Mathf.Max(e.x, e.z));
     }
     public float RestShapeRatio { get; private set; }
-
-    void RestorePose()
-    {
-        if (bones == null) return;
-        for (int i = 0; i < bones.Length; i++)
-            if (bones[i] != null) { bones[i].localPosition = restPos[i]; bones[i].localRotation = restRot[i]; bones[i].localScale = restScale[i]; }
-    }
-
-    /// <summary>How far the main body is tipped from standing, in degrees (CI posture check). Measured against the
-    /// creature itself, not the body bone's parent, so a turn anywhere above it (armature, Root) counts too:
-    /// that's what tipped the spider and rhino onto their tails while the body bone alone looked fine.</summary>
-    public float BodyTilt()
-    {
-        if (body == null) return 0f;
-        Quaternion now = Quaternion.Inverse(transform.rotation) * body.rotation;
-        return Quaternion.Angle(restBodyInModel, now);   // the whole turn: pitch, roll or yaw (bone axes vary per rig)
-    }
-    public string CurrentClip => current >= 0 ? ((Clip)current).ToString() : "none";
-
-    void OnEnable()
-    {
-        var animator = GetComponent<Animator>();
-        animator.applyRootMotion = false;
-        RestorePose();
-        animator.Rebind();          // defaults = the rest pose, whatever the bones were doing before
-        graph = PlayableGraph.Create("Creature_" + name);
-        graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-        mixer = AnimationMixerPlayable.Create(graph, clips.Length);
-        players = new AnimationClipPlayable[clips.Length];
-        for (int i = 0; i < clips.Length; i++)
-        {
-            if (clips[i] == null) continue;
-            players[i] = AnimationClipPlayable.Create(graph, clips[i]);
-            players[i].SetApplyFootIK(false);
-            graph.Connect(players[i], 0, mixer, i);
-            mixer.SetInputWeight(i, 0f);
-        }
-        var output = AnimationPlayableOutput.Create(graph, "Anim", animator);
-        output.SetSourcePlayable(mixer);
-        graph.Play();
-        ready = true;
-        current = -1;
-        Play(Clip.Idle, 0f);
-    }
-
-    void OnDisable()
-    {
-        ready = false;
-        if (graph.IsValid()) graph.Destroy();
-        RestorePose();
-    }
-
-    public void Play(Clip c, float fadeTime = -1f)
-    {
-        if (!ready) return;
-        int i = (int)c;
-        if (i >= clips.Length || clips[i] == null) { if (c != Clip.Idle) Play(Clip.Idle, fadeTime); return; }
-        if (c == Clip.Hit)
-        {
-            // Don't interrupt an attack, death or spawn with a flinch; throttle spam
-            if (current == (int)Clip.Death || current == (int)Clip.Attack || current == (int)Clip.Spawn || Time.time - lastHit < 0.6f) return;
-            lastHit = Time.time;
-        }
-        if (current == (int)Clip.Death && c != Clip.Spawn) return;   // dead stays dead until respawn
-
-        previous = current == i ? -1 : current;
-        if (previous < 0) fadeTime = 0f;   // restarting the same clip: no fade, or it would blend with the default pose
-        current = i;
-        players[i].SetTime(0);
-        float speed = c == Clip.Attack && clips[i].length > maxAttackSeconds ? clips[i].length / maxAttackSeconds : 1f;
-        players[i].SetSpeed(speed);
-        players[i].Play();
-        fadeT = 0f;
-        fade = fadeTime >= 0f ? fadeTime : 0.15f;
-        if (fade <= 0f) { for (int k = 0; k < clips.Length; k++) mixer.SetInputWeight(k, k == i ? 1f : 0f); fadeT = 1f; }
-    }
-
-    public bool IsPlaying(Clip c) => current == (int)c;
-
-    void Update()
-    {
-        if (!ready || current < 0) return;
-
-        if (fadeT < 1f)
-        {
-            fadeT = Mathf.Min(1f, fadeT + Time.deltaTime / Mathf.Max(0.01f, fade));
-            for (int k = 0; k < clips.Length; k++)
-                mixer.SetInputWeight(k, k == current ? fadeT : k == previous ? 1f - fadeT : 0f);
-        }
-
-        var clip = clips[current];
-        if (clip == null || clip.isLooping) return;
-        double t = players[current].GetTime();
-        if (t >= clip.length)
-        {
-            if (current == (int)Clip.Death) { players[current].SetTime(clip.length); players[current].Pause(); return; }
-            Play(Clip.Idle, 0.25f);
-        }
-    }
 }
