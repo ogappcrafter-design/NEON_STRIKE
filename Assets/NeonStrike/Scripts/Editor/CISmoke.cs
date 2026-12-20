@@ -604,12 +604,15 @@ public static class CISmoke
             if (body == null) { UnityEngine.Object.Destroy(copy); continue; }
             Quaternion rest = Quaternion.Inverse(copy.transform.rotation) * body.rotation;
             var restPts = bones.Select(b => copy.transform.InverseTransformPoint(b.position)).ToArray();
-            float moved = 0f;
+            float moved = 0f, rootTurn = 0f;
+            Quaternion rootRest = copy.transform.rotation;
             // Creatures play legacy clips now (CreatureAnimator), and SampleAnimation is exactly how those pose
             float Tilt(AnimationClip c, float f)
             {
                 if (c == null) return float.NaN;
+                copy.transform.rotation = rootRest;
                 c.SampleAnimation(copy, c.length * f);
+                rootTurn = Mathf.Max(rootTurn, Quaternion.Angle(rootRest, copy.transform.rotation));   // the whole creature turned
                 for (int k = 0; k < bones.Length; k++)
                     moved = Mathf.Max(moved, Vector3.Distance(restPts[k], copy.transform.InverseTransformPoint(bones[k].position)) / Mathf.Max(0.01f, copy.transform.lossyScale.x));
                 Quaternion now = Quaternion.Inverse(copy.transform.rotation) * body.rotation;
@@ -618,7 +621,11 @@ public static class CISmoke
             float idle = Mathf.Max(Tilt(ca.clips[0], 0.25f), Tilt(ca.clips[0], 0.75f));
             float attack = Tilt(ca.clips[1], 0.5f);
             float spawnEnd = ca.clips.Length > 4 ? Tilt(ca.clips[4], 0.999f) : float.NaN;
-            Note($"CREATURE CLIP POSTURE {creature}: idle={idle:0}° attack={attack:0}° spawnEnd={spawnEnd:0}° (expect < 35) bonesMoved={moved:0.00} (expect > 0: the clips really move it) legacy={ca.clips.All(x => x == null || x.legacy)}");
+            float ourRootTurn = rootTurn;
+            rootTurn = 0f;
+            if (raw != null) Tilt(raw, 0.5f);   // the clip as imported, for comparison
+            Note($"CREATURE CLIP POSTURE {creature}: idle={idle:0}° attack={attack:0}° spawnEnd={spawnEnd:0}° (expect < 35) bonesMoved={moved:0.00}m (expect > 0.05) " +
+                 $"wholeCreatureTurned={ourRootTurn:0}° (expect 0) importedClipTurnsIt={rootTurn:0}° (90 = the tipped-over bug) legacy={ca.clips.All(x => x == null || x.legacy)}");
             UnityEngine.Object.Destroy(copy);
         }
     }

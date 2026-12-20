@@ -69,6 +69,13 @@ public static class JungleCreatures
                 if (list?.clips != null) foreach (var c in list.clips) if (c?.name != null) loops[c.name] = c.loop;
             }
 
+            // Every bone path in the model, so clip curves can be matched to it (see WithoutRigCurves)
+            var modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(main);
+            var modelPaths = new HashSet<string>();
+            if (modelAsset != null)
+                foreach (var t in modelAsset.GetComponentsInChildren<Transform>(true))
+                    modelPaths.Add(AnimationUtility.CalculateTransformPath(t, modelAsset.transform));
+
             string[] names = { "Idle", d.attack, "Hit", "Death", d.spawn, d.roar };
             var clips = new AnimationClip[names.Length];
             for (int i = 0; i < names.Length; i++)
@@ -98,7 +105,7 @@ public static class JungleCreatures
                     ci.SaveAndReimport();
                 }
                 clips[i] = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
-                if (clips[i] != null) clips[i] = WithoutRigCurves(clips[i], dir, creature);
+                if (clips[i] != null) clips[i] = WithoutRigCurves(clips[i], dir, creature, modelPaths);
             }
 
             // ── Material ─────────────────────────────────────────────────────
@@ -174,8 +181,24 @@ public static class JungleCreatures
     /// without them (the armature keeps its imported rest pose and every real bone still animates), with the root
     /// transform baked into the pose so none of that turn can leak out as root motion either.
     /// </summary>
-    static AnimationClip WithoutRigCurves(AnimationClip src, string dir, string creature)
+    static AnimationClip WithoutRigCurves(AnimationClip src, string dir, string creature, HashSet<string> modelPaths)
     {
+        // The clip files hold only the skeleton, so Unity imports them with the armature node ("SpiderRig") as
+        // their root: curve paths read "Root/Body/..." and the armature's own -90° turn sits on path "". In the
+        // model the same bones are "SpiderRig/Root/Body/...". Played as-is, nothing matched except that root turn,
+        // which landed on the whole creature: tipped 90° onto its tail, nose up, and no real animation (Kayla,
+        // Dec 19). So every path is re-rooted under whichever top-level node makes the most of them match.
+        var srcPaths = AnimationUtility.GetCurveBindings(src).Select(b => b.path).Distinct().ToList();
+        string prefix = "";
+        int best = srcPaths.Count(p => modelPaths.Contains(p));
+        foreach (var top in modelPaths.Where(p => p.Length > 0 && !p.Contains("/")))
+        {
+            int hits = srcPaths.Count(p => modelPaths.Contains(p.Length == 0 ? top : top + "/" + p));
+            if (hits > best) { best = hits; prefix = top; }
+        }
+        string Map(string p) => prefix.Length == 0 ? p : p.Length == 0 ? prefix : prefix + "/" + p;
+        int unmatched = srcPaths.Count(p => !modelPaths.Contains(Map(p)));
+
         var settings = AnimationUtility.GetAnimationClipSettings(src);
         // Legacy, for CreatureAnimator's Animation player (see there). Loop flag comes from the pack's clips.json.
         var copy = new AnimationClip { name = src.name, frameRate = src.frameRate, legacy = true,
@@ -185,10 +208,11 @@ public static class JungleCreatures
         settings.loopBlendPositionXZ = true;  settings.keepOriginalPositionXZ = true;
         AnimationUtility.SetAnimationClipSettings(copy, settings);
         int kept = 0, dropped = 0;
-        foreach (var b in AnimationUtility.GetCurveBindings(src))
+        foreach (var b0 in AnimationUtility.GetCurveBindings(src))
         {
-            var curve = AnimationUtility.GetEditorCurve(src, b);
+            var curve = AnimationUtility.GetEditorCurve(src, b0);
             if (curve == null) continue;
+            var b = b0; b.path = Map(b0.path);
             string leaf = b.path.Contains("/") ? b.path.Substring(b.path.LastIndexOf('/') + 1) : b.path;
             bool structural = b.type == typeof(Transform) &&
                               (!b.path.Contains("/") || leaf == "Root" || leaf == "Motion" || leaf.EndsWith("Rig"));
@@ -196,8 +220,11 @@ public static class JungleCreatures
             AnimationUtility.SetEditorCurve(copy, b, curve);
             kept++;
         }
-        foreach (var b in AnimationUtility.GetObjectReferenceCurveBindings(src))
-            AnimationUtility.SetObjectReferenceCurve(copy, b, AnimationUtility.GetObjectReferenceCurve(src, b));
+        foreach (var b0 in AnimationUtility.GetObjectReferenceCurveBindings(src))
+        {
+            var b = b0; b.path = Map(b0.path);
+            AnimationUtility.SetObjectReferenceCurve(copy, b, AnimationUtility.GetObjectReferenceCurve(src, b0));
+        }
         copy.EnsureQuaternionContinuity();
         string gen = $"{dir}/_Generated";
         if (!AssetDatabase.IsValidFolder(gen)) AssetDatabase.CreateFolder(dir, "_Generated");
@@ -205,7 +232,8 @@ public static class JungleCreatures
         AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(copy, path);
         var saved = AssetDatabase.LoadAssetAtPath<AnimationClip>(path) ?? copy;
-        Debug.Log($"[NEON STRIKE] Jungle: {creature} {src.name}: kept {kept} curves, dropped {dropped} constant armature curves");
+        Debug.Log($"[NEON STRIKE] Jungle: {creature} {src.name}: kept {kept} curves, dropped {dropped} constant armature curves, " +
+                  $"re-rooted under '{prefix}', {srcPaths.Count - unmatched}/{srcPaths.Count} bone paths match the model");
         return saved;
     }
 
