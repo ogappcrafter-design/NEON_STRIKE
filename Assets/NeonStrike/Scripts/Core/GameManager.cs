@@ -23,12 +23,19 @@ public class GameManager : NetworkBehaviour
         false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     [Header("Strike Surge Event")]
-    public float surgeCycleInterval = 420f;   // every 7 minutes
+    public float surgeCycleInterval = 420f;   // every 7 minutes, first at 7:00
+    public float surgeLength        = 45f;    // seconds The Channel stays surged
     public TheChannel[] channelZones;
+
+    // Surge schedule from the synced game clock, so every phone shows the same countdown (StrikeSurgeFX)
+    public int   SurgeIndexAt(float t)  => Mathf.FloorToInt(t / Mathf.Max(1f, surgeCycleInterval));
+    public float SurgeStartOf(int index) => index * surgeCycleInterval;
+    public bool  SurgeActiveAt(float t)  => SurgeIndexAt(t) >= 1 && t - SurgeStartOf(SurgeIndexAt(t)) < surgeLength;
+    public float NextSurgeAt(float t)    => SurgeStartOf(SurgeIndexAt(t) + 1);
 
     // ── Internal ─────────────────────────────────────────────────────────────
 
-    private float surgeTimer;
+    private int lastSurgeIndex;
 
     // ─────────────────────────────────────────────────────────────────────────
     //  LIFECYCLE
@@ -42,6 +49,7 @@ public class GameManager : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        if (GetComponent<StrikeSurgeFX>() == null) gameObject.AddComponent<StrikeSurgeFX>();   // warning, banner, river glow
         if (IsServer)
         {
             NetworkManager.Singleton.OnClientConnectedCallback += OnClientConnected;
@@ -126,13 +134,13 @@ public class GameManager : NetworkBehaviour
 
     private void HandleStrikeSurge()
     {
-        surgeTimer += Time.deltaTime;
-        if (surgeTimer < surgeCycleInterval) return;
-        surgeTimer = 0f;
+        int index = SurgeIndexAt(gameTime.Value);
+        if (index < 1 || index == lastSurgeIndex) return;
+        lastSurgeIndex = index;
 
         foreach (var channel in channelZones)
         {
-            if (channel != null) channel.ActivateSurge();
+            if (channel != null) channel.ActivateSurge(surgeLength);
         }
 
         StrikeSurgeClientRpc();

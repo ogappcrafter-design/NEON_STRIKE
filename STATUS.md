@@ -52,6 +52,12 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
 
 ## Known gaps (honest list)
 
+- **STRIKE Surge (Dec 20):** was running invisibly (logic only, Debug.Log hooks). Now `Map/StrikeSurgeFX.cs` (added by
+  GameManager on every peer) shows it: countdown chip under the clock from 1:00 out, a 10 s "STRIKE SURGE INCOMING"
+  banner with a synthesized building tone, then a "STRIKE SURGE" slam, The Channel blazing pink/cyan with lightning,
+  sparks and electric drain bursting along it, the map lit warmer and a low STRIKE hum for the 45 s. Schedule comes
+  from the synced game clock (first 7:00, every 7 min). The river's damage zone floods 1.5 m wider per bank while it
+  surges. Neon Blackout and Corporate Lockdown are still logic-only (no visuals yet).
 - **Movement speed (Dec 20):** every champion walks at the same 3.6 m/s (`BaseHero.ChampionMoveSpeed`; minions 3.3).
   Only boots make anyone faster, and only the best pair counts. Ability, passive, corruption and objective speed-ups no
   longer add speed (slows still work). The per-hero `moveSpeed` values are kept but unused. Run animations follow the new speed.

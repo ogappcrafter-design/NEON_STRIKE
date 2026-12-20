@@ -16,6 +16,9 @@ public class TheChannel : NetworkBehaviour
     public float baseDamagePerSecond   = 30f;
     public float surgeDamagePerSecond  = 60f;
     public float cleanSlowAmount       = 0.20f;   // 20% slow for non-corrupted heroes
+    [Tooltip("During a surge the river floods this many metres further out on each bank")]
+    public float surgeFloodPerSide     = 1.5f;
+    private float baseWidth = -1f;
 
     [Header("Surge Settings — set by GameManager")]
     public NetworkVariable<bool> isSurging = new NetworkVariable<bool>(
@@ -89,10 +92,11 @@ public class TheChannel : NetworkBehaviour
     //  SURGE
     // ─────────────────────────────────────────────────────────────────────────
 
-    public void ActivateSurge()
+    public void ActivateSurge(float duration = 45f)
     {
         if (!IsServer) return;
         isSurging.Value = true;
+        SetFlooded(true);
 
         // Propagate surge flag to all CorruptionSystems currently in channel
         foreach (BaseHero hero in heroesInChannel)
@@ -102,13 +106,25 @@ public class TheChannel : NetworkBehaviour
         }
 
         SurgeVisualClientRpc(true);
-        StartCoroutine(EndSurge(45f));
+        StartCoroutine(EndSurge(duration));
+    }
+
+    /// <summary>The banks flood while it surges: the damage zone grows wider, then shrinks back.</summary>
+    void SetFlooded(bool flooded)
+    {
+        var box = GetComponent<BoxCollider>();
+        if (box == null) return;
+        if (baseWidth < 0f) baseWidth = box.size.x;
+        var size = box.size;
+        size.x = baseWidth + (flooded ? surgeFloodPerSide * 2f : 0f);
+        box.size = size;
     }
 
     private IEnumerator EndSurge(float duration)
     {
         yield return new WaitForSeconds(duration);
         isSurging.Value = false;
+        SetFlooded(false);
         foreach (BaseHero hero in heroesInChannel)
         {
             CorruptionSystem cs = hero?.GetComponent<CorruptionSystem>();
