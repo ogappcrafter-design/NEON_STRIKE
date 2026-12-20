@@ -36,7 +36,7 @@ public class HeroSfx : MonoBehaviour
         { "ChefKuroHero", new Kit {
             attack = "kuro_attack|gen_attack_blade_m",
             q      = "kuro_q_knife_work|gen_attack_blade_m",
-            w      = "kuro_w_throw|kuro_w_splat",
+            w      = "kuro_w_throw|gen_projectile|kuro_w_splat",
             e      = "kuro_e_restaurant_rules",
             r      = "kuro_r_service|gen_ult_cast",
             hurt   = "gen_hurt_m",
@@ -84,7 +84,7 @@ public class HeroSfx : MonoBehaviour
 
         { "OracleHero", new Kit {
             attack = "oracle_attack|gen_attack_mage_f",
-            q      = "oracle_q_gaze|gen_beam|gen_impact_magic",
+            q      = "oracle_q_gaze|gen_projectile|gen_beam|gen_impact_magic",
             w      = "oracle_w_trap|status_root",
             e      = "oracle_e_reposition|gen_dash",
             r      = "oracle_r_knowing|gen_ult_cast",

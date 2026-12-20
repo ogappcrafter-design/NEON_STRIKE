@@ -236,6 +236,7 @@ public class MinionVisual : MonoBehaviour
         boltTo = targetPos + Vector3.up * 0.6f;
         boltT = 0f;
         bolt.enabled = true;
+        Sfx.At("gen_projectile", boltFrom, 0.3f, type == MinionType.Siege ? 0.8f : 1.25f);   // Kayla's whoosh + sizzle
     }
 
     void UpdateBolt(float dt)
