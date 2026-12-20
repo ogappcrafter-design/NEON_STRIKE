@@ -147,7 +147,8 @@ public static class JungleCreatures
             // Animation: legacy clips on an Animation component (no Animator / avatar; see CreatureAnimator)
             var animator = model.GetComponent<Animator>();
             if (animator != null) Object.DestroyImmediate(animator);
-            var legacy = model.GetComponent<Animation>() ?? model.AddComponent<Animation>();
+            var legacy = model.GetComponent<Animation>();
+            if (legacy == null) legacy = model.AddComponent<Animation>();   // not ??: Unity's missing-component "null" isn't C# null
             legacy.playAutomatically = false;
             legacy.cullingType = AnimationCullingType.AlwaysAnimate;
             for (int i = 0; i < clips.Length; i++)
