@@ -5,8 +5,8 @@
 // Server side: drives BaseHero.ServerTick (movement, regen) every frame.
 //
 // Mobile cast model (what players expect from mobile MOBAs):
-//   • TAP an ability button      → quick-cast, auto-aims at the nearest enemy hero in range,
-//                                   otherwise straight ahead.
+//   • TAP an ability button      → quick-cast, locks on to the nearest enemy hero in range,
+//                                   else the nearest minion / monster / tower, else straight ahead.
 //   • DRAG an ability button     → AbilityAimButton calls CastAbilityAt() with the aimed point.
 
 using UnityEngine;
@@ -142,19 +142,21 @@ public class HeroController : NetworkBehaviour
         else          hero.CastAbilityServerRpc(slot, worldTarget);
     }
 
-    private Vector3 FindQuickCastTarget()
+    /// <summary>
+    /// Where a tapped ability goes. League-style lock-on (Kayla, Dec 19: abilities were landing in random places):
+    /// the nearest enemy champion in range first; if there's none, the nearest enemy minion, then a jungle
+    /// monster, then a tower or nexus. Only with nothing in range does it go straight ahead.
+    /// </summary>
+    public Vector3 FindQuickCastTarget() => QuickCastTargetFrom(transform.position, hero, autoAimRange,
+        transform.position + transform.forward * defaultCastDistance);
+
+    public static Vector3 QuickCastTargetFrom(Vector3 from, BaseHero caster, float range, Vector3 fallback)
     {
-        BaseHero best = null;
-        float bestDist = autoAimRange;
-        foreach (var col in Physics.OverlapSphere(transform.position, autoAimRange))
-        {
-            BaseHero other = col.GetComponent<BaseHero>();
-            if (other == null || !hero.IsEnemy(other)) continue;
-            float d = Vector3.Distance(transform.position, other.transform.position);
-            if (d < bestDist) { bestDist = d; best = other; }
-        }
-        return best != null ? best.transform.position
-                            : transform.position + transform.forward * defaultCastDistance;
+        var t = caster != null
+            ? Targeting.FindTarget(from, range, caster.Team, caster, TargetKind.Hero, TargetKind.Minion, TargetKind.Monster,
+                                   TargetKind.Structure, TargetKind.Nexus, TargetKind.Objective)
+            : null;
+        return t != null && t.TargetTransform != null ? t.TargetTransform.position : fallback;
     }
 
     private bool IsDead() => (respawnSystem != null && respawnSystem.isDead.Value) || hero.IsDead;

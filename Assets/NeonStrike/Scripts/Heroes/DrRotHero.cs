@@ -436,10 +436,10 @@ private void DetonateTargetClientRpc(ulong targetNetId, int stackCount)
 private void TickPoisons()
 {
 var toRemove = new List<ulong>();
-foreach (var kvp in activePoisonsById)
+// A copy of the keys: a tick can kill, and a kill can spread poison (adds to this dictionary mid-walk)
+foreach (var id in new List<ulong>(activePoisonsById.Keys))
 {
-ulong id = kvp.Key;
-PoisonData poison = kvp.Value;
+if (!activePoisonsById.TryGetValue(id, out PoisonData poison) || poison == null) continue;
 poison.remainingDuration -= Time.deltaTime;
 // Apply DPS tick
 {

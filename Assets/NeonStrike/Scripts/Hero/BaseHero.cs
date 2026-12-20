@@ -304,6 +304,15 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         neonCurrency     = GetComponent<NeonCurrency>();
         buffManager      = GetComponent<BuffManager>();
         if (GetComponent<HeroSfx>() == null) gameObject.AddComponent<HeroSfx>();   // attack/ability/hurt/death sounds
+        // Walk through minions (UnitLayers) and have them step around you instead of into you
+        gameObject.layer = UnitLayers.Heroes;
+        if (GetComponent<UnityEngine.AI.NavMeshObstacle>() == null)
+        {
+            var avoid = gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+            avoid.shape = UnityEngine.AI.NavMeshObstacleShape.Capsule;
+            avoid.carving = false;   // only local avoidance: minions steer round, the NavMesh stays as baked
+            avoid.radius = 0.45f; avoid.height = 2f; avoid.center = Vector3.zero;
+        }
         if (!All.Contains(this)) All.Add(this);
         WorldBars.TrackHero(this);
         if (GetComponent<RecallFX>() == null) gameObject.AddComponent<RecallFX>();
@@ -878,7 +887,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         {
             killer.GetComponent<NeonCurrency>().Real()?.OnPlayerKill();
             killer.AddXP(120f + level.Value * 20f);
-            foreach (var kv in recentAttackers)
+            foreach (var kv in new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<BaseHero, float>>(recentAttackers))
             {
                 if (kv.Key == null || kv.Key == killer) continue;
                 if (Time.time - kv.Value <= assistWindow)

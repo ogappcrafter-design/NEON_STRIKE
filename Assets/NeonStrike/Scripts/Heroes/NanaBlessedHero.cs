@@ -291,9 +291,10 @@ StatusEffectType.Slow, fearSlowDuration, fearSlowAmount, OwnerClientId);
 private void TickFear()
 {
 var toRemove = new List<ulong>();
-foreach (var kvp in fearTimers)
+// Walk a copy of the keys: the timers are written inside the loop, and changing a dictionary while walking it
+// threw "Collection was modified" every frame her fear was up (Kayla's red error bar, Dec 19).
+foreach (var id in new List<ulong>(fearTimers.Keys))
 {
-ulong id = kvp.Key;
 fearTimers[id] -= Time.deltaTime;
 BaseHero enemy = BaseHero.FindHero(id);
 if (enemy == null || enemy.currentHP.Value <= 0f)

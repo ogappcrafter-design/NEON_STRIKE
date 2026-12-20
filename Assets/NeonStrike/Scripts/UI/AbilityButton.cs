@@ -29,22 +29,42 @@ public class AbilityButton : MonoBehaviour, IPointerDownHandler, IDragHandler, I
         dragVec = e.position - pressPos;
         aiming  = dragVec.magnitude > dragDeadzone;
         if (aimIndicator != null) aimIndicator.anchoredPosition = Vector2.ClampMagnitude(dragVec, 120f);
+        var hc = LocalHero.Controller;
+        if (aiming && hc != null)
+        {
+            Vector3 at = AimPoint(hc, out bool locked);
+            AimMarker.Show(hc.transform.position, at, maxAimRange, locked);
+        }
+        else AimMarker.Hide();
     }
 
     public void OnPointerUp(PointerEventData e)
     {
         if (aimIndicator != null) aimIndicator.anchoredPosition = Vector2.zero;
+        AimMarker.Hide();
         var hc = LocalHero.Controller;
         if (hc == null) return;
 
         if (!aiming) { hc.OnAbilityButtonPressed(slot); return; }
+        hc.CastAbilityAt(slot, AimPoint(hc, out _));
+    }
 
+    /// <summary>The dragged aim point on the floor; snaps onto an enemy champion within 2.5 m of it.</summary>
+    Vector3 AimPoint(HeroController hc, out bool locked)
+    {
         // Drag direction is screen-space; rotate it into the camera's ground plane
         Camera cam = Camera.main;
         Vector3 fwd   = cam != null ? Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized : Vector3.forward;
         Vector3 right = cam != null ? Vector3.ProjectOnPlane(cam.transform.right,   Vector3.up).normalized : Vector3.right;
         float   t     = Mathf.Clamp01(dragVec.magnitude / 180f);
         Vector3 dir   = (right * dragVec.x + fwd * dragVec.y).normalized;
-        hc.CastAbilityAt(slot, hc.transform.position + dir * Mathf.Lerp(2f, maxAimRange, t));
+        Vector3 at    = hc.transform.position + dir * Mathf.Lerp(2f, maxAimRange, t);
+        var me = hc.GetComponent<BaseHero>();
+        var snap = me != null ? Targeting.FindTarget(at, 2.5f, me.Team, me, TargetKind.Hero) : null;
+        locked = snap != null && snap.TargetTransform != null &&
+                 Vector3.Distance(snap.TargetTransform.position, hc.transform.position) <= maxAimRange + 1f;
+        return locked ? snap.TargetTransform.position : at;
     }
+
+    void OnDisable() => AimMarker.Hide();
 }

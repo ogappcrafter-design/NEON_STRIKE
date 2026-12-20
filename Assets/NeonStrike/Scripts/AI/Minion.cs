@@ -73,7 +73,11 @@ public class Minion : NetworkBehaviour, ITargetable
     public TargetKind Kind            => TargetKind.Minion;
     public float      TargetHealth    => health.Value;
 
-    void Awake() { agent = GetComponent<NavMeshAgent>(); }
+    void Awake()
+    {
+        agent = GetComponent<NavMeshAgent>();
+        gameObject.layer = UnitLayers.Minions;   // heroes pass through (UnitLayers)
+    }
 
     /// <summary>Ground distance to the target's edge. Towers and the nexus are big: measuring to their centre
     /// (which sits 2.5-3 m up) kept melee minions from ever reaching one.</summary>

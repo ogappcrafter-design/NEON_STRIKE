@@ -106,9 +106,21 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     //  LEAPS (the creature packs have no walk cycle, so monsters move in jumps)
     // ─────────────────────────────────────────────────────────────────────────
 
+    // The map has raised sidewalks (Dec 19), so a leap lands on whatever floor is at the far end instead of
+    // keeping the den's height (that floated monsters over the road or sank them into a curb).
+    float lift = float.NaN;   // pivot height above the floor at the den
+    float FloorUnder(Vector3 p) =>
+        UnityEngine.AI.NavMesh.SamplePosition(new Vector3(p.x, p.y, p.z), out var hit, 2.5f, UnityEngine.AI.NavMesh.AllAreas) ? hit.position.y : float.NaN;
+    float StandY(Vector3 p)
+    {
+        if (float.IsNaN(lift)) { float f = FloorUnder(home); lift = float.IsNaN(f) ? 0f : home.y - f; }
+        float y = FloorUnder(new Vector3(p.x, home.y, p.z));
+        return float.IsNaN(y) ? home.y : y + lift;
+    }
+
     void Leap(Vector3 to, float duration, float height, bool home)
     {
-        leapFrom = transform.position; leapTo = to; leapTo.y = this.home.y;
+        leapFrom = transform.position; leapTo = to; leapTo.y = home ? this.home.y : StandY(to);
         leapDur = Mathf.Max(0.15f, duration); leapHeight = height; leapHome = home; leapT = 0f;
     }
 
@@ -118,7 +130,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         float t = Mathf.Clamp01(leapT);
         float e = t * t * (3f - 2f * t);
         Vector3 p = Vector3.Lerp(leapFrom, leapTo, e);
-        p.y = home.y + 4f * leapHeight * t * (1f - t);       // a real arc: up and down, feet off the ground
+        p.y = Mathf.Lerp(leapFrom.y, leapTo.y, e) + 4f * leapHeight * t * (1f - t);   // a real arc: up and down, feet off the ground
         transform.position = p;
         if (t < 1f) return;
         leapT = -1f;
@@ -252,7 +264,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
 
     private void OnCampKilled(BaseHero killer)
     {
-        if (leapT >= 0f) { leapT = -1f; transform.position = new Vector3(leapTo.x, home.y, leapTo.z); }   // never die mid-air
+        if (leapT >= 0f) { leapT = -1f; transform.position = leapTo; }   // never die mid-air
         isAlive.Value = false;
         aggro = null;
 

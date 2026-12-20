@@ -89,6 +89,7 @@ public static class JungleCreatures
                     ci.SaveAndReimport();
                 }
                 clips[i] = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+                if (clips[i] != null) clips[i] = WithoutRigCurves(clips[i], dir, creature);
             }
 
             // ── Material ─────────────────────────────────────────────────────
@@ -152,6 +153,50 @@ public static class JungleCreatures
             Debug.LogWarning($"[NEON STRIKE] Jungle creature {creature} failed: {e}");
             return false;
         }
+    }
+
+    /// <summary>
+    /// These Blender exports keep the axis turn on the armature node ("SpiderRig", "RhinoRig"…) and on its Root and
+    /// Motion bones, and every clip carries those as constant keys. Unity's FBX import applies its own axis conversion
+    /// to that node's rest pose but not to the clip's keys, so as soon as a clip played the whole skeleton tipped
+    /// 90° onto its tail, nose up (Kayla's spider and rhino, Dec 19). Those keys never change, so this copies each
+    /// clip without them: the armature keeps its imported rest pose and every real bone still animates.
+    /// </summary>
+    static AnimationClip WithoutRigCurves(AnimationClip src, string dir, string creature)
+    {
+        var copy = new AnimationClip { name = src.name, frameRate = src.frameRate, wrapMode = src.wrapMode };
+        AnimationUtility.SetAnimationClipSettings(copy, AnimationUtility.GetAnimationClipSettings(src));
+        int kept = 0, dropped = 0;
+        foreach (var b in AnimationUtility.GetCurveBindings(src))
+        {
+            var curve = AnimationUtility.GetEditorCurve(src, b);
+            if (curve == null) continue;
+            string leaf = b.path.Contains("/") ? b.path.Substring(b.path.LastIndexOf('/') + 1) : b.path;
+            bool structural = b.type == typeof(Transform) &&
+                              (!b.path.Contains("/") || leaf == "Root" || leaf == "Motion" || leaf.EndsWith("Rig"));
+            if (structural && IsConstant(curve)) { dropped++; continue; }
+            AnimationUtility.SetEditorCurve(copy, b, curve);
+            kept++;
+        }
+        foreach (var b in AnimationUtility.GetObjectReferenceCurveBindings(src))
+            AnimationUtility.SetObjectReferenceCurve(copy, b, AnimationUtility.GetObjectReferenceCurve(src, b));
+        copy.EnsureQuaternionContinuity();
+        string gen = $"{dir}/_Generated";
+        if (!AssetDatabase.IsValidFolder(gen)) AssetDatabase.CreateFolder(dir, "_Generated");
+        string path = $"{gen}/{creature}@{src.name}.anim";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(copy, path);
+        var saved = AssetDatabase.LoadAssetAtPath<AnimationClip>(path) ?? copy;
+        Debug.Log($"[NEON STRIKE] Jungle: {creature} {src.name}: kept {kept} curves, dropped {dropped} constant armature curves");
+        return saved;
+    }
+
+    static bool IsConstant(AnimationCurve c)
+    {
+        if (c.length <= 1) return true;
+        float v = c.keys[0].value;
+        foreach (var k in c.keys) if (Mathf.Abs(k.value - v) > 1e-4f) return false;
+        return true;
     }
 
     static Material BuildMaterial(string dir, string creature, Def d)

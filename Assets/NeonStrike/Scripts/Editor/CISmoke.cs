@@ -550,6 +550,64 @@ public static class CISmoke
         }
     }
 
+    /// <summary>The jungle creatures stand the right way up while their clips play: a fresh copy of each model,
+    /// rest pose vs the Idle and attack clips the camps really use (and the raw imported Idle, to show what the
+    /// fix removed). Measures the body bone's world tilt, so a tipped armature shows even when no bone moves locally.</summary>
+    static void CreatureWorldPosture()
+    {
+        var done = new HashSet<string>();
+        foreach (var ca in UnityEngine.Object.FindObjectsOfType<CreatureAnimator>(true))
+        {
+            string creature = ca.gameObject.name;
+            if (!done.Add(creature) || ca.clips == null || ca.clips.Length < 2) continue;
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/NeonStrike/Models/Creatures/{creature}/{creature}.fbx");
+            var raw = AssetDatabase.LoadAllAssetsAtPath($"Assets/NeonStrike/Models/Creatures/{creature}/{creature}@Idle.fbx")
+                                   .OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+            if (prefab == null) continue;
+            var copy = UnityEngine.Object.Instantiate(prefab, new Vector3(0f, -80f, 0f), Quaternion.identity);
+            var bones = copy.GetComponentsInChildren<Transform>(true);
+            var body = bones.FirstOrDefault(t => t.name == "Body") ?? bones.FirstOrDefault(t => t.name == "Hips") ?? bones.FirstOrDefault(t => t.name == "Pelvis");
+            if (body == null) { UnityEngine.Object.Destroy(copy); continue; }
+            Quaternion rest = Quaternion.Inverse(copy.transform.rotation) * body.rotation;
+            float Tilt(AnimationClip c, float f)
+            {
+                if (c == null) return float.NaN;
+                c.SampleAnimation(copy, c.length * f);
+                Quaternion now = Quaternion.Inverse(copy.transform.rotation) * body.rotation;
+                return Vector3.Angle(rest * Vector3.up, now * Vector3.up);
+            }
+            float idle = Mathf.Max(Tilt(ca.clips[0], 0.25f), Tilt(ca.clips[0], 0.75f));
+            float attack = Tilt(ca.clips[1], 0.5f);
+            float rawIdle = Tilt(raw, 0.5f);
+            Note($"CREATURE WORLD POSTURE {creature}: idle={idle:0}° attack={attack:0}° (expect < 35) rawImportedIdle={rawIdle:0}° (90 = the tipped-over bug)");
+            UnityEngine.Object.Destroy(copy);
+        }
+    }
+
+    /// <summary>Heroes walk through minions (their layers never collide) and minions steer round heroes; a
+    /// tapped ability locks on to a champion first, then the nearest minion.</summary>
+    static void UnitChecks()
+    {
+        var heroes = UnityEngine.Object.FindObjectsOfType<BaseHero>();
+        var minions = UnityEngine.Object.FindObjectsOfType<Minion>();
+        int heroL = heroes.Count(h => h.gameObject.layer == UnitLayers.Heroes), minL = minions.Count(m => m.gameObject.layer == UnitLayers.Minions);
+        int obst = heroes.Count(h => h.GetComponent<UnityEngine.AI.NavMeshObstacle>() != null);
+        bool ignored = Physics.GetIgnoreLayerCollision(UnitLayers.Heroes, UnitLayers.Minions);
+        Note($"UNIT COLLISION: heroesOnLayer={heroL}/{heroes.Length} minionsOnLayer={minL}/{minions.Length} heroMinionCollisionOff={ignored} heroAvoidance={obst}/{heroes.Length} (expect all)");
+        // Lock-on: stand a hero next to an enemy minion with no enemy champion near, then next to both
+        var m = minions.FirstOrDefault(x => x != null && x.IsTargetAlive);
+        var h = m != null ? heroes.FirstOrDefault(x => x != null && Targeting.IsHostile(x.Team, m.TargetTeam)) : null;
+        if (m != null && h != null)
+        {
+            Vector3 from = m.transform.position + Vector3.right * 4f;
+            Vector3 got = HeroController.QuickCastTargetFrom(from, h, 9f, from + Vector3.forward * 5f);
+            float toMinion = Vector3.Distance(new Vector3(got.x, 0, got.z), new Vector3(m.transform.position.x, 0, m.transform.position.z));
+            var enemyHero = heroes.FirstOrDefault(x => x != null && x != h && Targeting.IsHostile(h.Team, x.Team) && !x.IsDead &&
+                                                       Vector3.Distance(x.transform.position, from) <= 9f);
+            Note($"QUICK CAST LOCK-ON: {h.heroDisplayName} near a minion -> {(enemyHero != null ? "champion in range, aimed " + Vector3.Distance(got, enemyHero.transform.position).ToString("0.0") + "m from them" : "aimed " + toMinion.ToString("0.0") + "m from the minion")} (expect ~0)");
+        }
+    }
+
     /// <summary>Height of the first solid floor under p (everything that blocks a hero, plaza ramps included).</summary>
     static float FloorAt(Vector3 p) =>
         Physics.Raycast(new Vector3(p.x, 30f, p.z), Vector3.down, out var hit, 60f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : float.NaN;
@@ -570,6 +628,8 @@ public static class CISmoke
         BoardroomCheck();
         PlazaCheck();
         RiggedHeroCheck();
+        CreatureWorldPosture();
+        UnitChecks();
         PostureReport();
         if (burnTest != null)
             Note($"FX BURN: {burnTest.heroDisplayName} burning={burnTest.GetComponent<StatusEffectSystem>().isBurning.Value} fireOnScreen={NeonFX.ActiveCount("Burn")} (expect True / 1+)");

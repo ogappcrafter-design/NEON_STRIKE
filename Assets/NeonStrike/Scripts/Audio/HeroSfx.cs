@@ -121,6 +121,8 @@ public class HeroSfx : MonoBehaviour
     StatusEffectSystem status;
     Kit kit;
     float lastHurt = -9f, lastHeal = -9f;
+    float nextHurt, hurtPile;
+    static float lastAnyHurt = -10f;
 
     void Awake()
     {
@@ -179,11 +181,26 @@ public class HeroSfx : MonoBehaviour
 
         if (current <= 0f && previous > 0f) { PlayFrom(kit.death, 1f); return; }
 
-        // A real hit (not regen ticks), at most a couple per second
-        if (current < previous && current > 0f && previous - current >= max * 0.03f && Time.time - lastHurt > 0.6f)
+        // Getting hurt, League-style: a grunt now and then, not on every hit (Kayla, Dec 19: "way way too annoying").
+        // Each hero grunts at most every 4-7 s, only for a big hit (8% of max HP) or once enough has piled up
+        // (25% since the last one), and the whole match never has two grunts within 1.2 s of each other.
+        // Dropping under a quarter HP always gets one, so you still hear when someone is in real trouble.
+        if (current < previous && current > 0f)
         {
-            lastHurt = Time.time;
-            PlayFrom(kit.hurt, 0.7f, Random.Range(0.96f, 1.04f));
+            float hit = previous - current;
+            hurtPile += hit;
+            bool big = hit >= max * 0.08f || hurtPile >= max * 0.25f;
+            bool critical = previous > max * 0.25f && current <= max * 0.25f;
+            if ((big && Time.time >= nextHurt) || (critical && Time.time - lastHurt > 1.5f))
+            {
+                if (Time.time - lastAnyHurt >= 1.2f)
+                {
+                    lastHurt = lastAnyHurt = Time.time;
+                    nextHurt = Time.time + Random.Range(4f, 7f);
+                    hurtPile = 0f;
+                    PlayFrom(kit.hurt, 0.6f, Random.Range(0.96f, 1.04f));
+                }
+            }
         }
         // A real heal (not regen, not the respawn refill)
         else if (current > previous && previous > 0f && current - previous >= max * 0.06f && Time.time - lastHeal > 0.8f)

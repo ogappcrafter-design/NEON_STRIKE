@@ -530,6 +530,7 @@ public static class NeonStrikeSetup
         hideAfterBake.Clear();
         propMats.Clear();
         archPlateauLoaded = false;
+        zoneRingMat = null;
         InitWallPool();
 
         // Lighting. The painted floor is unlit (it carries its own neon), so these lights only touch the 3D
@@ -693,7 +694,7 @@ public static class NeonStrikeSetup
 
         // Neutral objectives
         var obj = new GameObject("OBJECTIVES").transform;
-        var cath = NetObjPrim("THE CATHEDRAL SIGNAL", obj, PrimitiveType.Cylinder, new Vector3(-14, 2, 14), new Vector3(4, 2, 4), mats.neutral);
+        var cath = NetObjPrim("THE CATHEDRAL SIGNAL", obj, PrimitiveType.Cylinder, OnGround(new Vector3(-14, 2, 14)), new Vector3(4, 2, 4), mats.neutral);
         cath.AddComponent<CathedralSignalObjective>();
         int c = 0;
         foreach (var p in new[] { new Vector3(-30,0,30), new Vector3(-36,0,12), new Vector3(-12,0,36) })
@@ -829,7 +830,8 @@ public static class NeonStrikeSetup
             else
             {
                 float a = i * 72f * Mathf.Deg2Rad;
-                p.position = pos + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 2.5f + Vector3.up;
+                Vector3 flat = new Vector3(pos.x, 0f, pos.z) + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 2.5f;
+                p.position = OnGround(flat) + Vector3.up;   // each spot on its own floor (sidewalk or street)
             }
             points.Add(p);
         }
@@ -1482,7 +1484,7 @@ public static class NeonStrikeSetup
         int index = int.TryParse(name.Substring(name.LastIndexOf(' ') + 1), out var n) ? Mathf.Clamp(n - 1, 0, 2) : 0;
         var pick = JungleLineup[side == NeonTeam.Architecture ? 0 : 1][index];
 
-        var go = NetObjPrim(name, parent, PrimitiveType.Capsule, pos + Vector3.up, Vector3.one, m);
+        var go = NetObjPrim(name, parent, PrimitiveType.Capsule, OnGround(pos) + Vector3.up, Vector3.one, m);
         var cap = go.GetComponent<CapsuleCollider>();
         if (cap != null) { cap.radius = boss ? 1.5f : 1.0f; cap.height = boss ? 3f : 2.2f; cap.center = new Vector3(0, boss ? 0.5f : 0.1f, 0); }
 
@@ -1510,10 +1512,51 @@ public static class NeonStrikeSetup
 
     static T Zone<T>(string name, Transform parent, Vector3 pos, float radius, Material m) where T : Component
     {
-        var go = NetObjPrim(name, parent, PrimitiveType.Cylinder, pos + Vector3.up * 0.05f, new Vector3(radius * 2, 0.05f, radius * 2), m);
+        var go = NetObjPrim(name, parent, PrimitiveType.Cylinder, OnGround(pos) + Vector3.up * 0.05f, new Vector3(radius * 2, 0.05f, radius * 2), m);
         UnityEngine.Object.DestroyImmediate(go.GetComponent<CapsuleCollider>());
         var col = go.AddComponent<SphereCollider>(); col.isTrigger = true; col.radius = 0.5f;
+        // The solid glowing disc was a greybox marker: big bright-yellow puddles on the street and under Kuro's and
+        // Lullaby's buildings (Kayla, Dec 19). The zone keeps its trigger; what you see is a thin gold ring at its edge.
+        var disc = go.GetComponent<MeshRenderer>();
+        if (disc != null) disc.enabled = false;
+        ZoneRing(name, parent, OnGround(pos), radius);
         return go.AddComponent<T>();
+    }
+
+    static Material zoneRingMat;
+
+    /// <summary>A thin flat ring on the floor marking a zone's edge (unlit, like the painted map).</summary>
+    static void ZoneRing(string name, Transform parent, Vector3 centre, float radius)
+    {
+        const int seg = 128; const float half = 0.07f;
+        var v = new Vector3[seg * 2]; var tris = new int[seg * 6];
+        for (int i = 0; i < seg; i++)
+        {
+            float a = i * Mathf.PI * 2f / seg;
+            var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            v[i * 2] = d * (radius - half); v[i * 2 + 1] = d * (radius + half);
+            int j = (i + 1) % seg;
+            // inner i, outer i, outer j / inner i, outer j, inner j — clockwise seen from above (faces up)
+            tris[i * 6] = i * 2; tris[i * 6 + 1] = j * 2 + 1; tris[i * 6 + 2] = i * 2 + 1;
+            tris[i * 6 + 3] = i * 2; tris[i * 6 + 4] = j * 2; tris[i * 6 + 5] = j * 2 + 1;
+        }
+        var mesh = new Mesh { name = "ZoneRing " + name, vertices = v, triangles = tris };
+        mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        string safe = new string(name.Where(char.IsLetterOrDigit).ToArray());
+        SaveAsset(mesh, $"{MatDir}/ZoneRing{safe}.asset");
+        if (zoneRingMat == null)
+        {
+            zoneRingMat = new Material(Shader.Find("NeonStrike/PaintedSteps")) { name = "ZoneRing", color = new Color(0.95f, 0.78f, 0.25f) };
+            SaveAsset(zoneRingMat, $"{MatDir}/ZoneRing.mat");
+        }
+        var ring = new GameObject(name + " ring");
+        ring.transform.SetParent(parent, false);
+        ring.transform.position = centre + Vector3.up * 0.04f;
+        ring.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = ring.AddComponent<MeshRenderer>();
+        r.sharedMaterial = zoneRingMat;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
     }
 
     static void PointLight(string name, Transform parent, Vector3 pos, Color c, float range)
