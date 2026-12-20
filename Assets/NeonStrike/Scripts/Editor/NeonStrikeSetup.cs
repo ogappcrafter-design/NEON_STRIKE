@@ -530,6 +530,7 @@ public static class NeonStrikeSetup
         hideAfterBake.Clear();
         propMats.Clear();
         archPlateauLoaded = false;
+        cityBlocksLoaded = false;
         zoneRingMat = null;
         InitWallPool();
 
@@ -594,6 +595,7 @@ public static class NeonStrikeSetup
 
         // The Mainframe's painted octagon, raised, with real stairs where the painting draws them
         ArchPlateau(world, paintTex, mats.arch);
+        CityBlocks(world, paintTex);
 
         // Lanes (Strip end → Architecture end)
         var top = new[] { new Vector3(-46, 0, -36), new Vector3(-46, 0, 46), new Vector3(36, 0, 46) };   // The Elevated
@@ -1020,13 +1022,13 @@ public static class NeonStrikeSetup
     /// <paramref name="staticBatch"/> false = leave it to GPU instancing (right for the 100+ repeated wall rocks:
     /// static batching would copy every rock's mesh into memory again).</summary>
     static GameObject PlaceProp(string slot, Transform parent, Vector3 pos, float yaw, float scale = 1f, bool staticBatch = true,
-                                float heightScale = 1f)
+                                float heightScale = 1f, bool onSidewalks = true)
     {
         var mesh = PropMesh(slot, out float fix);
         if (mesh == null) return null;
         var go = new GameObject(slot + " (art)");
         go.transform.SetParent(parent, false);
-        go.transform.position = new Vector3(pos.x, GroundAt(pos), pos.z);
+        go.transform.position = new Vector3(pos.x, GroundAt(pos, onSidewalks), pos.z);
         go.transform.rotation = Quaternion.Euler(0, yaw, 0);
         go.transform.localScale = new Vector3(fix * scale, fix * scale * heightScale, fix * scale);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -1047,7 +1049,7 @@ public static class NeonStrikeSetup
     // The Strip side is streets in the painting (no stairs drawn), so it stays at street level.
     const string ArchPlateauPath = Root + "/Art/Map/ArchPlateau.json";
 
-    [Serializable] class PlateauMesh { public float[] v, uv, col; public int[] paint, flat; }
+    [Serializable] class PlateauMesh { public float[] v, uv, col; public int[] paint, flat, shadow; }
     [Serializable] class PlateauData { public float height; public float[] plateau, solids; public PlateauMesh look, walk; }
     static PlateauData archPlateau;
     static bool archPlateauLoaded;
@@ -1064,18 +1066,31 @@ public static class NeonStrikeSetup
 
     /// <summary>Height of the floor you stand on at <paramref name="p"/>: the Arch plateau top, or 0 on the streets.
     /// (Stair edges count as street; nothing is placed on the steps themselves.)</summary>
-    static float GroundAt(Vector3 p)
+    static float GroundAt(Vector3 p, bool sidewalks = true)
     {
         var d = ArchPlateauData();
-        if (d?.plateau == null || d.plateau.Length < 6) return 0f;
+        if (d?.plateau != null && d.plateau.Length >= 6 && InsideOutline(d.plateau, 0, d.plateau.Length / 2, p)) return d.height;
+        var b = sidewalks ? CityBlocksData() : null;   // the raised sidewalks (Art/Map/CityBlocks.json)
+        if (b?.areaXZ != null && b.areaStart != null)
+            for (int i = 0; i < b.areaStart.Length; i++)
+            {
+                int start = b.areaStart[i], end = i + 1 < b.areaStart.Length ? b.areaStart[i + 1] : b.areaXZ.Length / 2;
+                if (InsideOutline(b.areaXZ, start, end, p))
+                    return b.areaHeight != null && i < b.areaHeight.Length ? b.areaHeight[i] : b.height;
+            }
+        return 0f;
+    }
+
+    /// <summary>Is <paramref name="p"/> (x, z) inside the outline made of points start..end-1 of xz (x0, z0, x1, z1 ...)?</summary>
+    static bool InsideOutline(float[] xz, int start, int end, Vector3 p)
+    {
         bool inside = false;
-        int n = d.plateau.Length / 2;
-        for (int i = 0, j = n - 1; i < n; j = i++)
+        for (int i = start, j = end - 1; i < end; j = i++)
         {
-            float xi = d.plateau[i * 2], zi = d.plateau[i * 2 + 1], xj = d.plateau[j * 2], zj = d.plateau[j * 2 + 1];
+            float xi = xz[i * 2], zi = xz[i * 2 + 1], xj = xz[j * 2], zj = xz[j * 2 + 1];
             if ((zi > p.z) != (zj > p.z) && p.x < (xj - xi) * (p.z - zi) / (zj - zi) + xi) inside = !inside;
         }
-        return inside ? d.height : 0f;
+        return inside;
     }
 
     /// <summary><paramref name="p"/> lifted onto the floor (keeps its own height above it).</summary>
@@ -1094,12 +1109,79 @@ public static class NeonStrikeSetup
         }
         if (n > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         mesh.vertices = v; mesh.uv = uv; mesh.colors = col;
-        bool flat = m.flat != null && m.flat.Length > 0;
-        mesh.subMeshCount = flat ? 2 : 1;
-        mesh.SetTriangles(m.paint ?? new int[0], 0);
-        if (flat) mesh.SetTriangles(m.flat, 1);
+        // Submeshes in this order, empty ones left out: paint, flat (steps), shadow (multiplied onto the street)
+        var subs = new List<int[]> { m.paint ?? new int[0] };
+        if (m.flat != null && m.flat.Length > 0) subs.Add(m.flat);
+        if (m.shadow != null && m.shadow.Length > 0) subs.Add(m.shadow);
+        mesh.subMeshCount = subs.Count;
+        for (int s = 0; s < subs.Count; s++) mesh.SetTriangles(subs[s], s);
         mesh.RecalculateNormals(); mesh.RecalculateBounds();
         return mesh;
+    }
+
+    // ── raised sidewalks ──────────────────────────────────────────────────────────
+    // Kayla, Dec 19: "Raise the map and make it look better". The city blocks painted on the map (the paved squares
+    // between the streets) stand 0.35 m up as real sidewalks: tops wearing the painting, curb faces in shade, and a
+    // soft shadow on the street along every curb. Traced off the painting by tools/city_blocks/ into
+    // Art/Map/CityBlocks.json; this only loads it. Walking: a hidden walk surface ramps smoothly over every curb
+    // (street level 0.35 m out, full height 0.35 m in), so heroes and minions roll on and off without a bump, and
+    // the NavMesh follows it. GroundAt knows the blocks, so camps, zones, towers and props stand on top.
+    const string CityBlocksPath = Root + "/Art/Map/CityBlocks.json";
+    [Serializable] class CityBlocksFile { public float height; public PlateauMesh look, walk; public float[] areaXZ, areaHeight; public int[] areaStart; }
+    static CityBlocksFile cityBlocks;
+    static bool cityBlocksLoaded;
+
+    static CityBlocksFile CityBlocksData()
+    {
+        if (!cityBlocksLoaded)
+        {
+            cityBlocksLoaded = true;
+            cityBlocks = System.IO.File.Exists(CityBlocksPath) ? JsonUtility.FromJson<CityBlocksFile>(System.IO.File.ReadAllText(CityBlocksPath)) : null;
+        }
+        return cityBlocks;
+    }
+
+    static void CityBlocks(Transform world, Texture paint)
+    {
+        var d = CityBlocksData();
+        if (d?.look == null || d.walk == null || paint == null) { Debug.LogWarning("NeonStrike: no Art/Map/CityBlocks.json (or no painting), the city blocks stay flat"); return; }
+        var root = new GameObject("CITY BLOCKS (raised sidewalks)").transform;
+        root.SetParent(world);
+
+        var paintMat = new Material(Shader.Find("NeonStrike/PaintedSteps")) { name = "CityBlocksPaint", mainTexture = paint };
+        SaveAsset(paintMat, $"{MatDir}/CityBlocksPaint.mat");
+        var shadowShader = Shader.Find("NeonStrike/ContactShadow");
+        Material shadowMat = null;
+        if (shadowShader != null)
+        {
+            shadowMat = new Material(shadowShader) { name = "CityBlocksShadow" };
+            SaveAsset(shadowMat, $"{MatDir}/CityBlocksShadow.mat");
+        }
+
+        var lookMesh = PlateauMeshFrom(d.look, "CityBlocks");
+        SaveAsset(lookMesh, $"{MatDir}/CityBlocks.asset");
+        var look = new GameObject("Sidewalks");
+        look.transform.SetParent(root, false);
+        look.AddComponent<MeshFilter>().sharedMesh = lookMesh;
+        var lr = look.AddComponent<MeshRenderer>();
+        bool hasShadow = d.look.shadow != null && d.look.shadow.Length > 0;
+        lr.sharedMaterials = hasShadow ? new[] { paintMat, shadowMat ?? paintMat } : new[] { paintMat };
+        if (hasShadow && shadowMat == null) lookMesh.subMeshCount = 1;   // no shadow shader: drop the shadow rather than paint it
+        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        lr.receiveShadows = false;
+        GameObjectUtility.SetStaticEditorFlags(look, StaticEditorFlags.BatchingStatic);
+
+        var walkMesh = PlateauMeshFrom(d.walk, "CityBlocksWalk");
+        SaveAsset(walkMesh, $"{MatDir}/CityBlocksWalk.asset");
+        var floor = new GameObject("Sidewalk walk surface");
+        floor.transform.SetParent(root, false);
+        floor.layer = 2;   // Ignore Raycast: wall checks don't take a curb ramp for a wall
+        floor.AddComponent<MeshFilter>().sharedMesh = walkMesh;
+        var fr = floor.AddComponent<MeshRenderer>();
+        fr.sharedMaterial = paintMat;
+        floor.AddComponent<MeshCollider>().sharedMesh = walkMesh;
+        GameObjectUtility.SetStaticEditorFlags(floor, StaticEditorFlags.NavigationStatic);
+        hideAfterBake.Add(fr);
     }
 
     static void ArchPlateau(Transform world, Texture paint, Material greybox)
@@ -1277,7 +1359,9 @@ public static class NeonStrikeSetup
         var solid = Block(strip ? "Wall (Strip)" : "Wall (Architecture)", parent, pos + Vector3.up * (WallHeight * 0.5f),
                           new Vector3(length, WallHeight, WallDepth), m, rotY: yaw, navStatic: true, carve: true);
         if (slot == null) return;   // no art yet: the greybox block stays visible
-        if (PlaceProp(slot, parent, pos, yaw + flip + jitter, scale, staticBatch: false, heightScale: height) != null)
+        // Rock walls stay at street level even where they cross a raised sidewalk: a 9 m rock lifted onto a block
+        // would float over the street at its ends, set at street level its foot just disappears into the block.
+        if (PlaceProp(slot, parent, pos, yaw + flip + jitter, scale, staticBatch: false, heightScale: height, onSidewalks: false) != null)
             hideAfterBake.Add(solid.GetComponent<Renderer>());
     }
 
@@ -1421,7 +1505,7 @@ public static class NeonStrikeSetup
             bool art = PropExists(slot);
             Vector3 side = Vector3.Cross(Vector3.up, dir).normalized * (art ? 1.2f : 3.2f);
             Vector3 box = art ? new Vector3(3f, 5f, 3f) : new Vector3(2, 5, 2);
-            var go = NetObjPrim($"{team} {lane} {type}", parent, PrimitiveType.Cube, p + side + Vector3.up * 2.5f, box, m);
+            var go = NetObjPrim($"{team} {lane} {type}", parent, PrimitiveType.Cube, OnGround(p + side) + Vector3.up * 2.5f, box, m);
             if (art)
             {
                 float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;

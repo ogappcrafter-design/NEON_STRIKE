@@ -84,7 +84,16 @@ public static class JungleCreatures
                     ci.importCameras = false; ci.importLights = false;
                     bool loop = loops.TryGetValue(names[i], out var l) ? l : names[i] == "Idle";
                     var ca = ci.defaultClipAnimations;
-                    foreach (var c in ca) { c.name = names[i]; c.loopTime = loop; c.loopPose = loop; c.lockRootPositionXZ = true; c.keepOriginalPositionXZ = true; }
+                    // Root transform: rotation, height and position all baked into the pose, based on the
+                    // original. Without the rotation bake, Unity pulls the armature's axis turn out of the pose as
+                    // "root motion" (which nothing applies), and the skeleton plays tipped 90° onto its tail.
+                    foreach (var c in ca)
+                    {
+                        c.name = names[i]; c.loopTime = loop; c.loopPose = loop;
+                        c.lockRootRotation = true;   c.keepOriginalOrientation = true;
+                        c.lockRootHeightY = true;    c.keepOriginalPositionY = true;
+                        c.lockRootPositionXZ = true; c.keepOriginalPositionXZ = true;
+                    }
                     ci.clipAnimations = ca;
                     ci.SaveAndReimport();
                 }
@@ -157,15 +166,19 @@ public static class JungleCreatures
 
     /// <summary>
     /// These Blender exports keep the axis turn on the armature node ("SpiderRig", "RhinoRig"…) and on its Root and
-    /// Motion bones, and every clip carries those as constant keys. Unity's FBX import applies its own axis conversion
-    /// to that node's rest pose but not to the clip's keys, so as soon as a clip played the whole skeleton tipped
-    /// 90° onto its tail, nose up (Kayla's spider and rhino, Dec 19). Those keys never change, so this copies each
-    /// clip without them: the armature keeps its imported rest pose and every real bone still animates.
+    /// Motion bones, and every clip carries those as constant keys. When a clip played, the whole skeleton tipped 90°
+    /// onto its tail, nose up (Kayla's spider and rhino, Dec 19). Those keys never change, so this copies each clip
+    /// without them (the armature keeps its imported rest pose and every real bone still animates), with the root
+    /// transform baked into the pose so none of that turn can leak out as root motion either.
     /// </summary>
     static AnimationClip WithoutRigCurves(AnimationClip src, string dir, string creature)
     {
         var copy = new AnimationClip { name = src.name, frameRate = src.frameRate, wrapMode = src.wrapMode };
-        AnimationUtility.SetAnimationClipSettings(copy, AnimationUtility.GetAnimationClipSettings(src));
+        var settings = AnimationUtility.GetAnimationClipSettings(src);
+        settings.loopBlendOrientation = true; settings.keepOriginalOrientation = true;   // see the import settings above
+        settings.loopBlendPositionY = true;   settings.keepOriginalPositionY = true;
+        settings.loopBlendPositionXZ = true;  settings.keepOriginalPositionXZ = true;
+        AnimationUtility.SetAnimationClipSettings(copy, settings);
         int kept = 0, dropped = 0;
         foreach (var b in AnimationUtility.GetCurveBindings(src))
         {

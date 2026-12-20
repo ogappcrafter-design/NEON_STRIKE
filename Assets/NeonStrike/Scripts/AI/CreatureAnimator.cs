@@ -26,6 +26,7 @@ public class CreatureAnimator : MonoBehaviour
     Transform[] bones;
     Vector3[] restPos; Quaternion[] restRot; Vector3[] restScale;
     Transform body;
+    Quaternion restBodyInModel;   // the body bone's turn relative to the creature itself, at rest
 
     PlayableGraph graph;
     AnimationMixerPlayable mixer;
@@ -42,6 +43,7 @@ public class CreatureAnimator : MonoBehaviour
         { restPos[i] = bones[i].localPosition; restRot[i] = bones[i].localRotation; restScale[i] = bones[i].localScale; }
         body = bones.FirstOrDefault(t => t.name == "Body") ?? bones.FirstOrDefault(t => t.name == "Hips") ??
                bones.FirstOrDefault(t => t.name == "Pelvis");
+        if (body != null) restBodyInModel = Quaternion.Inverse(transform.rotation) * body.rotation;
     }
 
     void RestorePose()
@@ -51,8 +53,15 @@ public class CreatureAnimator : MonoBehaviour
             if (bones[i] != null) { bones[i].localPosition = restPos[i]; bones[i].localRotation = restRot[i]; bones[i].localScale = restScale[i]; }
     }
 
-    /// <summary>How far the main body bone is turned from its rest pose, in degrees (CI posture check).</summary>
-    public float BodyTilt() => body == null || bones == null ? 0f : Quaternion.Angle(body.localRotation, restRot[System.Array.IndexOf(bones, body)]);
+    /// <summary>How far the main body is tipped from standing, in degrees (CI posture check). Measured against the
+    /// creature itself, not the body bone's parent, so a turn anywhere above it (armature, Root) counts too:
+    /// that's what tipped the spider and rhino onto their tails while the body bone alone looked fine.</summary>
+    public float BodyTilt()
+    {
+        if (body == null) return 0f;
+        Quaternion now = Quaternion.Inverse(transform.rotation) * body.rotation;
+        return Vector3.Angle(restBodyInModel * Vector3.up, now * Vector3.up);
+    }
     public string CurrentClip => current >= 0 ? ((Clip)current).ToString() : "none";
 
     void OnEnable()

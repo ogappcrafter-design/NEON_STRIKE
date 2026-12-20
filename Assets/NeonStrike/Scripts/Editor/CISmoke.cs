@@ -517,6 +517,25 @@ public static class CISmoke
         }
     }
 
+    /// <summary>Raised sidewalks: block tops stand 0.35 m up, the NavMesh is on top of them, and you can walk
+    /// from a block down to the street and back (the curb ramps connect).</summary>
+    static void SidewalkCheck()
+    {
+        bool art = GameObject.Find("Sidewalks") != null;
+        var pts = new[] { new Vector3(-37.66f, 0f, 12.3f), new Vector3(6.76f, 0f, 11.37f), new Vector3(-40.74f, 0f, -28.45f), new Vector3(1.81f, 0f, -13.26f) };
+        string floors = string.Join(",", pts.Select(q => FloorAt(q).ToString("0.00")));
+        string navs = string.Join(",", pts.Select(q => NavMesh.SamplePosition(q + Vector3.up * 0.4f, out var h, 1f, NavMesh.AllAreas) ? h.position.y.ToString("0.00") : "none"));
+        int routes = 0;
+        var tm = TeamManager.Instance;
+        var path = new NavMeshPath();
+        var spawn = tm != null && tm.stripSpawnPoints != null && tm.stripSpawnPoints.Length > 0 ? tm.stripSpawnPoints[0] : null;
+        if (spawn != null && NavMesh.SamplePosition(spawn.position, out var sh, 1.5f, NavMesh.AllAreas))
+            foreach (var q in pts)
+                if (NavMesh.SamplePosition(q + Vector3.up * 0.4f, out var qh, 1f, NavMesh.AllAreas) &&
+                    NavMesh.CalculatePath(sh.position, qh.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) routes++;
+        Note($"SIDEWALKS: art={art} blockFloors={floors} navOnBlocks={navs} (expect ~0.35 each) fountainToBlocks={routes}/{pts.Length} (expect all)");
+    }
+
     /// <summary>Heroes built from Kayla's own rig (RiggedHero): the clips are there and really move the bones.
     /// Poses a copy of the model off to the side, so it works whether or not that hero is in this match.</summary>
     static void RiggedHeroCheck()
@@ -569,17 +588,37 @@ public static class CISmoke
             var body = bones.FirstOrDefault(t => t.name == "Body") ?? bones.FirstOrDefault(t => t.name == "Hips") ?? bones.FirstOrDefault(t => t.name == "Pelvis");
             if (body == null) { UnityEngine.Object.Destroy(copy); continue; }
             Quaternion rest = Quaternion.Inverse(copy.transform.rotation) * body.rotation;
+            // Posed the way the game poses them (Animator + playable, Generic avatar, the clip's root settings),
+            // not with SampleAnimation, which writes the curves straight onto the bones and hid the bug.
+            var an = copy.GetComponent<Animator>() ?? copy.AddComponent<Animator>();
+            if (an.avatar == null) an.avatar = AssetDatabase.LoadAllAssetsAtPath($"Assets/NeonStrike/Models/Creatures/{creature}/{creature}.fbx").OfType<Avatar>().FirstOrDefault();
+            an.runtimeAnimatorController = null; an.applyRootMotion = false; an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             float Tilt(AnimationClip c, float f)
             {
                 if (c == null) return float.NaN;
-                c.SampleAnimation(copy, c.length * f);
+                an.Rebind();
+                var g = UnityEngine.Playables.PlayableGraph.Create("posture");
+                var output = UnityEngine.Animations.AnimationPlayableOutput.Create(g, "a", an);
+                var cp = UnityEngine.Animations.AnimationClipPlayable.Create(g, c);
+                cp.SetApplyFootIK(false);
+                output.SetSourcePlayable(cp);
+                cp.SetTime(c.length * f);
+                g.Evaluate(0f);
                 Quaternion now = Quaternion.Inverse(copy.transform.rotation) * body.rotation;
+                g.Destroy();
                 return Vector3.Angle(rest * Vector3.up, now * Vector3.up);
             }
             float idle = Mathf.Max(Tilt(ca.clips[0], 0.25f), Tilt(ca.clips[0], 0.75f));
             float attack = Tilt(ca.clips[1], 0.5f);
             float rawIdle = Tilt(raw, 0.5f);
-            Note($"CREATURE WORLD POSTURE {creature}: idle={idle:0}° attack={attack:0}° (expect < 35) rawImportedIdle={rawIdle:0}° (90 = the tipped-over bug)");
+            // The old way, for comparison: the same idle with the root rotation not baked into the pose
+            var unbaked = UnityEngine.Object.Instantiate(ca.clips[0]);
+            var us = AnimationUtility.GetAnimationClipSettings(unbaked);
+            us.loopBlendOrientation = false; us.keepOriginalOrientation = false; us.loopBlendPositionY = false; us.keepOriginalPositionY = false;
+            AnimationUtility.SetAnimationClipSettings(unbaked, us);
+            float oldWay = Tilt(unbaked, 0.5f);
+            UnityEngine.Object.Destroy(unbaked);
+            Note($"CREATURE WORLD POSTURE {creature}: idle={idle:0}° attack={attack:0}° importedIdle={rawIdle:0}° (expect < 35) oldUnbakedIdle={oldWay:0}° (90 = the tipped-over bug)");
             UnityEngine.Object.Destroy(copy);
         }
     }
@@ -630,6 +669,7 @@ public static class CISmoke
         RiggedHeroCheck();
         CreatureWorldPosture();
         UnitChecks();
+        SidewalkCheck();
         PostureReport();
         if (burnTest != null)
             Note($"FX BURN: {burnTest.heroDisplayName} burning={burnTest.GetComponent<StatusEffectSystem>().isBurning.Value} fireOnScreen={NeonFX.ActiveCount("Burn")} (expect True / 1+)");
