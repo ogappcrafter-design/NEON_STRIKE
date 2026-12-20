@@ -142,12 +142,13 @@ public class HeroClipAnimator : MonoBehaviour
         bool moving = speed > 0.5f;
         if (model != null)
         {
-            lean = Mathf.Lerp(lean, moving ? maxLean * Mathf.Clamp01(speed / 5f) : 0f, 1f - Mathf.Exp(-8f * dt));
+            lean = Mathf.Lerp(lean, moving ? maxLean * Mathf.Clamp01(speed / BaseHero.ChampionMoveSpeed) : 0f, 1f - Mathf.Exp(-8f * dt));
             model.localRotation = Quaternion.Euler(lean, 0f, 0f);
         }
 
         if (Time.time < actionUntil) return;
-        if (moving && State(move) != null) Loop(move, moveSpeedUp, 0.2f);
+        // moveSpeedUp was tuned at 5 m/s: keep the clip in step with how fast the hero actually goes, so feet don't skate
+        if (moving && State(move) != null) Loop(move, moveSpeedUp * Mathf.Clamp(speed / 5f, 0.55f, 1.5f), 0.2f);
         else Loop(idle, 1f, 0.25f);
     }
 }

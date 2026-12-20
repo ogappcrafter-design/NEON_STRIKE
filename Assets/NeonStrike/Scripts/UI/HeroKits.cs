@@ -34,7 +34,7 @@ public static class HeroKits
                 A("Q", "The Signal", "15s", "A pulse that pulls nearby enemies toward you and damages them. Wider and stronger with Resonance; at 8+ it also stuns."),
                 A("W", "Architecture", "20s", "Drive a spike into one close enemy: huge damage and a stun that lasts longer with Resonance. Bonus damage if The Signal just pulled them."),
                 A("E", "Something Trying", "45s", "Reach out and heal the nearest ally. If no one is close, you heal yourself."),
-                A("R", "Full Cathedral", "ONCE PER MATCH", "6s of total damage immunity, and nearby allies get +100% damage and +50% move speed. Afterward you're badly weakened for 8s."),
+                A("R", "Full Cathedral", "ONCE PER MATCH", "6s of total damage immunity, and nearby allies get +100% damage. Afterward you're badly weakened for 8s."),
             } } },
 
         { "CHEFKURO", new Kit {
@@ -55,7 +55,7 @@ public static class HeroKits
                 P("For Research", "Every enemy your poison kills gives a Compound stack (max 20): more ability power and longer poisons. Stacks never reset."),
                 A("Q", "Inject", "6s", "Damage plus 5s of poison. Inject the same target again to MUTATE it: all their remaining poison damage doubles."),
                 A("W", "Contamination Cloud", "18s", "A toxic cloud for 5s that keeps re-poisoning enemies inside. Leaving doesn't stop the ticks right away."),
-                A("E", "Experiment", "22s", "Inject yourself: for 4s your poisons spread to a nearby enemy, you move 25% faster and you heal a little. He laughs."),
+                A("E", "Experiment", "22s", "Inject yourself: for 4s your poisons spread to a nearby enemy and you heal a little. He laughs."),
                 A("R", "Full Formula", "140s", "Detonate every poison stack on every enemy in range. 3+ stacks also roots them, then everyone gets poisoned again."),
             } } },
 
@@ -88,7 +88,7 @@ public static class HeroKits
                 P("Probability Field", "Gain Lucky stacks (max 3) every few seconds and on takedowns; more stacks, better rolls. Once per life, a killing blow leaves you at 1 HP with full stacks."),
                 A("Q", "Lucky Shot", "7s", "A bolt that always hits, then chains to one more enemy per Lucky stack at half damage. At max stacks it also stuns."),
                 A("W", "Roll the Dice", "18s", "Hit an enemy with a random stun, root, slow, or nothing (still damage). Stacks tip the odds; at 3 it's always a stun."),
-                A("E", "Scatter Dash", "14s", "Dash roughly where you aim, damaging anyone you pass, then get a speed boost. At 3 stacks you land exactly and stun."),
+                A("E", "Scatter Dash", "14s", "Dash roughly where you aim, damaging anyone you pass. At 3 stacks you land exactly and stun."),
                 A("R", "Eleven Years", "120s", "Max out your luck, blast nearby enemies and heal nearby allies. For 11s every ability works as if you're at max stacks."),
             } } },
 

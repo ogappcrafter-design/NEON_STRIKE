@@ -52,6 +52,9 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
 
 ## Known gaps (honest list)
 
+- **Movement speed (Dec 20):** every champion walks at the same 3.6 m/s (`BaseHero.ChampionMoveSpeed`; minions 3.3).
+  Only boots make anyone faster, and only the best pair counts. Ability, passive, corruption and objective speed-ups no
+  longer add speed (slows still work). The per-hero `moveSpeed` values are kept but unused. Run animations follow the new speed.
 - **Not playtested.** Numbers are first-pass. Expect "this hero is broken strong / useless" moments.
 - **Greybox only.** Capsules and cubes until 3D models exist.
 - **No ability VFX yet.** Every ability has a ClientRpc hook marked `/* hook */` where effects go.

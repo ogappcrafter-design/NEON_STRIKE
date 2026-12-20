@@ -22,7 +22,7 @@ public class ProceduralRigAnimator : MonoBehaviour
     [Range(0.3f, 0.7f)] public float duty = 0.4f;
     [Tooltip("How high a stepping foot lifts, as a share of leg length")]
     public float stepLift = 0.22f;
-    public float runSpeedForFullCycle = 5f;
+    public float runSpeedForFullCycle = BaseHero.ChampionMoveSpeed;   // a hero at normal walking speed gets the full run
     [Tooltip("Set by AutoRigger when the hero wears a dress/robe/long coat (its hem swings with the legs)")]
     public bool skirt;
     public float armHang = 72f;           // degrees down from the T-pose

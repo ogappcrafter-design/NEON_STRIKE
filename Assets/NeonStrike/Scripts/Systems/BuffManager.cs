@@ -156,19 +156,28 @@ public class BuffManager : NetworkBehaviour
     //  INTERNAL
     // ─────────────────────────────────────────────────────────────────────────
 
+    /// <summary>Speed rule (Kayla, Dec 20): only boots make a champion faster, and only one pair counts (the best,
+    /// like League). Ability, passive and objective speed-ups no longer add speed; slows (negative values) still apply.
+    /// Shop items put their speed in as "Item_&lt;id&gt;_Speed", and only the Speed-category boots carry any.</summary>
+    static bool IsBootsSpeed(ActiveBuff b) => b.buffId != null && b.buffId.StartsWith("Item_") && b.buffId.EndsWith("_Speed");
+
     private void RecalculateTotals()
     {
-        float dmg = 0f, spd = 0f, heal = 0f, neon = 0f;
+        float dmg = 0f, spd = 0f, heal = 0f, neon = 0f, boots = 0f;
         foreach (var b in activeBuffs)
         {
             switch (b.type)
             {
                 case BuffType.DamageBonus:        dmg  += b.magnitude; break;
-                case BuffType.MoveSpeedBonus:     spd  += b.magnitude; break;
+                case BuffType.MoveSpeedBonus:
+                    if (b.magnitude < 0f) spd += b.magnitude;                                  // slows still slow
+                    else if (IsBootsSpeed(b)) boots = Mathf.Max(boots, b.magnitude);           // best boots only
+                    break;
                 case BuffType.HealingBonus:       heal += b.magnitude; break;
                 case BuffType.NeonGenerationBonus:neon += b.magnitude; break;
             }
         }
+        spd += boots;
         totalDamageBonus.Value    = dmg;
         totalMoveSpeedBonus.Value = spd;
         totalHealingBonus.Value   = heal;

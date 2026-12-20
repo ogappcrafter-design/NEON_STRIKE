@@ -60,6 +60,10 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     public string heroDisplayName = "Hero";
 
     [Header("Movement & Combat")]
+    /// <summary>Every champion walks at this speed (m/s). Only boots make anyone faster (see BuffManager); slows
+    /// still slow. Kayla, Dec 20: low-HP enemies were running away too fast to chase.</summary>
+    public const float ChampionMoveSpeed = 3.6f;
+    [Tooltip("Old per-hero walk speed. No longer used for walking: everyone moves at ChampionMoveSpeed + boots")]
     public float moveSpeed   = 5f;
     public float attackRange = 2f;
 
@@ -793,7 +797,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
         Vector3 motion = Vector3.zero;
         if (statusMult > 0f && dir.sqrMagnitude > 0.01f)
         {
-            motion = dir.normalized * moveSpeed * statusMult * Mathf.Max(0.1f, buffMult) * dt;
+            motion = dir.normalized * ChampionMoveSpeed * statusMult * Mathf.Max(0.1f, buffMult) * dt;
             transform.forward = dir.normalized;
         }
         // On the floor, hold the feet down a little more than the slope drops: walking down the plaza steps (a
