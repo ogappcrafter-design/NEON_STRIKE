@@ -463,6 +463,18 @@ public static class CISmoke
         var midM = UnityEngine.Object.FindObjectsOfType<Minion>().Where(x => x.IsTargetAlive && Mathf.Abs(x.transform.position.x - x.transform.position.z) < 9f).ToList();
         int archOut = midM.Count(x => x.TargetTeam == NeonTeam.Architecture && x.transform.position.x + x.transform.position.z < 64f);
         int stripOut = midM.Count(x => x.TargetTeam == NeonTeam.TheStrip && x.transform.position.x + x.transform.position.z > -64f);
+        // River (Dec 21, Kayla: a rock wall cut through the STRIKE river): sweep both branches, 1 m inside each bank
+        var wetWalls = new HashSet<Transform>();
+        foreach (var (path, r) in new[] { (NeonStrikeSetup.ChannelLine, NeonStrikeSetup.ChannelHalfWidth - 1f),
+                                          (NeonStrikeSetup.ChannelArm, NeonStrikeSetup.ChannelArmHalfWidth - 1f) })
+            for (int i = 0; i < path.Length - 1; i++)
+                for (float f = 0f; f <= 1.001f; f += 0.05f)
+                    foreach (var c in Physics.OverlapSphere(Vector3.Lerp(path[i], path[i + 1], f) + Vector3.up, r))
+                        for (var tr = c.transform; tr != null; tr = tr.parent)
+                            if (tr.name == "ARENA WALLS" || tr.name == "Jungle Walls") { wetWalls.Add(c.transform); break; }
+        Note($"RIVER CLEAR: {wetWalls.Count} wall pieces in the water (expect 0) " +
+             string.Join(" ", wetWalls.Take(6).Select(w => $"[{w.name} ({w.position.x:0},{w.position.z:0})]")));
+
         Note($"MID LANE MINIONS: {midM.Count} on mid, out of their base: Architecture {archOut}, Strip {stripOut} (expect both > 0) " +
              string.Join(" ", midM.Take(10).Select(x => $"[{(x.TargetTeam == NeonTeam.TheStrip ? "S" : "A")} ({x.transform.position.x:0},{x.transform.position.z:0})]")));
         foreach (var (name, from) in new[] { ("Architecture", new Vector3(46f, 0f, 46f)), ("Strip", new Vector3(-46f, 0f, -46f)) })

@@ -44,6 +44,13 @@ public class TutorialDirector : MonoBehaviour
     TMP_Text body, nameplate, tapHint, objectiveText, skipText;
     bool tapped;
     RectTransform highlightTarget;
+
+    // Shop coach (Dec 21, Kayla: Dr. Rot's box sat over the shop, so you couldn't see the boots to buy them)
+    RectTransform shopCoach;
+    TMP_Text shopCoachText;
+    ShopUI shopUi;
+    bool shopDocked;
+    int coachStage = -1;
     readonly Dictionary<string, Sprite> faces = new Dictionary<string, Sprite>();
 
     // World guide
@@ -468,6 +475,20 @@ public class TutorialDirector : MonoBehaviour
         objectiveText.richText = true; objectiveText.enableAutoSizing = true; objectiveText.fontSizeMin = 15; objectiveText.fontSizeMax = 24;
         objective.gameObject.SetActive(false);
 
+        // Shop coach: while the shop is open on the shop step, Dr. Rot's box and the objective step aside and this
+        // slim chip sits in the empty middle of the shop's header strip, between its title and the Neon balance.
+        // The shop panel is 1800 x 980 and centred, so its header row is 428 above the screen's centre line.
+        // Nothing in it takes a tap, so every card and button under the tutorial stays pressable.
+        shopCoach = R("ShopCoach", canvasRt, new Vector2(0.5f, 0.5f), new Vector2(70, 428), new Vector2(470, 74));
+        var cbg = shopCoach.gameObject.AddComponent<Image>();
+        cbg.color = new Color(0.02f, 0.06f, 0.03f, 0.92f);
+        NeonStyle.Glassify(cbg, Toxic);
+        NeonStyle.AddRim(shopCoach, Toxic, 2f);
+        shopCoachText = Label(R("T", shopCoach, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(440, 64)), "", 26, Color.white, TextAlignmentOptions.Center, false);
+        shopCoachText.richText = true; shopCoachText.enableAutoSizing = true; shopCoachText.fontSizeMin = 16; shopCoachText.fontSizeMax = 26;
+        foreach (var g in shopCoach.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;
+        shopCoach.gameObject.SetActive(false);
+
         // Skip
         var sk = R("Skip", canvasRt, new Vector2(0.5f, 1f), new Vector2(-660, -40), new Vector2(260, 52));
         var skbg = sk.gameObject.AddComponent<Image>(); skbg.color = new Color(0.05f, 0.05f, 0.08f, 0.85f);
@@ -544,6 +565,73 @@ public class TutorialDirector : MonoBehaviour
         return s;
     }
 
+    /// <summary>Shop step: while the shop is open, hide the dialogue box and objective (they covered the cards) and
+    /// walk the player through it with the chip and the ring: SPEED tab, then a pair of boots, then BUY.
+    /// Closing the shop without buying brings the box back and points at the SHOP button again.</summary>
+    void ShopCoach()
+    {
+        if (shopCoach == null) return;
+        bool active = CurrentStep == "shop" && !bought;
+        if (active && shopUi == null) shopUi = FindObjectOfType<ShopUI>(true);
+        bool open = active && shopUi != null && shopUi.isActiveAndEnabled;
+        if (open != shopDocked)
+        {
+            shopDocked = open;
+            shopCoach.gameObject.SetActive(open);
+            if (open)
+            {
+                box.gameObject.SetActive(false);
+                objective.gameObject.SetActive(false);
+                NeonZap.Fire(shopCoach, Toxic, 0.5f);
+                coachStage = -1;
+            }
+            else
+            {
+                HighlightRect(null);
+                if (active)
+                {
+                    box.gameObject.SetActive(true);
+                    objective.gameObject.SetActive(true);
+                    Highlight("ShopButton");
+                }
+            }
+        }
+        if (!open) return;
+
+        var sel = shopUi.Selected;
+        int stage = sel != null && sel.category == ItemCategory.Speed ? 2 : shopUi.Filter == ItemCategory.Speed ? 1 : 0;
+        if (stage == coachStage) return;
+        coachStage = stage;
+        switch (stage)
+        {
+            case 0: shopCoachText.text = "Tap the <color=#73FF40>SPEED</color> tab";          HighlightRect(shopUi.Tab("SPEED")); break;
+            case 1: shopCoachText.text = "Tap a pair of <color=#73FF40>boots</color>";        HighlightRect(shopUi.CardFor("kineti_step_thrusters")); break;
+            default: shopCoachText.text = "Now tap <color=#73FF40>BUY</color>";               HighlightRect(shopUi.BuyButton); break;
+        }
+        NeonZap.Fire(shopCoach, Toxic, 0.35f);
+    }
+
+    void HighlightRect(RectTransform target)
+    {
+        highlightTarget = target;
+        highlight.gameObject.SetActive(target != null && target.gameObject.activeInHierarchy);
+    }
+
+#if UNITY_EDITOR
+    /// <summary>CI screenshots only: park the tutorial on its shop step without playing the steps before it.</summary>
+    public void CiShowShopStep()
+    {
+        StopAllCoroutines();
+        CurrentStep = "shop";
+        bought = false;
+        ShowBox("scheming", "", false);
+        body.text = "The <b>fountain</b> heals you and burns intruders. Neon trickles in every second, kills pay extra. Here's a <b>grant</b>: tap <b>SHOP</b> and buy something. Boots, perhaps.";
+        objective.gameObject.SetActive(true);
+        objectiveText.text = "OBJECTIVE  ›  Open the SHOP and buy an item";
+        Highlight("ShopButton");
+    }
+#endif
+
     void Highlight(string path)
     {
         highlightTarget = null;
@@ -586,6 +674,7 @@ public class TutorialDirector : MonoBehaviour
     void LateUpdate()
     {
         float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f);
+        ShopCoach();
 
         // Highlight ring follows its HUD control
         if (highlightTarget != null && highlight.gameObject.activeSelf)

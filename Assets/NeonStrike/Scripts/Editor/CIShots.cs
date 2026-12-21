@@ -122,7 +122,26 @@ public static class CIShots
                     HUDManager.PostToast("SHOT: toast on the kit ribbon", 6f);
                     Next(t, 18f); break;                                            // let a minion wave walk out
                 }
-                case 17: Prepare("09_hud_minions", t); Next(t, 2f); break;
+                case 17: BarNote(); Prepare("09_hud_minions", t); Next(t, 2f); break;
+                // Tutorial shop step (Dec 21: Dr. Rot's box covered the shop): the box with the SHOP button ringed,
+                // then the shop open with the box out of the way and the coach on the SPEED tab, then on the boots
+                case 18:
+                {
+                    var td = TutorialDirector.Instance != null ? TutorialDirector.Instance : TutorialDirector.Create();
+                    Next(t, 1.5f); break;
+                }
+                case 19: TutorialDirector.Instance?.CiShowShopStep(); Next(t, 1.5f); break;
+                case 20: Prepare("10_tutorial_shop_step", t); Next(t, 2f); break;
+                case 21: Invoke(UnityEngine.Object.FindObjectOfType<ShopUI>(true), "Open"); Next(t, 2f); break;
+                case 22: Prepare("11_tutorial_shop_open", t); Next(t, 2f); break;
+                case 23:
+                {
+                    var shop = UnityEngine.Object.FindObjectOfType<ShopUI>(true);
+                    var m = shop != null ? shop.GetType().GetMethod("SetFilter", BindingFlags.Instance | BindingFlags.NonPublic) : null;
+                    m?.Invoke(shop, new object[] { 5 });   // SPEED
+                    Next(t, 1.5f); break;
+                }
+                case 24: Prepare("12_tutorial_boots", t); Next(t, 2f); break;
                 default: Quit(); return;
             }
         }
@@ -130,6 +149,38 @@ public static class CIShots
     }
 
     static void Next(float t, float wait) { step++; stepAt = t + wait; }
+
+    /// <summary>Where the local hero's over-head bar sits against the hero on screen (it floated far too high in
+    /// the Dec 21 shots): feet and head points, the measured bar height, and the bar's position on its canvas.</summary>
+    static void BarNote()
+    {
+        try
+        {
+            var h = LocalHero(); var cam = Camera.main;
+            if (h == null || cam == null) { Note("BAR: no hero or camera"); return; }
+            Vector3 feet = cam.WorldToScreenPoint(h.transform.position);
+            var list = typeof(WorldBars).GetField("entries", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null) as System.Collections.IEnumerable;
+            if (list == null) { Note("BAR: no entries field"); return; }
+            foreach (var e in list)
+            {
+                var et = e.GetType();
+                var anchor = et.GetField("anchor")?.GetValue(e) as Transform;
+                if (anchor != h.transform) continue;
+                float height = (float)(et.GetField("height")?.GetValue(e) ?? -1f);
+                var root = et.GetField("root")?.GetValue(e) as RectTransform;
+                Vector3 top = cam.WorldToScreenPoint(h.transform.position + Vector3.up * height);
+                float topY = float.MinValue;
+                foreach (var r in h.GetComponentsInChildren<Renderer>()) if (r.enabled) topY = Mathf.Max(topY, r.bounds.max.y);
+                Note($"BAR: hero {h.heroDisplayName} at ({h.transform.position.x:0.0},{h.transform.position.y:0.0},{h.transform.position.z:0.0}) " +
+                     $"renderer top y={topY:0.0} measured height={height:0.00} | screen feet=({feet.x:0},{feet.y:0}) barPoint=({top.x:0},{top.y:0}) " +
+                     $"cam px {cam.pixelWidth}x{cam.pixelHeight} | bar anchored=({(root != null ? root.anchoredPosition.x : 0):0},{(root != null ? root.anchoredPosition.y : 0):0}) " +
+                     $"canvas {(root != null && root.parent is RectTransform pr ? pr.rect.size.ToString() : "-")}");
+                return;
+            }
+            Note("BAR: local hero not tracked");
+        }
+        catch (Exception ex) { Note("BAR NOTE FAILED: " + ex.Message); }
+    }
 
     static BaseHero LocalHero()
     {

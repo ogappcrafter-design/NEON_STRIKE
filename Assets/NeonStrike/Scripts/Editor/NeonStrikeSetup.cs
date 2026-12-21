@@ -616,17 +616,21 @@ public static partial class NeonStrikeSetup
         var wallSpots = new (Vector3 pos, NeonTeam side)[]
         {
             (new Vector3(-22, 0, 10),  NeonTeam.TheStrip),     (new Vector3(-10, 0, 22), NeonTeam.Architecture),
-            (new Vector3(2, 0, -18),   NeonTeam.TheStrip),     (new Vector3(30, 0, -8),  NeonTeam.Architecture),
+            (new Vector3(2, 0, -18),   NeonTeam.TheStrip),
             (new Vector3(-30, 0, 28),  NeonTeam.Architecture), (new Vector3(28, 0, -30), NeonTeam.TheStrip),
-            (new Vector3(16, 0, 30),   NeonTeam.Architecture), (new Vector3(30, 0, 16),  NeonTeam.Architecture),
-            (new Vector3(-16, 0, -30), NeonTeam.TheStrip),     (new Vector3(-30, 0, -16), NeonTeam.TheStrip),
+            (new Vector3(16, 0, 30),   NeonTeam.Architecture),
+            (new Vector3(-30, 0, -16), NeonTeam.TheStrip),
         };
         foreach (var spot in wallSpots)
             WallPiece(walls, spot.pos, jungleDir, spot.side == NeonTeam.TheStrip, mats.wall);
+        // Dec 21 (Kayla: "a rock wall cuts through the Strike River... a river will be cut off and not keep flowing"):
+        // three of these sat in the water. The one at (30,-8) poked straight into the river from its east bank; it now
+        // lies along that bank instead. (30,16) sat in the pink branch and (-16,-30) across the river's west end;
+        // both are gone, because neither bank there has room for a rock.
+        WallPiece(walls, new Vector3(30.8f, 0, -8.8f), new Vector2(0.73f, 0.69f).normalized, false, mats.wall);
 
         // The Channel — follows the rainbow river in the painting (traced from the image, metres)
-        var channelPath = new[] { new Vector3(-11,0,-33), new Vector3(3,0,-31), new Vector3(11,0,-29), new Vector3(15,0,-24),
-                                  new Vector3(14.5f,0,-16), new Vector3(21,0,-5), new Vector3(30,0,3.5f), new Vector3(39,0,9.5f) };
+        var channelPath = ChannelLine;
         var channels = new List<TheChannel>();
         var channelRoot = new GameObject("THE CHANNEL").transform; channelRoot.SetParent(world);
         for (int i = 0; i < channelPath.Length - 1; i++)
@@ -1277,6 +1281,35 @@ public static partial class NeonStrikeSetup
     const float BaseClear   = 16f;    // no lane walls this close to a nexus: the base stays open (clears the Arch stairs too)
     const float ChannelClear = 11f;   // ...or this close to The Channel's centre line (the river is ~14 m wide)
 
+    /// <summary>The Channel's centre line: follows the rainbow river in the painting (traced from the image, metres).</summary>
+    internal static readonly Vector3[] ChannelLine =
+    {
+        new Vector3(-11, 0, -33), new Vector3(3, 0, -31), new Vector3(11, 0, -29), new Vector3(15, 0, -24),
+        new Vector3(14.5f, 0, -16), new Vector3(21, 0, -5), new Vector3(30, 0, 3.5f), new Vector3(39, 0, 9.5f),
+    };
+    internal const float ChannelHalfWidth = 7f;
+    /// <summary>The painting's second, pink branch: leaves the river at (21,-5) and runs up to the edge of mid near the
+    /// Architecture side. The 3D river follows the main line, but walls must stay out of this water too.</summary>
+    internal static readonly Vector3[] ChannelArm = { new Vector3(21, 0, -5), new Vector3(23, 0, 7), new Vector3(27.5f, 0, 18.5f) };
+    internal const float ChannelArmHalfWidth = 4.5f;
+
+    /// <summary>Would a ~9 m wall piece centred at <paramref name="p"/> and running along <paramref name="d"/> sit in
+    /// the water? Tests the piece's whole length and its 1.5 m half-thickness against both river branches.</summary>
+    static bool InTheRiver(Vector3 p, Vector2 d)
+    {
+        Vector2 c = new Vector2(p.x, p.z), h = d.normalized * 4.5f;
+        float PathDist(Vector3[] path)
+        {
+            float best = float.MaxValue;
+            for (int i = 0; i < path.Length - 1; i++)
+                best = Mathf.Min(best, SegSegDistance(c - h, c + h, new Vector2(path[i].x, path[i].z), new Vector2(path[i + 1].x, path[i + 1].z)));
+            return best;
+        }
+        return PathDist(ChannelLine) < ChannelHalfWidth + WallDepth * 0.5f
+            || PathDist(ChannelArm) < ChannelArmHalfWidth + WallDepth * 0.5f;
+    }
+    static int riverTrimmed;
+
     static System.Random wallRng;
     static List<string> stripWalls, archWalls, stripCorners, archCorners;
     static float stripCornerReach, archCornerReach;
@@ -1444,8 +1477,8 @@ public static partial class NeonStrikeSetup
         LaneWall(lanes, mid, 7f,  +1, 0, m, keepClear, channelPath, exits);
         LaneWall(lanes, mid, 7f,  -1, 2, m, keepClear, channelPath, exits);
         LaneWall(lanes, bot, 10f, -1, 0, m, keepClear, channelPath, exits);
-        Debug.Log($"[NEON STRIKE] Lane walls: {exitTrimmed} pieces left out to keep the base exits open");
-        exitTrimmed = 0;
+        Debug.Log($"[NEON STRIKE] Lane walls: {exitTrimmed} pieces left out to keep the base exits open, {riverTrimmed} left out of the river");
+        exitTrimmed = 0; riverTrimmed = 0;
     }
 
     /// <summary>Closest distance between segments ab and cd on the floor.</summary>
@@ -1516,6 +1549,7 @@ public static partial class NeonStrikeSetup
                 Vector3 p = Vector3.Lerp(a, b, (k + 0.5f) / n);
                 if (keepClear.Any(c => (new Vector2(p.x - c.p.x, p.z - c.p.z)).magnitude < c.r)) continue;
                 if (DistanceToPath(p, channelPath) < ChannelClear) continue;
+                if (InTheRiver(p, d)) { riverTrimmed++; continue; }   // a wall across the water would dam the river
                 if (exits != null)
                 {
                     // the piece is ~9 m long: test its whole length against every base exit

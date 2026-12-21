@@ -59,6 +59,17 @@ public class ShopUI : MonoBehaviour
     BaseHero hero;
     NeonCurrency neon;
 
+    // Read by the tutorial's shop coach, which points at the SPEED tab, a pair of boots, then BUY
+    public ItemDefinition Selected => selected;
+    public ItemCategory? Filter => filter;
+    public RectTransform BuyButton => actionBtn;
+    public RectTransform Tab(string label) => panel != null ? panel.Find("Tab_" + label) as RectTransform : null;
+    public RectTransform CardFor(string itemId)
+    {
+        foreach (var c in cards) if (c.item != null && c.item.itemId == itemId) return c.card;
+        return null;
+    }
+
     public static ShopUI Create(RectTransform hudRoot)
     {
         var go = new GameObject("ShopUI", typeof(RectTransform));
