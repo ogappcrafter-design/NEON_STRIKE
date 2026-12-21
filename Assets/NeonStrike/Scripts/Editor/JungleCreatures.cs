@@ -25,6 +25,7 @@ public static class JungleCreatures
         public float height;               // > 0: size by height instead (upright creatures holding long weapons)
         public float emitStrength = 1.5f;
         public bool palette;               // flat-colour palette texture: point filter, no mipmaps, no compression
+        public float attackSeconds;        // > 0: attack clips play at their own speed up to this long (default 0.85 s)
         public string[] hide = new string[0];
     }
 
@@ -34,6 +35,9 @@ public static class JungleCreatures
         { "Spino",      new Def { attack = "Bite",   spawn = "Wake",  roar = "Roar",   tex = "T_Spino",       normal = "T_Spino_Normal",
                                   emit = "T_Spino_Emit", emitStrength = 1.8f, size = 5.4f } },
         { "Rat",        new Def { attack = "Bite",   spawn = "GetUp", roar = "Threat", tex = "T_Rat_Plague",  size = 1.9f } },
+        // Maintenance Level attack camp (Dec 21, replaces the Plague Rat now that RUBBLE is the rat): Kayla's Mech Deer
+        { "Deer",       new Def { attack = "Ram",    spawn = "Prance", roar = "Slam",  tex = "T_Deer",        emit = "T_Deer_Emit",
+                                  emitStrength = 2.0f, height = 2.7f, attackSeconds = 1.3f } },
         // Maintenance Level defense camp (Dec 20, replaces the Scrap Spider): Kayla's SHOGUN, katana in hand
         { "Shogun",     new Def { attack = "Slash",  spawn = "Wake",  roar = "Taunt",  tex = "T_Shogun",      emit = "T_Shogun_Emit",
                                   emitStrength = 2.2f, height = 2.5f, palette = true } },
@@ -41,6 +45,9 @@ public static class JungleCreatures
                                   hide = new[] { "WargTack", "WargMask" } } },
         { "ZombieWolf", new Def { attack = "Bite",   spawn = "GetUp", roar = "Howl",   tex = "T_ZombieWolf",  size = 2.1f } },
         { "Bear",       new Def { attack = "Swipe",  spawn = "Wake",  roar = "Roar",   tex = "T_Bear",        size = 2.8f } },
+        // Mid-game boss (Dec 21): Kayla's RUBBLE, armored cyber-rat. The spin hits everyone around him
+        { "Rubble",     new Def { attack = "Spin",   spawn = "Leap",  roar = "Guard",  tex = "T_Rubble",      emit = "T_Rubble_Emit",
+                                  emitStrength = 1.6f, height = 3.4f, attackSeconds = 1.4f } },
     };
 
     [System.Serializable] class ClipInfo { public string name; public bool loop; }
@@ -172,6 +179,7 @@ public static class JungleCreatures
             if (clips[0] != null) legacy.clip = clips[0];
             var ca2 = model.AddComponent<CreatureAnimator>();
             ca2.clips = clips;
+            if (d.attackSeconds > 0f) ca2.maxAttackSeconds = d.attackSeconds;
 
             Debug.Log($"[NEON STRIKE] Jungle: {creature} placed in {camp.name} (clips {clips.Count(c => c != null)}/6)");
             return true;

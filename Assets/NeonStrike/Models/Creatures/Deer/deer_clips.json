@@ -1,0 +1,67 @@
+{
+ "clips": [
+  {
+   "name": "Idle",
+   "frames": 120,
+   "fps": 30,
+   "loop": true,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Ram",
+   "frames": 38,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Hit",
+     "time": 0.5
+    }
+   ]
+  },
+  {
+   "name": "Prance",
+   "frames": 60,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Slam",
+   "frames": 105,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Roar",
+     "time": 0.5
+    }
+   ]
+  },
+  {
+   "name": "Hit",
+   "frames": 10,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Death",
+   "frames": 40,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Dead",
+     "time": 1.0
+    }
+   ]
+  }
+ ]
+}

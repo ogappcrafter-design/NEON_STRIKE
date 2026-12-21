@@ -714,6 +714,9 @@ public static partial class NeonStrikeSetup
         var nanaB = Zone<NanaBlock>("NANA'S BLOCK (east)", obj, new Vector3(-14, 0, 26), 5f, mats.glow);
         nanaA.siblingBlock = nanaB; nanaB.siblingBlock = nanaA;
         Zone<SupplyDrop>("SUPPLY DROP", obj, new Vector3(4, 0, -10), 3f, mats.glow);
+        // Mid-game boss (Kayla, Dec 21): RUBBLE wakes by The Channel at 8:00. (11, -11) sits on the line between the
+        // two bases, so both teams walk the same distance to him, 1.5 m off the river bank and 7 m from the supply drop.
+        RubblePit(obj, new Vector3(11, 0, -11), mats.neutral);
 
         // Rock walls along every lane and around the map edge (needs the objectives above to keep clear of)
         ArenaWalls(world, mats.wall, top, mid, bot, channelPath, obj);
@@ -1577,7 +1580,9 @@ public static partial class NeonStrikeSetup
     // Jungle line-up: [side][camp] = creature, name, reward. Camp 1 on each side is the boss.
     static readonly (string creature, string title, CampReward reward)[][] JungleLineup =
     {
-        new[] { ("Spino", "EMERALD BLADE", CampReward.Both), ("Rat", "PLAGUE RAT", CampReward.Attack), ("Shogun", "SHOGUN UNIT", CampReward.Defense) },  // Maintenance Level
+        // Dec 21: Kayla's Mech Deer (SIGNAL STAG) takes the Plague Rat's camp: it's tech, like the rest of the Maintenance
+        // Level, and RUBBLE is the map's rat now. The Rat files stay in Models/Creatures/Rat; swap the name back to undo.
+        new[] { ("Spino", "EMERALD BLADE", CampReward.Both), ("Deer", "SIGNAL STAG", CampReward.Attack), ("Shogun", "SHOGUN UNIT", CampReward.Defense) },  // Maintenance Level
         new[] { ("Warg", "ALPHA WARG", CampReward.Both),  ("ZombieWolf", "DEAD ZONE WOLF", CampReward.Attack), ("Bear", "BLACKOUT BEAR", CampReward.Defense) }, // Dead Zone
     };
 
@@ -1611,6 +1616,29 @@ public static partial class NeonStrikeSetup
         {
             var mr = go.GetComponent<MeshRenderer>(); if (mr != null) mr.enabled = false;
         }
+    }
+
+    /// <summary>RUBBLE's pit: a neutral boss, empty until 8:00, whose kill buffs the killer's whole team.</summary>
+    static void RubblePit(Transform parent, Vector3 pos, Material m)
+    {
+        var go = NetObjPrim("RUBBLE'S PIT", parent, PrimitiveType.Capsule, OnGround(pos) + Vector3.up, Vector3.one, m);
+        var cap = go.GetComponent<CapsuleCollider>();
+        if (cap != null) { cap.radius = 1.4f; cap.height = 3.2f; cap.center = new Vector3(0, 0.6f, 0); }
+        go.AddComponent<NetworkTransform>();
+        var camp = go.AddComponent<JungleCamp>();
+        camp.campName = "Rubble's Pit"; camp.associatedTeam = NeonTeam.None; camp.monsterName = "RUBBLE";
+        camp.difficulty = CampDifficulty.Hard; camp.reward = CampReward.Both; camp.teamWideBuff = true;
+        camp.firstSpawnAt = 480f; camp.respawnTime = 300f; camp.announce = true; camp.buffId = "Rubble";
+        camp.hpOverride = 4200f; camp.damageOverride = 85f; camp.aoeRadius = 4.2f; camp.hitDelay = 0.5f;
+        camp.attackRange = 3.8f; camp.leashRadius = 10f; camp.attackInterval = 1.7f; camp.pounceCooldown = 1.6f;
+        camp.buffDuration = 150f; camp.attackBuff = 0.25f; camp.defenseBuff = 0.4f;
+        camp.neonRewardMin = 240f; camp.neonRewardMax = 280f; camp.xpReward = 320f;
+        camp.corruptionPointsOnKill = 40f; camp.grantStrikeExposure = true;
+        if (JungleCreatures.Attach(go, "Rubble"))
+        {
+            var mr = go.GetComponent<MeshRenderer>(); if (mr != null) mr.enabled = false;
+        }
+        ZoneRing("RUBBLE'S PIT", parent, OnGround(pos), 6f);
     }
 
     static T Zone<T>(string name, Transform parent, Vector3 pos, float radius, Material m) where T : Component

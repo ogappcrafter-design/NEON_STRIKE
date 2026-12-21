@@ -180,6 +180,8 @@ public static class CISmoke
     }
     static readonly List<BotBrain> pausedBrains = new List<BotBrain>();
 
+    static JungleCamp rubble;
+    static float doseAtk0, doseAp0, doseMax0, doseNeon0;
     static JungleCamp pounceCamp; static BaseHero pounceHero; static Vector3 pounceHome; static float pounceHpBefore;
 
     static void Tick()
@@ -245,6 +247,19 @@ public static class CISmoke
                 Note($"SHOP RESULT: inventory=[{string.Join(",", ShopManager.LocalInventory)}] neonLeft={(nc != null ? nc.neon.Value : -1)} " +
                      $"atk={(h != null ? h.baseAttackDamage : -1)} rangeBonus={(h != null ? h.attackRangeBonus : -1)} items={(ItemDatabase.Instance != null ? ItemDatabase.Instance.AllItems.Count : -1)} " +
                      $"icons={(ItemDatabase.Instance != null ? ItemDatabase.Instance.AllItems.Count(i => i.icon != null) : -1)}");
+                // STRIKE doses: Heart-Breaker (+75 ATK, 30% lifesteal, -25% max HP) and Echo Chamber (+120 AP, no cooldowns 8 s)
+                if (h != null && nc != null && ShopManager.Instance != null)
+                {
+                    nc.neon.Value += 1000f;
+                    doseAtk0 = h.baseAttackDamage; doseAp0 = h.bonusAbilityPower; doseMax0 = h.maxHP.Value; doseNeon0 = nc.neon.Value;
+                    ShopManager.Instance.PurchaseItemServerRpc("strike_heart_breaker");
+                    ShopManager.Instance.PurchaseItemServerRpc("strike_echo_chamber");
+                    var sd = h.strikeDose;
+                    Note($"STRIKE DOSES: atk {doseAtk0}->{h.baseAttackDamage} (+75) ap {doseAp0}->{h.bonusAbilityPower} (+120) " +
+                         $"maxHP {doseMax0:0}->{h.maxHP.Value:0} (x0.75) neon -{doseNeon0 - nc.neon.Value:0} (730) " +
+                         $"lifesteal={(sd != null ? sd.Lifesteal : -1)} noCooldowns={(sd != null && sd.NoCooldowns)} cdDelta={h.CooldownDelta / Mathf.Max(1e-6f, Time.deltaTime):0}x " +
+                         $"icons={ItemDatabase.Instance.AllItems.Count(i => i.dose != null && i.icon != null)}/6");
+                }
                 phase = 4;
             }
             else if (phase == 4 && t > lockAt + 14f)
@@ -260,7 +275,15 @@ public static class CISmoke
                 Note(sb.ToString());
                 var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
                 var h = po != null ? po.GetComponent<BaseHero>() : null;
-                var boss = camps.FirstOrDefault(c => c.teamWideBuff) ?? camps.FirstOrDefault();
+                var boss = camps.FirstOrDefault(c => c.teamWideBuff && !c.announce && c.isAlive.Value) ?? camps.FirstOrDefault(c => c.isAlive.Value);
+                // RUBBLE (mid-game boss): asleep until 8:00; wake him now so the next phase can check him and kill him
+                rubble = camps.FirstOrDefault(c => c.announce);
+                if (rubble != null)
+                {
+                    Note($"RUBBLE ASLEEP: alive={rubble.isAlive.Value} hp={rubble.campHP.Value}/{rubble.campMaxHP.Value} (expect alive=False before 8:00)");
+                    rubble.ServerWakeNow();
+                }
+                else Note("RUBBLE: no boss pit in the scene");
                 if (h != null && boss != null)
                 {
                     jungleNeonBefore = po.GetComponent<NeonCurrency>().neon.Value;
@@ -278,10 +301,10 @@ public static class CISmoke
                     pounceHpBefore = pounceHero.currentHP.Value;
                     pounceCamp.ServerTakeDamage(1f, pounceHero);
                 }
-                // Death -> hidden -> respawn on the two creatures that die flat on the floor (Shogun, Rat),
+                // Death -> hidden -> respawn on the two creatures that die flat on the floor (Shogun, Signal Stag),
                 // fast-forwarded: they should come back standing normally
                 foreach (var c in camps.Where(c => c != boss && c != pounceCamp && c.isAlive.Value &&
-                                                   (c.monsterName.Contains("SHOGUN") || c.monsterName.Contains("RAT"))))
+                                                   (c.monsterName.Contains("SHOGUN") || c.monsterName.Contains("STAG"))))
                 {
                     c.respawnTime = 5f;
                     c.ServerTakeDamage(99999f, (BaseHero)null);
@@ -304,6 +327,15 @@ public static class CISmoke
                 if (h != null)
                     Note($"JUNGLE KILL: neon +{po.GetComponent<NeonCurrency>().neon.Value - jungleNeonBefore:0} " +
                          $"atkBuff={h.buffManager != null && h.buffManager.HasBuff("Jungle_ATK")} defBuff={h.buffManager != null && h.buffManager.HasBuff("Jungle_DEF_Armor")}");
+                if (rubble != null && h != null)
+                {
+                    var rca = rubble.GetComponentInChildren<CreatureAnimator>(true);
+                    Note($"RUBBLE AWAKE: alive={rubble.isAlive.Value} hp={rubble.campHP.Value}/{rubble.campMaxHP.Value} (expect 4200) " +
+                         $"clips={(rca != null ? rca.clips.Count(x => x != null) : -1)}/6 clip={(rca != null ? rca.CurrentClip : "-")} maxAttack={(rca != null ? rca.maxAttackSeconds : -1)}");
+                    rubble.ServerTakeDamage(99999f, h);
+                    Note($"RUBBLE KILL: alive={rubble.isAlive.Value} rubbleAtk={h.buffManager != null && h.buffManager.HasBuff("Rubble_ATK")} " +
+                         $"rubbleDef={h.buffManager != null && h.buffManager.HasBuff("Rubble_DEF_Armor")} (expect False True True)");
+                }
                 if (pounceCamp != null && pounceHero != null)
                 {
                     float moved = Vector3.Distance(new Vector3(pounceHome.x, 0, pounceHome.z), new Vector3(pounceCamp.transform.position.x, 0, pounceCamp.transform.position.z));

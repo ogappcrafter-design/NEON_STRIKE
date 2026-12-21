@@ -1,0 +1,67 @@
+{
+ "clips": [
+  {
+   "name": "Idle",
+   "frames": 240,
+   "fps": 30,
+   "loop": true,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Spin",
+   "frames": 40,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Hit",
+     "time": 0.4
+    }
+   ]
+  },
+  {
+   "name": "Hit",
+   "frames": 45,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Death",
+   "frames": 89,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Dead",
+     "time": 1.0
+    }
+   ]
+  },
+  {
+   "name": "Leap",
+   "frames": 111,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Guard",
+   "frames": 65,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Roar",
+     "time": 0.2
+    }
+   ]
+  }
+ ]
+}

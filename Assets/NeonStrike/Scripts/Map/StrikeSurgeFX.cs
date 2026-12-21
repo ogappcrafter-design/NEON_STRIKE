@@ -48,8 +48,18 @@ public class StrikeSurgeFX : MonoBehaviour
 
     GameManager gm;
 
+    static StrikeSurgeFX inst;
+
+    /// <summary>The big centre-screen banner, for other map events (Rubble). Falls back to a toast.</summary>
+    public static void Banner(string title, string sub, float seconds, Color c)
+    {
+        if (inst != null && inst.banner != null) inst.ShowBanner(title, sub, seconds, c);
+        else HUDManager.PostToast($"{title} · {sub}", seconds);
+    }
+
     void Start()
     {
+        inst = this;
         gm = GetComponent<GameManager>();
         block = new MaterialPropertyBlock();
         BuildUi();

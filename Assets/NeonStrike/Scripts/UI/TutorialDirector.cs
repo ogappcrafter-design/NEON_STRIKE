@@ -190,6 +190,7 @@ public class TutorialDirector : MonoBehaviour
         yield return Task("disgust", "Between the lanes: the <b>jungle</b>. My earlier work. Kill a creature for Neon and a buff: <color=#FF8C20>ATK</color> hits harder, <color=#33CCFF>DEF</color> takes less. The big ones, like the <b>Emerald Blade</b>, buff your <b>whole team</b>.",
                           "Slay a jungle monster", null, camp != null ? camp.transform.position : (Vector3?)null,
                           () => camps > 0);
+        yield return Say("manic_joy", "And at <b>8:00</b>, <color=#FFB830>RUBBLE</color> wakes in his pit by the river. My finest rat. Take him <b>together</b>: whoever kills him, their whole team gets stronger. Whoever doesn't... regrets it.");
 
         // 9 ─ The Channel + STRIKE Surge
         Step("channel");

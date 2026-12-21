@@ -51,6 +51,16 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     [Tooltip("Seconds between pounces at a target standing out of reach")]
     public float pounceCooldown = 1.1f;
 
+    [Header("Mid-game boss (RUBBLE, Kayla's armored cyber-rat, Dec 21)")]
+    [Tooltip("> 0: the pit stays empty until this game time (seconds), then the monster wakes")]
+    public float firstSpawnAt = 0f;
+    [Tooltip("> 0: max HP instead of the difficulty's")] public float hpOverride = 0f;
+    [Tooltip("> 0: damage per attack instead of the difficulty's")] public float damageOverride = 0f;
+    [Tooltip("> 0: every attack hits all heroes this close (a spin), not just its target")] public float aoeRadius = 0f;
+    [Tooltip("Seconds from the attack starting to the hit landing")] public float hitDelay = 0.35f;
+    [Tooltip("Map-wide banners: 30 s before it wakes, when it wakes, and when a team kills it")] public bool announce;
+    [Tooltip("Buff id prefix, so a boss buff stacks with the camp buffs instead of replacing them")] public string buffId = "Jungle";
+
     // ── Networked State ──────────────────────────────────────────────────────
     public NetworkVariable<bool> isAlive = new NetworkVariable<bool>(
         false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -83,11 +93,40 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         ApplyAliveVisuals(isAlive.Value, false);
 
         if (!IsServer) return;
-        float hp = difficulty == CampDifficulty.Weak ? 350f : difficulty == CampDifficulty.Standard ? 650f : 1400f;
+        float hp = hpOverride > 0f ? hpOverride
+                 : difficulty == CampDifficulty.Weak ? 350f : difficulty == CampDifficulty.Standard ? 650f : 1400f;
         campMaxHP.Value = hp;
         campHP.Value    = hp;
-        isAlive.Value   = true;
+        if (firstSpawnAt > 0f) { isAlive.Value = false; StartCoroutine(FirstWake()); }
+        else isAlive.Value = true;
     }
+
+    static float GameTime => GameManager.Instance != null ? GameManager.Instance.gameTime.Value : 0f;
+
+    /// <summary>Server: the boss pit sits empty until firstSpawnAt on the match clock (warning 30 s before).</summary>
+    IEnumerator FirstWake()
+    {
+        bool warned = false;
+        while (!isAlive.Value)
+        {
+            float t = GameTime;
+            if (!warned && t >= firstSpawnAt - 30f) { warned = true; if (announce) BossBannerClientRpc(0, -1); }
+            if (t >= firstSpawnAt) { Wake(); yield break; }
+            yield return new WaitForSeconds(0.5f);
+        }
+    }
+
+    void Wake()
+    {
+        if (isAlive.Value) return;
+        ResetToHome();
+        campHP.Value  = campMaxHP.Value;
+        isAlive.Value = true;
+        if (announce) BossBannerClientRpc(1, -1);
+    }
+
+    /// <summary>Server: wake the boss right now (CI smoke test, debugging).</summary>
+    public void ServerWakeNow() { if (IsServer) { StopAllCoroutines(); Wake(); } }
 
     public override void OnNetworkDespawn()
     {
@@ -228,14 +267,24 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         if (attackTimer < attackInterval) return;
         attackTimer = 0f;
 
-        float dmg = difficulty == CampDifficulty.Weak ? 18f : difficulty == CampDifficulty.Standard ? 34f : 60f;
+        float dmg = damageOverride > 0f ? damageOverride
+                  : difficulty == CampDifficulty.Weak ? 18f : difficulty == CampDifficulty.Standard ? 34f : 60f;
         AttackClientRpc(aggro.transform.position);
-        StartCoroutine(LandHit(aggro, dmg, 0.35f));
+        StartCoroutine(LandHit(aggro, dmg, hitDelay));
     }
 
     IEnumerator LandHit(BaseHero target, float dmg, float delay)
     {
         yield return new WaitForSeconds(delay);   // let the bite/swipe animation connect
+        if (aoeRadius > 0f)
+        {
+            // Rubble's spin: everyone standing in it gets hit, not just the one he picked
+            if (!isAlive.Value) yield break;
+            foreach (var h in BaseHero.All)
+                if (h != null && !h.IsDead && h.IsSpawned && Flat(h.transform.position - transform.position) <= aoeRadius)
+                    h.ApplyDamage(dmg);
+            yield break;
+        }
         if (target != null && !target.IsDead && isAlive.Value &&
             Flat(target.transform.position - transform.position) <= attackRange + 1.2f)
             target.ApplyDamage(dmg);
@@ -286,27 +335,32 @@ public class JungleCamp : NetworkBehaviour, ITargetable
             {
                 var bm = h.buffManager;
                 if (bm == null) continue;
-                if (atk) bm.AddBuff("Jungle_ATK", BuffType.DamageBonus, attackBuff, buffDuration);
+                if (atk) bm.AddBuff(buffId + "_ATK", BuffType.DamageBonus, attackBuff, buffDuration);
                 if (def)
                 {
-                    bm.AddBuff("Jungle_DEF_Armor", BuffType.ArmorBonus, defenseBuff, buffDuration);
-                    bm.AddBuff("Jungle_DEF_Resist", BuffType.MagicResistBonus, defenseBuff, buffDuration);
+                    bm.AddBuff(buffId + "_DEF_Armor", BuffType.ArmorBonus, defenseBuff, buffDuration);
+                    bm.AddBuff(buffId + "_DEF_Resist", BuffType.MagicResistBonus, defenseBuff, buffDuration);
                 }
             }
 
             CampRewardClientRpc((int)killer.Team, killer.OwnerClientId, killer.isBot, teamWideBuff, atk, def, buffDuration, neon, monsterName);
         }
 
+        if (announce) BossBannerClientRpc(2, killer != null ? (int)killer.Team : -1);
         try { Slain?.Invoke(this, killer); } catch (System.Exception e) { Debug.LogException(e); }
         StartCoroutine(RespawnCamp());
     }
 
     private IEnumerator RespawnCamp()
     {
-        yield return new WaitForSeconds(respawnTime);
-        ResetToHome();
-        campHP.Value  = campMaxHP.Value;
-        isAlive.Value = true;
+        if (announce && respawnTime > 30f)
+        {
+            yield return new WaitForSeconds(respawnTime - 30f);
+            BossBannerClientRpc(0, -1);
+            yield return new WaitForSeconds(30f);
+        }
+        else yield return new WaitForSeconds(respawnTime);
+        Wake();
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -364,6 +418,14 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         Vector3 look = targetPos - turn.position; look.y = 0f;
         if (look.sqrMagnitude > 0.01f) turn.rotation = Quaternion.LookRotation(look.normalized);
         anim.Play(CreatureAnimator.Clip.Attack, 0.1f);
+        if (aoeRadius > 0f)
+        {
+            // A spin: a shockwave ring the size of what it hits, as the blow lands
+            Vector3 floor = transform.position + Vector3.down * 0.9f;
+            NeonFX.Play("PurpleWave", floor, aoeRadius * 2f, new Color(1f, 0.75f, 0.25f), 0.8f, ground: true, delay: hitDelay - 0.05f);
+            NeonFX.Play("SmokePuff", floor + Vector3.up * 0.3f, aoeRadius, new Color(0.7f, 0.65f, 0.6f, 0.7f), delay: hitDelay);
+            return;
+        }
         // Claws/teeth land a beat into the bite animation
         Vector3 hit = new Vector3(targetPos.x, transform.position.y, targetPos.z);
         NeonFX.Play("Scratch", hit, 1.6f, new Color(1f, 0.55f, 0.45f), delay: 0.32f);
@@ -384,6 +446,36 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     {
         if (anim != null && isAlive.Value) anim.Play(CreatureAnimator.Clip.Roar, 0.12f);
         NeonFX.Play("SmokeCloud", transform.position + Vector3.down * 0.5f, 2.4f, new Color(0.75f, 0.7f, 0.65f, 0.8f));
+    }
+
+    static readonly Color BossAmber = new Color(1f, 0.72f, 0.18f);
+
+    /// <summary>Everyone: 0 = wakes in 30 s, 1 = awake, 2 = slain by <paramref name="team"/>.</summary>
+    [ClientRpc]
+    private void BossBannerClientRpc(int kind, int team)
+    {
+        if (kind == 0)
+        {
+            StrikeSurgeFX.Banner($"{monsterName} STIRS", "He wakes by The Channel in 30 seconds", 4f, BossAmber);
+            Sfx.UI("gen_shockwave", 0.6f, 0.6f);
+        }
+        else if (kind == 1)
+        {
+            StrikeSurgeFX.Banner($"{monsterName} HAS WOKEN", "Kill him together: the whole team gets ATK + DEF", 4.5f, BossAmber);
+            Sfx.UI("gen_explosion", 0.8f, 0.6f);
+            Sfx.UI("gen_shockwave", 0.9f, 0.5f);
+        }
+        else
+        {
+            var nm = NetworkManager.Singleton;
+            var po = nm != null && nm.LocalClient != null ? nm.LocalClient.PlayerObject : null;
+            var me = po != null ? po.GetComponent<BaseHero>() : null;
+            bool ours = me != null && (int)me.Team == team;
+            if (team < 0) StrikeSurgeFX.Banner($"{monsterName} FELL", "Nobody claimed him", 3.5f, BossAmber);
+            else if (ours) StrikeSurgeFX.Banner($"YOUR TEAM SLEW {monsterName}", $"ATK + DEF for {Mathf.RoundToInt(buffDuration / 60f * 10f) / 10f:0.#} minutes. Push.", 4.5f, BossAmber);
+            else StrikeSurgeFX.Banner($"THE ENEMY SLEW {monsterName}", "They're stronger for a while. Don't take fights you can avoid.", 4.5f, new Color(1f, 0.35f, 0.35f));
+            Sfx.UI("gen_explosion", 0.7f, 0.5f);
+        }
     }
 
     [ClientRpc]
