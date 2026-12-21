@@ -468,7 +468,9 @@ public static class CISmoke
         // Effects: every folder loaded, effects actually played during the match, and a burn shows fire
         int recipes = BaseHero.All.Count(x => x != null && HeroFX.HasRecipe(x.heroDisplayName));
         Note($"FX: {NeonFX.LoadedCount()}/{NeonFX.Names.Length} effects loaded, {NeonFX.Spawned} played so far this match, " +
-             $"{recipes}/{BaseHero.All.Count} heroes on the field have hand-picked recipes (expect 25/25 and played > 0)");
+             $"{recipes}/{BaseHero.All.Count} heroes on the field have hand-picked recipes (expect all effects loaded and played > 0)");
+        Note($"SFX packs: minion_shot={Sfx.Has("minion_shot")} siege_shot={Sfx.Has("siege_shot")} prism_q_lance={Sfx.Has("prism_q_lance")} " +
+             $"surge_strike={Sfx.Has("surge_strike")} channel_splash={Sfx.Has("channel_splash")} status_burn={Sfx.Has("status_burn")} (expect all True)");
         burnTest = BaseHero.All.FirstOrDefault(x => x != null && !x.IsDead && x.GetComponent<StatusEffectSystem>() != null);
         if (burnTest != null) burnTest.GetComponent<StatusEffectSystem>().ApplyBurn(null, 1f, 4f);
     }

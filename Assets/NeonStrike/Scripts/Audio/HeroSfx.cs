@@ -143,6 +143,7 @@ public class HeroSfx : MonoBehaviour
         {
             status.isStunned.OnValueChanged += OnStunned;
             status.isRooted.OnValueChanged  += OnRooted;
+            status.isBurning.OnValueChanged += OnBurning;
         }
     }
 
@@ -158,6 +159,7 @@ public class HeroSfx : MonoBehaviour
         {
             status.isStunned.OnValueChanged -= OnStunned;
             status.isRooted.OnValueChanged  -= OnRooted;
+            status.isBurning.OnValueChanged -= OnBurning;
         }
     }
 
@@ -218,6 +220,7 @@ public class HeroSfx : MonoBehaviour
 
     void OnStunned(bool was, bool now) { if (now && !was) Sfx.At("status_stun", transform.position, 0.6f); }
     void OnRooted(bool was, bool now)  { if (now && !was) Sfx.At("status_root", transform.position, 0.55f); }
+    void OnBurning(bool was, bool now) { if (now && !was) Sfx.At("status_burn", transform.position, 0.55f); }
 
     /// <summary>Plays the first sound in the list whose file exists. Shared fallbacks get the hero's pitch.</summary>
     void PlayFrom(string options, float volume, float pitchJitter = 1f)

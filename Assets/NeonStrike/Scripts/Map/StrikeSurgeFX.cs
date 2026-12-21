@@ -43,7 +43,7 @@ public class StrikeSurgeFX : MonoBehaviour
 
     int warnedFor = -1, startedFor = -1;
     bool surging;
-    float surgeBegan, bannerUntil, nextSpark;
+    float surgeBegan, bannerUntil, nextSpark, nextCrack;
     float warm;   // 0..1 how far the map has shifted
 
     GameManager gm;
@@ -100,6 +100,7 @@ public class StrikeSurgeFX : MonoBehaviour
             ShowBanner("STRIKE SURGE", "The Channel overflows", 3.2f, SurgePink);
             Sfx.UI("gen_shockwave", 1f, 0.7f);
             Sfx.UI("gen_explosion", 0.7f, 0.55f);
+            Sfx.UI("surge_strike", 0.9f, 0.9f);
             StartHum();
             StartArcs();
             SaveLights();
@@ -245,6 +246,11 @@ public class StrikeSurgeFX : MonoBehaviour
         p.y = 0.1f;
         float roll = Random.value;
         Color tint = Random.value < 0.6f ? SurgePink : SurgeCyan;
+        if (roll < 0.25f && Time.time >= nextCrack)
+        {
+            nextCrack = Time.time + Random.Range(0.9f, 1.8f);
+            Sfx.At("surge_strike", p, 0.6f, Random.Range(0.9f, 1.1f));
+        }
         if (roll < 0.12f) NeonFX.Play("Lightning", p, Random.Range(2.2f, 3.4f), tint);
         else if (roll < 0.25f) NeonFX.Play("CartoonBolt", p, Random.Range(2.4f, 3.4f), tint, 0.55f);
         else if (roll < 0.55f) NeonFX.Play("ElectricDrain", p, Random.Range(1.6f, 2.4f), tint, 0f, true);

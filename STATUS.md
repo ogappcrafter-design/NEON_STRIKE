@@ -52,6 +52,7 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
 
 ## Known gaps (honest list)
 
+- **Sound packs (Dec 20):** 25 clips cut from Kayla's Basic Spell Impacts (fire/ice/water/lightning) and Lentikula's Sci-Fi Weapon SFX (CC0) via `tools/sfx_pack3.py`. Ranged minions fire laser pews (`minion_shot` x3), siege a rifle blast (`siege_shot` x2); Prism attack/Q/E/R, Widow E, Naught E/R and Kuro E got their own sounds (picked up by the existing HeroSfx chains); `status_burn` plays when anyone catches fire; `surge_strike` x4 cracks with the river lightning and the surge slam; `channel_splash` x3 when a champion wades into The Channel (server RPC, 1.5 s per-hero cooldown). Spell-impact pack had no licence file: confirm where it came from before a store release.
 - **More effects (Dec 20):** 7 effects from Kayla's green-screen clips (`tools/fx_from_clips.py`, keyed, premultiplied):
   SmokePuff (deaths, blinks, minion poofs), Portal (recall arrival, respawn, Oracle E, Naught W), NovaBurst + Flare (every
   ultimate; Flare also on level up and Prism Q), FireLaser (Nine Q), CartoonBolt (Prism Q, surge), ElectricArc (Widow W

@@ -26,6 +26,7 @@ public class TheChannel : NetworkBehaviour
 
     // Track heroes currently in the channel
     private HashSet<BaseHero> heroesInChannel = new HashSet<BaseHero>();
+    private readonly Dictionary<BaseHero, float> lastSplash = new Dictionary<BaseHero, float>();
     private float damageTimer;
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -41,6 +42,13 @@ public class TheChannel : NetworkBehaviour
 
         heroesInChannel.Add(hero);
         hero.GetComponent<CorruptionSystem>().Real()?.EnterChannel();
+
+        // Splash, at most once every 1.5 s per champion so walking the bank doesn't spam it
+        if (!lastSplash.TryGetValue(hero, out float last) || Time.time - last > 1.5f)
+        {
+            lastSplash[hero] = Time.time;
+            SplashClientRpc(hero.transform.position);
+        }
 
         // Apply slow to clean characters
         CorruptionSystem cs = hero.GetComponent<CorruptionSystem>();
@@ -143,6 +151,12 @@ public class TheChannel : NetworkBehaviour
         if (NetworkManager.Singleton.LocalClientId != clientId) return;
         // Hook into movement system to apply -20% speed
         Debug.Log("Channel slow applied — STRIKE burns. Get out.");
+    }
+
+    [ClientRpc]
+    private void SplashClientRpc(Vector3 position)
+    {
+        Sfx.At("channel_splash", position, isSurging.Value ? 0.6f : 0.45f, Random.Range(0.92f, 1.08f));
     }
 
     [ClientRpc]
