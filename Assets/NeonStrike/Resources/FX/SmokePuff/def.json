@@ -1,0 +1,15 @@
+{
+ "name": "SmokePuff",
+ "kind": "flip",
+ "beam": false,
+ "blend": "alpha",
+ "cols": 5,
+ "rows": 5,
+ "frames": 21,
+ "fps": 20,
+ "loop": false,
+ "size": 2.4,
+ "aspect": 1.234,
+ "anchor": "bottom",
+ "notes": "cartoon smoke puff: deaths, vanishing, dashes"
+}

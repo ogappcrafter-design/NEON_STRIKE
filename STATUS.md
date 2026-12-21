@@ -52,6 +52,10 @@ kill feed + toasts · blind/damage screen effects · 20-item Black Market · ada
 
 ## Known gaps (honest list)
 
+- **More effects (Dec 20):** 7 effects from Kayla's green-screen clips (`tools/fx_from_clips.py`, keyed, premultiplied):
+  SmokePuff (deaths, blinks, minion poofs), Portal (recall arrival, respawn, Oracle E, Naught W), NovaBurst + Flare (every
+  ultimate; Flare also on level up and Prism Q), FireLaser (Nine Q), CartoonBolt (Prism Q, surge), ElectricArc (Widow W
+  tether, arcs along the surging river). `NeonFX.PlayBeam` stretches an effect between two points (laser, tethers).
 - **STRIKE Surge (Dec 20):** was running invisibly (logic only, Debug.Log hooks). Now `Map/StrikeSurgeFX.cs` (added by
   GameManager on every peer) shows it: countdown chip under the clock from 1:00 out, a 10 s "STRIKE SURGE INCOMING"
   banner with a synthesized building tone, then a "STRIKE SURGE" slam, The Channel blazing pink/cyan with lightning,

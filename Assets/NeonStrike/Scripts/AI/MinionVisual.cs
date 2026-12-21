@@ -108,6 +108,9 @@ public class MinionVisual : MonoBehaviour
         deathClip = Has("death");
         if (deathClip) { anim.Rewind("death"); anim.CrossFade("death", 0.08f); }
         Sfx.At("gen_impact_magic", transform.position, 0.35f, 1.6f);
+        // A team-coloured cartoon poof as the body goes down (Kayla's smoke puff)
+        NeonFX.Play("SmokePuff", transform.position, Mathf.Max(1.2f, height * 1.9f),
+                    new Color(teamColor.r * 2f, teamColor.g * 2f, teamColor.b * 2f, 1f), delay: 0.45f);
     }
 
     void LateUpdate()

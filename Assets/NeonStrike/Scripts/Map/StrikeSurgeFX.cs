@@ -33,6 +33,7 @@ public class StrikeSurgeFX : MonoBehaviour
     readonly List<Color> riverEmission = new List<Color>(), riverColor = new List<Color>();
     readonly List<(Transform t, float halfWidth, float halfLength)> segments = new List<(Transform, float, float)>();
     MaterialPropertyBlock block;
+    readonly List<NeonFXInstance> arcs = new List<NeonFXInstance>();   // red/blue electricity crawling along the river
 
     // Map light before the surge
     Light sun;
@@ -57,6 +58,7 @@ public class StrikeSurgeFX : MonoBehaviour
 
     void OnDestroy()
     {
+        StopArcs();
         RestoreLights();
         if (canvas != null) Destroy(canvas.gameObject);
     }
@@ -99,6 +101,7 @@ public class StrikeSurgeFX : MonoBehaviour
             Sfx.UI("gen_shockwave", 1f, 0.7f);
             Sfx.UI("gen_explosion", 0.7f, 0.55f);
             StartHum();
+            StartArcs();
             SaveLights();
             if (riserSrc != null) riserSrc.Stop();
         }
@@ -112,6 +115,7 @@ public class StrikeSurgeFX : MonoBehaviour
             surging = false;
             HUDManager.PostToast("The Channel settles. For now.", 2.5f);
             StopHum();
+            StopArcs();
         }
 
         float targetWarm = active ? 1f : 0f;
@@ -241,10 +245,33 @@ public class StrikeSurgeFX : MonoBehaviour
         p.y = 0.1f;
         float roll = Random.value;
         Color tint = Random.value < 0.6f ? SurgePink : SurgeCyan;
-        if (roll < 0.25f) NeonFX.Play("Lightning", p, Random.Range(2.2f, 3.4f), tint);
+        if (roll < 0.12f) NeonFX.Play("Lightning", p, Random.Range(2.2f, 3.4f), tint);
+        else if (roll < 0.25f) NeonFX.Play("CartoonBolt", p, Random.Range(2.4f, 3.4f), tint, 0.55f);
         else if (roll < 0.55f) NeonFX.Play("ElectricDrain", p, Random.Range(1.6f, 2.4f), tint, 0f, true);
         else if (roll < 0.85f) NeonFX.Play("SparkCloud", p + Vector3.up * 0.4f, Random.Range(1.4f, 2.2f), tint);
         else NeonFX.Play("PurpleWave", p, Random.Range(2.5f, 3.5f), tint, 0f, true);
+    }
+
+    void StartArcs()
+    {
+        StopArcs();
+        if (!NeonFX.Enabled) return;
+        for (int i = 0; i < segments.Count; i++)
+        {
+            var s = segments[i];
+            if (s.t == null) continue;
+            Vector3 a = s.t.position - s.t.forward * s.halfLength, b = s.t.position + s.t.forward * s.halfLength;
+            a.y = b.y = 0.05f;
+            Color c = (i % 2 == 0 ? SurgePink : SurgeCyan) * 1.4f;
+            var fx = NeonFX.PlayBeam("ElectricArc", a, b, s.halfWidth * 1.7f, c, -1f, flat: true, delay: i * 0.05f);
+            if (fx != null) arcs.Add(fx);
+        }
+    }
+
+    void StopArcs()
+    {
+        foreach (var fx in arcs) if (fx != null && fx.isActiveAndEnabled) fx.Stop();
+        arcs.Clear();
     }
 
     // ── Map light: warmer for the surge (design doc: "the entire map shifts color temperature warmer") ──

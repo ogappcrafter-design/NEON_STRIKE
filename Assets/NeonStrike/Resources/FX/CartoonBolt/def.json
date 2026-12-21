@@ -1,0 +1,15 @@
+{
+ "name": "CartoonBolt",
+ "kind": "flip",
+ "beam": false,
+ "blend": "alpha",
+ "cols": 6,
+ "rows": 5,
+ "frames": 26,
+ "fps": 24,
+ "loop": true,
+ "size": 3.2,
+ "aspect": 0.952,
+ "anchor": "bottom",
+ "notes": "cartoon lightning striking down (loops as a storm)"
+}

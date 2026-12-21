@@ -1,0 +1,15 @@
+{
+ "name": "Portal",
+ "kind": "flip",
+ "beam": false,
+ "blend": "alpha",
+ "cols": 8,
+ "rows": 5,
+ "frames": 39,
+ "fps": 20,
+ "loop": false,
+ "size": 3.0,
+ "aspect": 1.0,
+ "anchor": "center",
+ "notes": "flash that tears open into a black-hole portal: recall, respawn, teleports"
+}

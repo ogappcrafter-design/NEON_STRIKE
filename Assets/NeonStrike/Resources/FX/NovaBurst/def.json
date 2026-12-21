@@ -1,0 +1,15 @@
+{
+ "name": "NovaBurst",
+ "kind": "flip",
+ "beam": false,
+ "blend": "add",
+ "cols": 8,
+ "rows": 8,
+ "frames": 60,
+ "fps": 24,
+ "loop": false,
+ "size": 5.0,
+ "aspect": 1.0,
+ "anchor": "center",
+ "notes": "energy orb that bursts into streaking sparks: ultimates"
+}

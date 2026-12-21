@@ -1,0 +1,15 @@
+{
+ "name": "ElectricArc",
+ "kind": "flip",
+ "beam": true,
+ "blend": "add",
+ "cols": 4,
+ "rows": 6,
+ "frames": 24,
+ "fps": 12,
+ "loop": true,
+ "size": 1.4,
+ "aspect": 2.133,
+ "anchor": "center",
+ "notes": "red/blue electric arcs: tethers and the surging river, played as a beam"
+}

@@ -27,6 +27,7 @@ public static class NeonFX
         public int cols = 1, rows = 1, frames = 1;
         public float fps = 24f, size = 1.5f, aspect = 1f;
         public bool loop;
+        public bool beam;          // stretched between two points (NeonFX.PlayBeam) instead of a camera-facing card
         [System.NonSerialized] public Material mat;
         public float Duration => kind == "flip" && fps > 0 ? frames / fps : 0.45f;
     }
@@ -36,6 +37,8 @@ public static class NeonFX
         "Burn", "WhiteImpact", "PurpleWave", "Vortex", "ElectricDrain", "Cloud", "WispySmoke", "Charged", "Drain",
         "HealBuff", "BigHit", "BloodImpact", "Heart", "StarLight", "ShotDrop", "ShotHit", "StarHit", "SparkCloud",
         "SummonCircle", "Lightning", "SmokeCloud", "Shine", "WhipHit", "Muzzle", "Scratch",
+        // Dec 20 batch (Kayla's green-screen clips)
+        "SmokePuff", "Portal", "NovaBurst", "FireLaser", "Flare", "CartoonBolt", "ElectricArc",
     };
 
     static readonly Dictionary<string, Def> defs = new Dictionary<string, Def>();
@@ -79,6 +82,16 @@ public static class NeonFX
     public static NeonFXInstance Play(string name, Transform follow, Vector3 offset = default, float size = 0f, Color? tint = null,
                                       float life = 0f, bool ground = false, float spin = 0f, float delay = 0f)
         => follow == null ? null : Spawn(name, follow.position + offset, follow, offset, size, tint, life, ground, spin, delay, 0f);
+
+    /// <summary>Play stretched from one point to another: a laser, a tether, arcs along the river.
+    /// thickness = how wide the strip is (0 = the effect's default size); flat = lie on the ground.</summary>
+    public static NeonFXInstance PlayBeam(string name, Vector3 from, Vector3 to, float thickness = 0f, Color? tint = null,
+                                          float life = 0f, bool flat = false, float delay = 0f)
+    {
+        var fx = Spawn(name, (from + to) * 0.5f, null, Vector3.zero, thickness, tint, life, false, 0f, delay, 0f);
+        if (fx != null) fx.SetBeam(from, to, flat);
+        return fx;
+    }
 
     static NeonFXInstance Spawn(string name, Vector3 pos, Transform follow, Vector3 offset, float size, Color? tint, float life,
                                bool ground, float spin, float delay, float height)
@@ -149,6 +162,8 @@ public class NeonFXInstance : MonoBehaviour
     Vector3 offset, basePos;
     float width, heightQ, life, age, spin, angle, delay, lift;
     bool ground, forever, hadFollow;
+    bool beam, beamFlat;
+    Vector3 beamFrom, beamTo;
     Color tint;
     MeshRenderer mr;
     MaterialPropertyBlock mpb;
@@ -161,6 +176,7 @@ public class NeonFXInstance : MonoBehaviour
         def = d; follow = f; hadFollow = f != null; offset = off; basePos = pos; width = w; heightQ = h; tint = c;
         forever = lifeTime < 0f; life = Mathf.Max(0.05f, Mathf.Abs(lifeTime)); age = 0f; delay = Mathf.Max(0f, wait);
         ground = onGround; spin = spinDeg; angle = Random.Range(0f, 360f); lift = rise;
+        beam = false;
         if (mr == null) mr = GetComponent<MeshRenderer>();
         if (mpb == null) mpb = new MaterialPropertyBlock();
         gameObject.SetActive(true);
@@ -170,6 +186,15 @@ public class NeonFXInstance : MonoBehaviour
         mpb.SetFloat(LoopId, d.loop || forever || life > d.Duration + 0.1f ? 1f : 0f);
         Apply(0f);
     }
+
+    internal void SetBeam(Vector3 from, Vector3 to, bool flat)
+    {
+        beam = true; beamFlat = flat; beamFrom = from; beamTo = to;
+        Apply(0f);
+    }
+
+    /// <summary>Move a live beam's ends (a tether following two heroes).</summary>
+    public void SetEnds(Vector3 from, Vector3 to) { beamFrom = from; beamTo = to; }
 
     /// <summary>Fade out over 0.25 s and finish (for looping effects).</summary>
     public void Stop()
@@ -216,6 +241,30 @@ public class NeonFXInstance : MonoBehaviour
         angle += spin * Time.deltaTime;
 
         if (cam == null) cam = Camera.main;
+        if (beam)
+        {
+            // Long axis runs from one end to the other; the face turns toward the camera around that axis
+            // (or lies flat on the floor). The sheet's left edge is the "from" end.
+            Vector3 dir = beamTo - beamFrom;
+            float len = dir.magnitude;
+            Vector3 x = len > 0.01f ? dir / len : Vector3.right;
+            Vector3 z;
+            if (beamFlat) z = Vector3.up;
+            else
+            {
+                Vector3 cf = cam != null ? cam.transform.forward : Vector3.forward;
+                z = cf - Vector3.Dot(cf, x) * x;
+                if (z.sqrMagnitude < 1e-4f) z = Vector3.up;
+                z.Normalize();
+            }
+            transform.position = (beamFrom + beamTo) * 0.5f + (beamFlat ? Vector3.up * 0.07f : Vector3.zero);
+            transform.rotation = Quaternion.LookRotation(z, Vector3.Cross(z, x));
+            transform.localScale = new Vector3(Mathf.Max(0.01f, len), width, 1f);
+            var bc = tint; bc.a *= alpha;
+            mpb.SetColor(TintId, bc);
+            mr.SetPropertyBlock(mpb);
+            return;
+        }
         if (ground)
         {
             transform.position = p + Vector3.up * 0.06f;

@@ -1,0 +1,15 @@
+{
+ "name": "FireLaser",
+ "kind": "flip",
+ "beam": true,
+ "blend": "alpha",
+ "cols": 4,
+ "rows": 7,
+ "frames": 25,
+ "fps": 24,
+ "loop": false,
+ "size": 1.6,
+ "aspect": 2.286,
+ "anchor": "center",
+ "notes": "cartoon fire laser with a splash where it lands: played as a beam (caster -> target)"
+}

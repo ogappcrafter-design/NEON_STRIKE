@@ -1,0 +1,15 @@
+{
+ "name": "Flare",
+ "kind": "burst",
+ "beam": false,
+ "blend": "add",
+ "cols": 1,
+ "rows": 1,
+ "frames": 1,
+ "fps": 0,
+ "loop": false,
+ "size": 3.2,
+ "aspect": 1.0,
+ "anchor": "center",
+ "notes": "lens-flare star: ultimate casts, level up, big flashes"
+}
