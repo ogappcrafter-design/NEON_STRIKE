@@ -77,6 +77,7 @@ playerInventories[clientId] = new List<string>();
 // Consumables: used instantly, no slot
 if (item.consumable)
 {
+if (item.dose != null && hero.IsDead) { PurchaseFailedClientRpc("STRIKE needs a pulse. Wait until you're back.", clientId); return; }
 if (item.restoreHP > 0f && hero.currentHP.Value >= hero.maxHP.Value && item.restoreMP <= 0f) { PurchaseFailedClientRpc("Already at full HP.", clientId); return; }
 if (item.restoreMP > 0f && hero.currentMP.Value >= hero.maxMP.Value && item.restoreHP <= 0f) { PurchaseFailedClientRpc("Already at full MP.", clientId); return; }
 nc.SpendNeon(item.cost);
@@ -182,8 +183,22 @@ private void ApplyStrike(BaseHero hero, ItemDefinition item)
 if (!item.sacrifice) return;
 var cs = hero.GetComponent<CorruptionSystem>().Real();
 if (cs != null && item.corruptionPoints > 0f) cs.AddCorruptionPoints(item.corruptionPoints);
-if (cs != null && item.consumable && item.corruptionOnPurchase > 0f) cs.AddCorruptionDebt(item.corruptionOnPurchase);   // the vial: consumables skip the usual Debt step
+if (cs != null && item.consumable && item.corruptionOnPurchase > 0f) cs.AddCorruptionDebt(item.corruptionOnPurchase);   // consumable doses skip the usual Debt step
+if (item.dose != null) StrikeDose.Take(hero, item, BaseRegen(hero));
 StrikeInjectedClientRpc(item.itemId, hero.NetworkObjectId);
+}
+
+/// <summary>The hero's HP regen without what their items add (Ozone Choke takes 25% of the base).</summary>
+private float BaseRegen(BaseHero hero)
+{
+float regen = hero.hpRegen;
+if (playerInventories.TryGetValue(hero.OwnerClientId, out var inv))
+foreach (var id in inv)
+{
+var it = ItemDatabase.Instance?.GetItem(id);
+if (it != null && it.stats != null && !it.consumable) regen -= it.stats.hpRegen;
+}
+return Mathf.Max(0f, regen);
 }
 
 /// <summary>Everyone sees (and hears) someone take STRIKE.</summary>

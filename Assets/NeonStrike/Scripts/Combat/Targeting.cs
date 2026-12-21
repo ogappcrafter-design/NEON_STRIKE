@@ -75,5 +75,6 @@ public static class Targeting
         bool alive = target.IsTargetAlive;
         float dealt = alive ? before - target.TargetHealth : amount;   // a kill shows the full hit
         DamageNumbers.Report(target as Unity.Netcode.NetworkBehaviour, pos, dealt, sourceHero, type);
+        StrikeDose.Dealt(sourceHero, alive ? dealt : Mathf.Min(amount, before), type);   // STRIKE lifesteal
     }
 }

@@ -227,6 +227,7 @@ public class TutorialDirector : MonoBehaviour
                           "Open the SHOP and buy an item", "ShopButton", null,
                           () => bought);
         CloseShop();
+        yield return Say("manic_joy", "One more thing in there: the <color=#FF2D78>STRIKE</color> tab. My <b>doses</b>. Huge power for a few seconds, and a price your body keeps paying <b>until you die</b>. You'll get a warning first. Read it. Then do it anyway.");
 
         // 13 ─ How you win, then out
         Step("outro");

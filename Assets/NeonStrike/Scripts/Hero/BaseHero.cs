@@ -616,8 +616,10 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
             recentAttackers[source] = Time.time;
         }
 
+        float hpBefore = currentHP.Value;
         currentHP.Value = Mathf.Max(0f, currentHP.Value - amount);
         DamageNumbers.Report(this, transform.position, amount, source, type);
+        StrikeDose.Dealt(source, hpBefore - currentHP.Value, type);     // STRIKE lifesteal
         OnDamaged(amount, source);
         ServerDamaged?.Invoke(amount, source);
 
@@ -665,7 +667,12 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     }
 
     /// <summary>Scaled frame time for cooldown timers — cooldown reduction makes timers tick faster (capped at 40%).</summary>
-    public float CooldownDelta => Time.deltaTime / Mathf.Max(0.6f, 1f - BuffStat(BuffType.CooldownReduction));
+    public float CooldownDelta => strikeDose != null && strikeDose.NoCooldowns
+        ? Time.deltaTime * 400f                                                     // STRIKE Echo Chamber: no cooldowns
+        : Time.deltaTime / Mathf.Max(0.6f, 1f - BuffStat(BuffType.CooldownReduction));
+
+    /// <summary>Server: STRIKE doses running on this hero (null until they take one).</summary>
+    [System.NonSerialized] public StrikeDose strikeDose;
 
     private float BuffStat(BuffType t) => buffManager != null ? buffManager.GetTotal(t) : 0f;
 
@@ -832,6 +839,7 @@ public abstract class BaseHero : NetworkBehaviour, ITargetable
     public void Displace(Vector3 offset)
     {
         if (!IsServer || controller == null) return;
+        if (strikeDose != null && strikeDose.CCImmune) return;          // STRIKE Blackout: nothing moves you
         controller.Move(offset);
     }
 

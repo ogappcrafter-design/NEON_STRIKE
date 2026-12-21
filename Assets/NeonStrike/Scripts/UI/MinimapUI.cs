@@ -59,8 +59,11 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
         var tex = painting != null ? painting.GetComponent<Renderer>().Real()?.sharedMaterial?.mainTexture : null;
         if (tex != null) { raw.texture = tex; raw.color = new Color(0.9f, 0.9f, 0.95f, 1f); }
         else raw.color = new Color(0.08f, 0.08f, 0.12f, 1f);
+        mapRaw = raw; sharpTex = tex;
 
         icons = Child("Icons", map, Vector2.zero);
+        iconFade = icons.gameObject.AddComponent<CanvasGroup>();
+        iconFade.blocksRaycasts = false; iconFade.interactable = false;
         for (int i = 0; i < 4; i++)
         {
             var e = Child("View" + i, map, Vector2.zero);
@@ -71,7 +74,118 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
 
         NeonStyle.AddRim(rt, new Color(Ally.r, Ally.g, Ally.b, 0.9f), 2f);
         cam = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+        ShopManager.LocalPurchased += OnLocalPurchase;
         Rescan();
+    }
+
+    void OnDestroy()
+    {
+        ShopManager.LocalPurchased -= OnLocalPurchase;
+        if (blurTex != null) { blurTex.Release(); Destroy(blurTex); }
+    }
+
+    // ── STRIKE Echo Chamber: the minimap stays out of focus until you die ───
+    static readonly Color StrikeViolet = new Color(0.86f, 0.12f, 0.62f);
+    RawImage mapRaw, noise;
+    Texture sharpTex;
+    RenderTexture blurTex;
+    CanvasGroup iconFade;
+    TextMeshProUGUI noiseLabel;
+    bool strikeBlur, blurShown;
+
+    void OnLocalPurchase(string itemId)
+    {
+        var item = ItemDatabase.Instance != null ? ItemDatabase.Instance.GetItem(itemId) : null;
+        if (item != null && item.dose != null && item.dose.blurMinimap) strikeBlur = true;
+    }
+
+    /// <summary>The painting shrunk to a few pixels (box-filtered by halving), shown stretched: a soft smear.</summary>
+    void MakeBlurTexture()
+    {
+        if (sharpTex == null) return;
+        if (blurTex == null)
+        {
+            blurTex = new RenderTexture(22, 22, 0) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            blurTex.Create();
+        }
+        Texture src = sharpTex;
+        RenderTexture tmp = null;
+        int w = Mathf.Max(sharpTex.width, sharpTex.height) / 2;
+        while (w >= 44)
+        {
+            var next = RenderTexture.GetTemporary(w, w, 0);
+            next.filterMode = FilterMode.Bilinear;
+            Graphics.Blit(src, next);
+            if (tmp != null) RenderTexture.ReleaseTemporary(tmp);
+            tmp = next; src = next; w /= 2;
+        }
+        Graphics.Blit(src, blurTex);
+        if (tmp != null) RenderTexture.ReleaseTemporary(tmp);
+    }
+
+    void ShowBlur(bool on)
+    {
+        if (on && blurTex != null && !blurTex.IsCreated()) { blurShown = false; }   // the phone dropped the texture: rebuild
+        if (on == blurShown) return;
+        blurShown = on;
+        if (on)
+        {
+            MakeBlurTexture();
+            if (blurTex != null) mapRaw.texture = blurTex;
+            if (noise == null) BuildNoise();
+            noise.gameObject.SetActive(true);
+            noiseLabel.gameObject.SetActive(true);
+            iconFade.alpha = 0.55f;
+        }
+        else
+        {
+            mapRaw.texture = sharpTex;
+            if (noise != null) { noise.gameObject.SetActive(false); noiseLabel.gameObject.SetActive(false); }
+            iconFade.alpha = 1f;
+        }
+    }
+
+    void BuildNoise()
+    {
+        const int N = 96;
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+        var px = new Color32[N * N];
+        var rng = new System.Random(7);
+        for (int i = 0; i < px.Length; i++)
+        {
+            int v = rng.Next(256);
+            byte a = (byte)(v > 150 ? (v - 150) * 2 : 0);          // sparse bright static
+            px[i] = new Color32(255, (byte)(150 + v / 4), 255, a);
+        }
+        tex.SetPixels32(px); tex.Apply();
+        var rt = Child("STRIKE Static", map, Vector2.zero);
+        noise = rt.gameObject.AddComponent<RawImage>();
+        noise.texture = tex; noise.raycastTarget = false;
+        noise.color = new Color(StrikeViolet.r, StrikeViolet.g, StrikeViolet.b, 0.35f);
+
+        var lrt = Child("STRIKE Static Label", map, Vector2.zero);
+        lrt.anchorMin = new Vector2(0, 0); lrt.anchorMax = new Vector2(1, 0); lrt.pivot = new Vector2(0.5f, 0);
+        lrt.sizeDelta = new Vector2(0, 30); lrt.anchoredPosition = new Vector2(0, 6);
+        noiseLabel = lrt.gameObject.AddComponent<TextMeshProUGUI>();
+        noiseLabel.text = "ECHO CHAMBER · UNTIL YOU DIE";
+        noiseLabel.fontSize = 17; noiseLabel.characterSpacing = 6f; noiseLabel.fontStyle = FontStyles.Bold;
+        noiseLabel.alignment = TextAlignmentOptions.Center; noiseLabel.raycastTarget = false;
+        noiseLabel.color = new Color(1f, 0.55f, 0.85f, 0.8f);
+        rt.SetAsLastSibling(); lrt.SetAsLastSibling();
+    }
+
+    /// <summary>While blurred: the static crawls and every icon wavers around where it really is.</summary>
+    void TickBlur()
+    {
+        float t = Time.unscaledTime;
+        noise.uvRect = new Rect(Mathf.Floor(t * 24f) * 0.37f % 1f, Mathf.Floor(t * 24f) * 0.61f % 1f, 1.6f, 1.6f);
+        noise.color = new Color(StrikeViolet.r, StrikeViolet.g, StrikeViolet.b, 0.22f + 0.14f * Mathf.Abs(Mathf.Sin(t * 1.7f)));
+        foreach (var kv in iconFor)
+        {
+            if (kv.Key == null || kv.Value == null || !kv.Value.gameObject.activeSelf) continue;
+            float k = (kv.Key.GetInstanceID() & 1023) * 0.37f;
+            kv.Value.anchoredPosition += new Vector2(Mathf.PerlinNoise(t * 0.9f, k) - 0.5f, Mathf.PerlinNoise(k, t * 0.9f) - 0.5f) * 18f;
+        }
     }
 
     static RectTransform Child(string name, RectTransform parent, Vector2 sizeDelta)
@@ -246,12 +360,17 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
             seen.Add(h);
         }
 
+        // STRIKE Echo Chamber: blurred until death
+        if (strikeBlur && me != null && me.IsDead) strikeBlur = false;
+        ShowBlur(strikeBlur);
+
         // Hide icons whose owner is gone, dead or filtered out this frame
         foreach (var kv in iconFor)
             if (kv.Value != null && !seen.Contains(kv.Key) && kv.Value.gameObject.activeSelf && !(kv.Key is StructuralNode) && !(kv.Key is NexusCore))
                 kv.Value.gameObject.SetActive(false);
             else if (kv.Value != null && seen.Contains(kv.Key) && !(kv.Key is StructuralNode) && !(kv.Key is NexusCore) && !kv.Value.gameObject.activeSelf)
                 kv.Value.gameObject.SetActive(true);
+        if (blurShown) TickBlur();
 
         DrawViewBox();
     }

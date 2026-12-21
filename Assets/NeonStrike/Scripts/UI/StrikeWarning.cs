@@ -110,16 +110,17 @@ public class StrikeWarning : MonoBehaviour
         body.lineSpacing = 8; body.maxVisibleCharacters = 0;
 
         // what it gives (power) and what it takes (you)
-        var gives = NeonUi.Label(NeonUi.Rect("Gives", card, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-280, y - 290), new Vector2(540, 50)),
-                                 "IT GIVES  <color=#FFFFFF>" + item.statLine + "</color>", 26, Color.Lerp(Violet, Color.white, 0.35f));
-        gives.characterSpacing = 3;
-        var takes = NeonUi.Label(NeonUi.Rect("Takes", card, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(280, y - 290), new Vector2(540, 50)),
-                                 "IT TAKES  <color=#FFC4CF>" + (string.IsNullOrEmpty(item.costLine) ? "SOMETHING" : item.costLine) + "</color>", 26, Blood);
-        takes.characterSpacing = 3;
+        // (two lines each, so Kayla's full stat and cost lines fit without shrinking to nothing)
+        var gives = NeonUi.Label(NeonUi.Rect("Gives", card, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-340, y - 300), new Vector2(640, 84)),
+                                 "IT GIVES\n<color=#FFFFFF>" + item.statLine + "</color>", 26, Color.Lerp(Violet, Color.white, 0.35f));
+        gives.characterSpacing = 2; gives.fontSizeMin = 17f; gives.lineSpacing = 6;
+        var takes = NeonUi.Label(NeonUi.Rect("Takes", card, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(340, y - 300), new Vector2(640, 84)),
+                                 "IT TAKES\n<color=#FFC4CF>" + (string.IsNullOrEmpty(item.costLine) ? "SOMETHING" : item.costLine) + "</color>", 26, Blood);
+        takes.characterSpacing = 2; takes.fontSizeMin = 17f; takes.lineSpacing = 6;
 
         // Debt: where you are, where this leaves you, and whether The Break follows
         float debt = cs != null ? cs.corruptionDebt.Value : 0f, after = debt + item.corruptionOnPurchase;
-        var meter = NeonUi.Rect("Debt", card, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y - 360), new Vector2(900, 18));
+        var meter = NeonUi.Rect("Debt", card, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y - 372), new Vector2(900, 18));
         NeonUi.Img(meter, new Color(1, 1, 1, 0.08f), false);
         Bar(meter, 0f, Mathf.Clamp01(debt / 100f), new Color(1f, 0.55f, 0.13f, 0.9f));
         Bar(meter, Mathf.Clamp01(debt / 100f), Mathf.Clamp01(after / 100f), Blood);

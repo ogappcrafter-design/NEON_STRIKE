@@ -63,7 +63,8 @@ public class HUDManager : MonoBehaviour
     private readonly System.Collections.Generic.Queue<string> killFeed = new System.Collections.Generic.Queue<string>();
     private float toastHideTime;
 
-    void Awake() { instance = this; }
+    void Awake() { instance = this; ShopManager.LocalPurchased += OnStrikeDose; }
+    void OnDestroy() { ShopManager.LocalPurchased -= OnStrikeDose; }
 
     // ─────────────────────────────────────────────────────────────────────────
     //  LOOK: round buttons, working fill bars, ability names
@@ -205,11 +206,49 @@ public class HUDManager : MonoBehaviour
         TickJungleBuffs();
     }
 
-    TMPro.TMP_Text BuffChip(string label, Vector2 pos, Color c)
+    // ── STRIKE dose chips (magenta countdowns under the jungle buff chips) ───
+    static readonly Color StrikeMagenta = new Color(0.86f, 0.12f, 0.62f);
+    class DoseChip { public string id, label; public float until; public TMPro.TMP_Text text; }
+    readonly System.Collections.Generic.List<DoseChip> doseChips = new System.Collections.Generic.List<DoseChip>();
+
+    void OnStrikeDose(string itemId)
+    {
+        var item = ItemDatabase.Instance != null ? ItemDatabase.Instance.GetItem(itemId) : null;
+        if (item == null || item.dose == null || item.dose.seconds <= 0f) return;
+        DoseChip c = null;
+        foreach (var d in doseChips) if (d.id == itemId) c = d;
+        if (c == null)
+        {
+            c = new DoseChip { id = itemId, label = string.IsNullOrEmpty(item.dose.label) ? item.displayName.ToUpperInvariant() : item.dose.label };
+            c.text = BuffChip(c.label, Vector2.zero, StrikeMagenta, 250f);
+            c.text.fontSize = 22;
+            doseChips.Add(c);
+        }
+        c.until = Time.time + item.dose.seconds;
+        TickStrikeDoses();
+        NeonZap.Fire((RectTransform)c.text.transform.parent, StrikeMagenta, 0.8f);
+    }
+
+    /// <summary>Running doses, two per row under ATK / DEF. They all end when you die.</summary>
+    void TickStrikeDoses()
+    {
+        bool dead = localHero != null && localHero.IsDead;
+        int k = 0;
+        foreach (var c in doseChips)
+        {
+            if (dead) c.until = 0f;
+            TickChip(c.text, c.label, c.until);
+            if (c.until <= Time.time) continue;
+            ((RectTransform)c.text.transform.parent).anchoredPosition = new Vector2(177f + (k % 2) * 260f, -480f - (k / 2) * 62f);
+            k++;
+        }
+    }
+
+    TMPro.TMP_Text BuffChip(string label, Vector2 pos, Color c, float width = 146f)
     {
         var rt = new GameObject(label + " Buff", typeof(RectTransform)).GetComponent<RectTransform>();
         rt.SetParent(transform, false);
-        rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.anchoredPosition = pos; rt.sizeDelta = new Vector2(146, 54);
+        rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.anchoredPosition = pos; rt.sizeDelta = new Vector2(width, 54);
         var bg = rt.gameObject.AddComponent<UnityEngine.UI.Image>();
         bg.color = new Color(c.r * 0.15f, c.g * 0.15f, c.b * 0.15f, 0.92f); bg.raycastTarget = false;
         NeonStyle.Glassify(bg, c);
@@ -331,6 +370,7 @@ public class HUDManager : MonoBehaviour
         UpdateAbilityNames();
         UpdateTeamBanner();
         TickJungleBuffs();
+        TickStrikeDoses();
         TickKillFeed();
         if (toastText != null && toastText.gameObject.activeSelf && Time.time > toastHideTime)
             toastText.gameObject.SetActive(false);

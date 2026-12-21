@@ -65,6 +65,10 @@ public class StatusEffectSystem : NetworkBehaviour
     public void ApplyEffect(StatusEffectType type, float duration, float magnitude, ulong sourceClientId)
     {
         if (!IsServer || hero == null || hero.IsDead || duration <= 0f) return;
+        // STRIKE doses: Blackout shrugs off all crowd control, Ozone Choke shrugs off slows
+        var dose = hero.strikeDose;
+        if (dose != null && type != StatusEffectType.Burn &&
+            (dose.CCImmune || (type == StatusEffectType.Slow && dose.SlowImmune))) return;
         // Shop items: HARDENED shortens crowd control, slow resist weakens slows
         if (type == StatusEffectType.Root || type == StatusEffectType.Stun || type == StatusEffectType.Silence ||
             type == StatusEffectType.Charm || type == StatusEffectType.Blind)
@@ -103,6 +107,7 @@ public class StatusEffectSystem : NetworkBehaviour
     public void ApplyCharmWithSource(float duration, Transform source)
     {
         if (!IsServer || hero == null || hero.IsDead) return;
+        if (hero.strikeDose != null && hero.strikeDose.CCImmune) return;
         charmSource = source;
         charmUntil  = Mathf.Max(charmUntil, Time.time + duration);
         RefreshFlags();
@@ -111,6 +116,14 @@ public class StatusEffectSystem : NetworkBehaviour
     [ServerRpc(RequireOwnership = false)]
     public void ApplyEffectServerRpc(StatusEffectType type, float duration, float magnitude, ulong sourceClientId)
         => ApplyEffect(type, duration, magnitude, sourceClientId);
+
+    /// <summary>Server: remove every slow (STRIKE Ozone Choke).</summary>
+    public void ClearSlows()
+    {
+        if (!IsServer) return;
+        slows.Clear();
+        RefreshFlags();
+    }
 
     /// <summary>Remove all crowd control (respawn, cleanse abilities).</summary>
     public bool Cleanse(bool includeDamageOverTime = true)

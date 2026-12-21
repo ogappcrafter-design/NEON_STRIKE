@@ -161,9 +161,12 @@ public class BuffManager : NetworkBehaviour
     /// Shop items put their speed in as "Item_&lt;id&gt;_Speed", and only the Speed-category boots carry any.</summary>
     static bool IsBootsSpeed(ActiveBuff b) => b.buffId != null && b.buffId.StartsWith("Item_") && b.buffId.EndsWith("_Speed");
 
+    /// <summary>The one exception: a STRIKE dose (Ozone Choke) burns speed into you on top of boots.</summary>
+    static bool IsStrikeSpeed(ActiveBuff b) => b.buffId != null && b.buffId.StartsWith("Strike_") && b.buffId.EndsWith("_Speed");
+
     private void RecalculateTotals()
     {
-        float dmg = 0f, spd = 0f, heal = 0f, neon = 0f, boots = 0f;
+        float dmg = 0f, spd = 0f, heal = 0f, neon = 0f, boots = 0f, strike = 0f;
         foreach (var b in activeBuffs)
         {
             switch (b.type)
@@ -172,12 +175,13 @@ public class BuffManager : NetworkBehaviour
                 case BuffType.MoveSpeedBonus:
                     if (b.magnitude < 0f) spd += b.magnitude;                                  // slows still slow
                     else if (IsBootsSpeed(b)) boots = Mathf.Max(boots, b.magnitude);           // best boots only
+                    else if (IsStrikeSpeed(b)) strike = Mathf.Max(strike, b.magnitude);        // STRIKE dose
                     break;
                 case BuffType.HealingBonus:       heal += b.magnitude; break;
                 case BuffType.NeonGenerationBonus:neon += b.magnitude; break;
             }
         }
-        spd += boots;
+        spd += boots + strike;
         totalDamageBonus.Value    = dmg;
         totalMoveSpeedBonus.Value = spd;
         totalHealingBonus.Value   = heal;

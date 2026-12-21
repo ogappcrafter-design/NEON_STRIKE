@@ -46,6 +46,35 @@ public class ItemStats
     [Tooltip("0.1 = slows on you are 10% weaker")] public float slowResist;
 }
 
+/// <summary>One STRIKE "Forbidden Protocols" dose (Kayla's sheet, Dec 20). Gains last <see cref="seconds"/>;
+/// drains run while the power lasts (or until your next kill or assist); "until death" costs are paid back when you die.</summary>
+[System.Serializable]
+public class StrikeDoseSpec
+{
+    [Tooltip("How long the power lasts, in seconds")] public float seconds;
+    [Tooltip("Short name for the HUD countdown chip")] public string label;
+    [Header("Gains")]
+    public float attackDamage;
+    public float abilityPower;
+    [Tooltip("Added to both armor and magic resist")] public float armorAndResist;
+    [Tooltip("Extra max HP (and HP) while the power lasts")] public float bonusHP;
+    [Tooltip("0.3 = heal 30% of the physical damage you deal")] public float lifesteal;
+    [Tooltip("0.25 = 25% cooldown reduction (the 40% cap still applies)")] public float cooldownReduction;
+    [Tooltip("0.7 = +70% move speed. STRIKE is the one thing besides boots that makes you faster")] public float moveSpeedPct;
+    [Tooltip("Stuns, roots, silences, charms, blinds and slows can't land")] public bool ccImmune;
+    [Tooltip("Slows can't land")] public bool slowImmune;
+    [Tooltip("Ability cooldowns finish instantly (mana still applies)")] public bool noCooldowns;
+    [Header("Costs")]
+    [Tooltip("Flat HP lost every second while the power lasts")] public float drainPerSec;
+    [Tooltip("0.05 = lose 5% of your current HP every second")] public float drainCurrentPct;
+    [Tooltip("The drain keeps going after the power ends, until your next kill or assist")] public bool drainUntilTakedown;
+    [Tooltip("0.5 = healing on you is halved while the power lasts")] public float healingCut;
+    [Header("Until death")]
+    [Tooltip("0.25 = max HP 25% lower until you die")] public float maxHPLossPct;
+    [Tooltip("0.25 = base HP regen 25% lower until you die")] public float regenLossPct;
+    [Tooltip("Your minimap stays blurred until you die")] public bool blurMinimap;
+}
+
 [System.Serializable]
 public class ItemDefinition
 {
@@ -80,6 +109,8 @@ public class ItemDefinition
     public string       costLine;
     [Tooltip("The warning itself: what STRIKE will do to you"), TextArea(3, 8)]
     public string       warning;
+    [Tooltip("STRIKE consumable dose: what it gives and takes (run by StrikeDose on the server)")]
+    public StrikeDoseSpec dose;
 
     public string PassiveText
     {
@@ -147,44 +178,55 @@ public class ItemDatabase : MonoBehaviour
             "A blue-and-gold canister crackling with charge. Used the moment you buy it.", null);
         cell.consumable = true; cell.restoreMP = 200; cell.sellValue = 0;
 
-        // ── STRIKE: SACRIFICE ───────────────────────────────────────────────
-        // Real power for a real piece of you. Never sold, never undone, and each one opens the warning first.
-        ItemDefinition Strike(string id, string name, string verb, float cost, string gain, string loss, float debt,
-                              float corruption, string desc, string warning, ItemStats st)
+        // ── STRIKE SECTOR · THE FORBIDDEN PROTOCOLS (Kayla's design sheet, Dec 20) ──────────────
+        // Consumable doses: a burst of power, and a price paid in the body. Each one opens the warning first;
+        // what it does lives in StrikeDose.cs. "Until death" costs wear off when you die and respawn.
+        ItemDefinition Dose(string id, string name, string tag, string verb, float cost, string gain, string loss,
+                            string quote, string warning, StrikeDoseSpec spec)
         {
-            var d = Add(id, name, ItemCategory.Corrupted, "STRIKE · SACRIFICE", cost, gain, desc, st);
-            d.sacrifice = true; d.sellValue = 0; d.verb = verb; d.costLine = loss;
-            d.corruptionOnPurchase = debt; d.corruptionPoints = corruption; d.warning = warning;
+            var d = Add(id, name, ItemCategory.Corrupted, tag, cost, gain, quote, null);
+            d.sacrifice = true; d.consumable = true; d.sellValue = 0; d.verb = verb; d.costLine = loss;
+            d.warning = quote + "\n\n" + warning;
+            d.dose = spec;
+            d.corruptionPoints = 20f;          // STRIKE in the blood pushes you toward the next stage...
+            d.corruptionOnPurchase = 10f;      // ...and adds to the Debt The Break collects
             return d;
         }
-        var vial = Strike("strike_vial", "STRIKE Vial", "DRINK", 300,
-            "+40 CORRUPTION", "+15 DEBT", 15f, 40f,
-            "A cracked glass vial of liquid STRIKE. It glows like it's breathing.",
-            "It tastes like the night everything went wrong. Then it tastes like nothing at all.\n\n" +
-            "The STRIKE goes straight to your blood and stays there. You will be stronger at the next stage, " +
-            "and you will never again be who you were at this one.", null);
-        vial.consumable = true;
-        Strike("black_vein_injector", "Black-Vein Injector", "INJECT", 2400,
-            "+70 ATK · +15% CRIT", "-350 MAX HP · +30 DEBT", 30f, 0f,
-            "Industrial auto-injector. The fluid is black until it hits your veins. Then it's violet.",
-            "It finds the veins first. Then it finds the memories, and burns them for fuel.\n\n" +
-            "You will hit harder than you ever have, and there will be less of you left to take the hits back. " +
-            "The marks up your arm never fade.",
-            new ItemStats { attackDamage = 70, critChance = 0.15f, maxHP = -350 });
-        Strike("glass_heart_graft", "Glass Heart Graft", "GRAFT", 2500,
-            "+90 AP · +20% ABILITY DMG", "-35% HEALING · +30 DEBT", 30f, 0f,
-            "A crystal heart cut from solid STRIKE, held in a surgical clamp. Still beating.",
-            "They take the old one out while you watch. The new one doesn't love anybody.\n\n" +
-            "Every spell you cast will burn brighter. Every wound will stay open longer. " +
-            "Heals barely reach you now. Nothing does.",
-            new ItemStats { abilityPower = 90, abilityDamagePct = 0.20f, healingBonus = -0.35f });
-        Strike("strike_marrow", "STRIKE Marrow", "INJECT", 2600,
-            "+900 HP · +50 ARMOR · +50 MR", "-15% ATK SPEED · +35 DEBT", 35f, 0f,
-            "A spinal ampoule. STRIKE set into the bone, glowing at every joint.",
-            "Your bones stop being yours. They get heavier. Harder. Colder.\n\n" +
-            "Almost nothing will be able to kill you, and you will feel every step of it. " +
-            "Your hands never move as fast again.",
-            new ItemStats { maxHP = 900, armor = 50, magicResist = 50, attackSpeedPct = -0.15f });
+        Dose("strike_heart_breaker", "STRIKE V.01: Heart-Breaker", "STRIKE CONSUMABLE · OVERDRIVE", "INJECT", 350,
+            "+75 PHYSICAL ATK · +30% LIFESTEAL (60s)", "-25% MAX HP PERMANENTLY REDUCED UNTIL DEATH",
+            "The pulse roars, the blood burns... but you can't remember her face anymore.",
+            "STRIKE floods your heart until it can't keep up. For sixty seconds you hit like a riot and drink back every " +
+            "wound. Until you die, a quarter of you is simply gone.",
+            new StrikeDoseSpec { seconds = 60, label = "HEART-BREAKER", attackDamage = 75, lifesteal = 0.30f, maxHPLossPct = 0.25f });
+        Dose("strike_echo_chamber", "Neural Burn: Echo Chamber", "STRIKE CONSUMABLE · MAGE BURST", "INJECT", 380,
+            "+120 AP · NO ABILITY COOLDOWNS FOR 8s", "DRAINS 10 HP/SEC · PERMANENTLY BLURS MINIMAP",
+            "You can hear every network, every signal... except your own thoughts.",
+            "For eight seconds nothing in you needs to rest: every ability, again and again, while it eats you alive. " +
+            "The map in your head never comes back into focus. Not until you die.",
+            new StrikeDoseSpec { seconds = 8, label = "ECHO CHAMBER", abilityPower = 120, noCooldowns = true, drainPerSec = 10, blurMinimap = true });
+        Dose("strike_blackout", "Cradle of Thorn: Blackout", "STRIKE CONSUMABLE · UNSTOPPABLE", "INJECT", 400,
+            "IMMUNE TO ALL CC · +100 ARMOR & RES (12s)", "LOSE 5% CURRENT HP PER SECOND · REDUCED HEALING BY 50%",
+            "Nothing hurts you. Nothing makes you feel at all.",
+            "For twelve seconds nothing can stop you, hold you or put you down. It takes a little more of what's left of " +
+            "you every second, and the healing barely finds you.",
+            new StrikeDoseSpec { seconds = 12, label = "BLACKOUT", ccImmune = true, armorAndResist = 100, drainCurrentPct = 0.05f, healingCut = 0.5f });
+        Dose("strike_last_memory", "The Last Memory", "STRIKE CONSUMABLE · ORAL CAPSULES", "SWALLOW", 350,
+            "+80 AP · +25% COOLDOWN REDUCTION (90s)", "-15% MAX HP PERMANENTLY REDUCED UNTIL DEATH",
+            "Tastes like lead and forgotten childhood summers. You can't remember your mother's name anymore.",
+            "Ninety seconds of terrible clarity: more power, faster hands. You carry less of yourself until you die.",
+            new StrikeDoseSpec { seconds = 90, label = "LAST MEMORY", abilityPower = 80, cooldownReduction = 0.25f, maxHPLossPct = 0.15f });
+        Dose("strike_ozone_choke", "Ozone Choke: V.03", "STRIKE CONSUMABLE · INHALER", "INHALE", 320,
+            "+70% MOVE SPEED · IMMUNE TO SLOWS (20s)", "DRAINS 15 HP/SEC · PERMANENT -25% BASE HP REGEN",
+            "One breath of scorched thunder. You'll catch them, but you can't remember how to breathe on your own.",
+            "Twenty seconds where nothing can slow you down, burning you the whole way. Your body forgets how to mend " +
+            "itself, a little, until you die.",
+            new StrikeDoseSpec { seconds = 20, label = "OZONE CHOKE", moveSpeedPct = 0.70f, slowImmune = true, drainPerSec = 15, regenLossPct = 0.25f });
+        Dose("strike_crushed_grace", "Crushed Grace", "STRIKE CONSUMABLE · GLASS AMPOULE", "SNAP IT", 390,
+            "+35% LIFESTEAL · +50 ATK · +150 HP (45s)", "LOSE 5% CURRENT HP/SEC UNTIL ASSIST OR KILL",
+            "Snap the glass, let the sludge take over. Deep inside, something fragile finally breaks.",
+            "It feeds on you every second, and it will not stop until someone else dies. Make it them.",
+            new StrikeDoseSpec { seconds = 45, label = "CRUSHED GRACE", lifesteal = 0.35f, attackDamage = 50, bonusHP = 150,
+                                 drainCurrentPct = 0.05f, drainUntilTakedown = true });
 
         // ── ATTACK ──────────────────────────────────────────────────────────
         Add("arc_rail_gauntlet", "Arc-Rail Gauntlet", ItemCategory.Attack, "WEAPON · ATTACK BUFF", 2200, "+35 ATK · +15% ATK SPEED",
