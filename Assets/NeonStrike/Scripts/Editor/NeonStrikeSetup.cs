@@ -1812,6 +1812,7 @@ public static partial class NeonStrikeSetup
         fe.hudRoot = hud.gameObject;
         ConfigureFrontEndAudio();
         ConfigurePortraits();
+        ConfigureKit();
     }
 
     static RectTransform Rect(string name, RectTransform parent, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size)
@@ -1915,6 +1916,40 @@ public static partial class NeonStrikeSetup
             ti.wrapMode           = TextureWrapMode.Clamp;
             ti.maxTextureSize     = 1024;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            ti.SaveAndReimport();
+        }
+    }
+
+    /// <summary>Kayla's UI kit (Resources/UI/Kit): sprites, full size, no mipmaps or compression (smooth glows),
+    /// with 9-slice borders on the pieces that stretch (the slanted button's ends, the ribbon's fades).</summary>
+    static void ConfigureKit()
+    {
+        const string dir = "Assets/NeonStrike/Resources/UI/Kit";
+        if (!AssetDatabase.IsValidFolder(dir)) return;
+        var borders = new Dictionary<string, Vector4>
+        {
+            { "Slant",  new Vector4(110, 0, 95, 0) },      // left, bottom, right, top
+            { "Ribbon", new Vector4(150, 0, 150, 0) },
+        };
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { dir }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) continue;
+            string name = System.IO.Path.GetFileNameWithoutExtension(path);
+            Vector4 border = borders.TryGetValue(name, out var b) ? b : Vector4.zero;
+            if (ti.textureType == TextureImporterType.Sprite && ti.spriteBorder == border && !ti.mipmapEnabled &&
+                ti.textureCompression == TextureImporterCompression.Uncompressed) continue;
+            ti.textureType         = TextureImporterType.Sprite;
+            ti.spriteImportMode    = SpriteImportMode.Single;
+            ti.spriteBorder        = border;
+            ti.spritePixelsPerUnit = 100;
+            ti.npotScale           = TextureImporterNPOTScale.None;
+            ti.mipmapEnabled       = false;
+            ti.alphaIsTransparency = true;
+            ti.filterMode          = FilterMode.Bilinear;
+            ti.wrapMode            = TextureWrapMode.Clamp;
+            ti.maxTextureSize      = 1024;
+            ti.textureCompression  = TextureImporterCompression.Uncompressed;
             ti.SaveAndReimport();
         }
     }

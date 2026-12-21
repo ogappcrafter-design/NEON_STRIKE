@@ -31,9 +31,17 @@ public class MatchMenu : MonoBehaviour
     {
         // ── The menu button: small, next to the clock, out of the way of fingers ──
         gear = NeonUi.Rect("MenuButton", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(178, -48), new Vector2(76, 76));
-        NeonUi.Glass(gear, NeonUi.Cyan, 0.85f, 1.5f);
-        for (int i = -1; i <= 1; i++)
-            NeonUi.Img(NeonUi.Rect("Bar", gear, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, i * 12), new Vector2(34, 5)), NeonUi.Cyan, false);
+        if (NeonStyle.Kit("Round") != null && NeonStyle.Kit("Icon_list") != null)
+        {
+            gear.sizeDelta = new Vector2(92, 92);                         // the kit art carries its glow inside the square
+            NeonStyle.RoundIconButton(gear, "list", NeonUi.Cyan, 0.4f);
+        }
+        else
+        {
+            NeonUi.Glass(gear, NeonUi.Cyan, 0.85f, 1.5f);
+            for (int i = -1; i <= 1; i++)
+                NeonUi.Img(NeonUi.Rect("Bar", gear, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, i * 12), new Vector2(34, 5)), NeonUi.Cyan, false);
+        }
         var gb = gear.gameObject.AddComponent<Button>();
         gear.gameObject.AddComponent<PressScale>();
         gb.onClick.AddListener(() => { NeonZap.Fire(gear, NeonUi.Cyan, 0.5f); Open(); });

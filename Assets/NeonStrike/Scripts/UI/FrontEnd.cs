@@ -271,8 +271,13 @@ public partial class FrontEnd : MonoBehaviour
         playGlow.raycastTarget = false;
         playGlow.sprite = NeonStyle.Rim; playGlow.type = Image.Type.Sliced; playGlow.pixelsPerUnitMultiplier = 0.7f;
         playGlow.rectTransform.sizeDelta = new Vector2(NeonStyle.RimPad * 2 / 0.7f, NeonStyle.RimPad * 2 / 0.7f);
-        Img(R("Fill", play, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), whiteSprite, new Color(0.1f, 0.03f, 0.12f, 0.96f)).raycastTarget = false;
-        Frame(play, Pink, 3);
+        // Kayla's UI kit: PLAY is the green slanted button, with a breathing glow in the same shape behind it
+        NeonStyle.SlantButton(play, new Color(0.22f, 1f, 0.08f), true);
+        if (NeonStyle.Kit("Slant") != null)
+        {
+            playGlow.sprite = NeonStyle.Kit("Slant"); playGlow.pixelsPerUnitMultiplier = NeonStyle.Kit("Slant").rect.height / 106f;
+            playGlow.rectTransform.sizeDelta = new Vector2(22, 22);
+        }
         Txt(play, "PLAY", 50, Color.white, true).characterSpacing = 8;
         MakeButton(play, () => Go(Page.Mode));
 
@@ -310,8 +315,7 @@ public partial class FrontEnd : MonoBehaviour
         var ql = Txt(R("Label", quick, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -35), new Vector2(-40, 40)), "PLAY", 28, Cyan, true);
         ql.alignment = TextAlignmentOptions.Left; ql.characterSpacing = 10;
         var find = R("FindMatch", quick, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -115), new Vector2(460, 90));
-        Img(find, whiteSprite, new Color(0.1f, 0.03f, 0.12f, 0.96f));
-        Frame(find, Pink, 3);
+        NeonStyle.SlantButton(find, Pink, true);
         var findLabel = Txt(find, "FIND MATCH", 44, Color.white, true);
         findLabel.characterSpacing = 6;
         find.gameObject.AddComponent<LockoutLabel>().Init(findLabel);      // shows LOCKED m:ss after leaving a match
@@ -370,9 +374,8 @@ public partial class FrontEnd : MonoBehaviour
     void NavTab(RectTransform bar, string text, string sub, float x, Action onClick)
     {
         var rt = R(text, bar, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(x, 0), new Vector2(240, 84));
-        Img(rt, whiteSprite, new Color(1, 1, 1, 0.04f));
-        Frame(rt, new Color(Cyan.r, Cyan.g, Cyan.b, 0.35f), 1);
-        Txt(R("T", rt, Vector2.zero, Vector2.one, new Vector2(0, string.IsNullOrEmpty(sub) ? 0 : 10), Vector2.zero), text, 32, Cyan, true).characterSpacing = 4;
+        NeonStyle.SlantButton(rt, new Color(0.3f, 0.42f, 1f));          // the kit's blue slanted button
+        Txt(R("T", rt, Vector2.zero, Vector2.one, new Vector2(0, string.IsNullOrEmpty(sub) ? 0 : 10), Vector2.zero), text, 32, Color.white, true).characterSpacing = 4;
         if (!string.IsNullOrEmpty(sub))
             Txt(R("S", rt, Vector2.zero, Vector2.one, new Vector2(0, -24), Vector2.zero), "(" + sub + ")", 18, new Color(1, 1, 1, 0.5f), false);
         MakeButton(rt, onClick);
@@ -1201,7 +1204,7 @@ public partial class FrontEnd : MonoBehaviour
             }
         }
         if (current == Page.Menu && playGlow != null)
-            playGlow.color = new Color(Gold.r, Gold.g, Gold.b, 0.12f + 0.18f * (0.5f + 0.5f * Mathf.Sin(t * 2.2f)));
+            playGlow.color = new Color(0.4f, 1f, 0.3f, 0.10f + 0.22f * (0.5f + 0.5f * Mathf.Sin(t * 2.2f)));
     }
 
     IEnumerator Lightning()

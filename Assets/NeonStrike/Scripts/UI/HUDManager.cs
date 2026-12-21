@@ -158,8 +158,16 @@ public class HUDManager : MonoBehaviour
             if (joy.joystickHandle != null && joy.joystickHandle.GetComponent<Image>() != null) joy.joystickHandle.GetComponent<Image>().sprite = circle;
         }
 
+        // Player panel: Kayla's kit profile frame with your portrait, glass bars beside it
+        BuildPlayerPanel();
+
         // Glass orbs, glossy bars and word-art labels over the whole HUD
         NeonStyle.PolishHud(transform);
+        if (toastText != null)
+        {
+            toastRibbon = NeonStyle.Ribbon((RectTransform)toastText.transform.parent, NeonUi.Cyan);
+            if (toastRibbon != null) toastRibbon.gameObject.SetActive(toastText.gameObject.activeSelf);
+        }
 
         // In-match shop (built after the polish pass so it isn't styled twice)
         shopUI = ShopUI.Create((RectTransform)transform);
@@ -192,6 +200,132 @@ public class HUDManager : MonoBehaviour
     }
 
     ShopUI shopUI;
+    Image toastRibbon;
+
+    // ── Player panel (top-left) ───────────────────────────────────────────────
+    // Kayla's sci-fi kit: the character profile frame (green, three stripes) around your portrait, a glass level
+    // plate on its corner, and the HP / mana / corruption / debt glass tubes stacked beside it.
+    static readonly Color YouGreen = new Color(0.22f, 1f, 0.08f);
+    Image portraitImg;
+    TMP_Text levelText;
+    string portraitFor;
+    int shownLevel = -1;
+
+    void BuildPlayerPanel()
+    {
+        var hud = (RectTransform)transform;
+        var frameSprite = NeonStyle.Kit("ProfileFrame");
+        if (frameSprite != null)
+        {
+            var fr = UiRect("ProfileFrame", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(20 + 75, -(14 + 89)), new Vector2(150, 178));
+            var maskSprite = NeonStyle.Kit("ProfileMask");
+            var inner = UiRect("Inside", fr, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var mi = inner.gameObject.AddComponent<Image>();
+            mi.sprite = maskSprite != null ? maskSprite : WorldBars.WhiteSprite();
+            mi.color = new Color(0.03f, 0.06f, 0.1f, 0.9f); mi.raycastTarget = false;
+            if (maskSprite != null) inner.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            var pr = UiRect("Portrait", inner, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 150));
+            pr.pivot = new Vector2(0.5f, 1f); pr.anchoredPosition = Vector2.zero;
+            portraitImg = pr.gameObject.AddComponent<Image>(); portraitImg.raycastTarget = false; portraitImg.enabled = false;
+            var gloss = NeonStyle.AddGloss(inner); gloss.color = new Color(1, 1, 1, 0.55f);
+            var frame = UiRect("Frame", fr, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var fi = frame.gameObject.AddComponent<Image>(); fi.sprite = frameSprite; fi.color = YouGreen; fi.raycastTarget = false;
+
+            var lv = UiRect("Level", fr, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-26, 30), new Vector2(46, 40));
+            var lbg = lv.gameObject.AddComponent<Image>(); lbg.color = new Color(0.02f, 0.06f, 0.03f, 0.95f); lbg.raycastTarget = false;
+            NeonStyle.Glassify(lbg, YouGreen);
+            var lrim = NeonStyle.AddRim(lv, YouGreen, 2f);
+            NeonStyle.MatchCorners(lbg, lrim.pixelsPerUnitMultiplier);
+            var lt = UiRect("Text", lv, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            levelText = lt.gameObject.AddComponent<TextMeshProUGUI>();
+            levelText.text = "1"; levelText.fontSize = 28; levelText.fontStyle = FontStyles.Bold; levelText.color = Color.white;
+            levelText.alignment = TextAlignmentOptions.Center; levelText.raycastTarget = false; levelText.enableWordWrapping = false;
+        }
+
+        // Bars beside the frame (left edge at x = 186), as glass tubes. HP gets ticks every 250 and a damage trail.
+        const float x0 = 186f;
+        PlaceBar(hpBar, x0, -40, 470, 34);
+        PlaceBar(mpBar, x0, -76, 430, 18);
+        PlaceBar(corruptionBar, x0, -110, 290, 14);
+        PlaceBar(corruptionDebtBar, x0, -133, 290, 10);
+        Dress(hpBar, YouGreen, true, () => localHero != null ? localHero.maxHP.Value : 0f);
+        Dress(mpBar, ManaBlue, true, null);
+        Dress(corruptionBar, corruptionBar != null ? corruptionBar.color : Color.magenta, false, null);
+        Dress(corruptionDebtBar, corruptionDebtBar != null ? corruptionDebtBar.color : new Color(1f, 0.5f, 0.1f), false, null);
+        if (hpText != null) { hpText.fontSize = 22; hpText.alignment = TextAlignmentOptions.Center; }
+        if (mpText != null) { mpText.fontSize = 15; mpText.alignment = TextAlignmentOptions.Center; }
+        // Corruption stage and DEBT read to the right of their thin bars
+        OutsideLabel(corruptionStageText, 20);
+        if (corruptionDebtBar != null)
+            foreach (var t in corruptionDebtBar.transform.parent.GetComponentsInChildren<TMP_Text>(true)) { OutsideLabel(t, 16); t.text = "DEBT"; }
+        if (neonText != null)
+        {
+            var n = neonText.rectTransform.parent as RectTransform ?? neonText.rectTransform;
+            n.anchorMin = n.anchorMax = new Vector2(0, 1); n.pivot = new Vector2(0, 0.5f);
+            n.anchoredPosition = new Vector2(x0, -172); n.sizeDelta = new Vector2(300, 46);
+            neonText.alignment = TextAlignmentOptions.Left; neonText.fontSize = 34;
+        }
+        if (breakIndicator != null)
+        {
+            var b = breakIndicator.rectTransform;
+            b.anchorMin = b.anchorMax = new Vector2(0, 1); b.pivot = new Vector2(0, 0.5f);
+            b.anchoredPosition = new Vector2(x0 + 380, -122); b.sizeDelta = new Vector2(120, 36);
+        }
+    }
+
+    static void PlaceBar(Image fill, float left, float centerY, float width, float height)
+    {
+        var track = fill != null ? fill.transform.parent as RectTransform : null;
+        if (track == null) return;
+        track.anchorMin = track.anchorMax = new Vector2(0, 1); track.pivot = new Vector2(0, 0.5f);
+        track.anchoredPosition = new Vector2(left, centerY); track.sizeDelta = new Vector2(width, height);
+    }
+
+    static void Dress(Image fill, Color c, bool trail, System.Func<float> tickMax)
+    {
+        if (fill == null) return;
+        NeonStyle.DressBar(fill, c, trail, tickMax, 250f, fill.rectTransform.parent is RectTransform p && p.sizeDelta.y < 16f ? 0.6f : 1f,
+                           fill.rectTransform.parent is RectTransform q && q.sizeDelta.y < 16f ? 1.5f : 2f);
+        if (fill.GetComponent<GlassMark>() == null) fill.gameObject.AddComponent<GlassMark>();
+        var track = fill.transform.parent;
+        if (track != null && track.GetComponent<GlassMark>() == null) track.gameObject.AddComponent<GlassMark>();
+    }
+
+    static void OutsideLabel(TMP_Text t, float size)
+    {
+        if (t == null) return;
+        var r = t.rectTransform;
+        r.anchorMin = new Vector2(1, 0.5f); r.anchorMax = new Vector2(1, 0.5f); r.pivot = new Vector2(0, 0.5f);
+        r.anchoredPosition = new Vector2(10, 0); r.sizeDelta = new Vector2(240, 26);
+        t.alignment = TextAlignmentOptions.Left; t.fontSize = size; t.enableAutoSizing = false; t.enableWordWrapping = false;
+    }
+
+    static RectTransform UiRect(string name, RectTransform parent, Vector2 aMin, Vector2 aMax, Vector2 pos, Vector2 size)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(parent, false);
+        rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos; rt.sizeDelta = size;
+        return rt;
+    }
+
+    /// <summary>Your portrait and level in the profile frame (once the hero is known, and on level-up).</summary>
+    void UpdatePlayerPanel()
+    {
+        if (localHero == null) return;
+        if (portraitImg != null && portraitFor != localHero.heroDisplayName)
+        {
+            portraitFor = localHero.heroDisplayName;
+            var sp = MinimapUI.HeroPortrait(portraitFor);
+            portraitImg.sprite = sp; portraitImg.enabled = sp != null;
+        }
+        if (levelText != null && localHero.level.Value != shownLevel)
+        {
+            shownLevel = localHero.level.Value;
+            levelText.text = shownLevel.ToString();
+        }
+    }
 
     // ── Jungle buff chips (ATK / DEF countdowns under the SHOP button) ─────────
     float atkUntil, defUntil;
@@ -199,8 +333,8 @@ public class HUDManager : MonoBehaviour
 
     public void ShowJungleBuff(bool atk, bool def, float duration)
     {
-        if (atkChip == null) atkChip = BuffChip("ATK", new Vector2(125, -418), new Color(1f, 0.45f, 0.12f));
-        if (defChip == null) defChip = BuffChip("DEF", new Vector2(280, -418), new Color(0.2f, 0.8f, 1f));
+        if (atkChip == null) atkChip = BuffChip("ATK", new Vector2(125, -342), new Color(1f, 0.45f, 0.12f));
+        if (defChip == null) defChip = BuffChip("DEF", new Vector2(280, -342), new Color(0.2f, 0.8f, 1f));
         if (atk) { atkUntil = Time.time + duration; NeonZap.Fire((RectTransform)atkChip.transform.parent, new Color(1f, 0.45f, 0.12f), 0.8f); }
         if (def) { defUntil = Time.time + duration; NeonZap.Fire((RectTransform)defChip.transform.parent, new Color(0.2f, 0.8f, 1f), 0.8f); }
         TickJungleBuffs();
@@ -239,7 +373,7 @@ public class HUDManager : MonoBehaviour
             if (dead) c.until = 0f;
             TickChip(c.text, c.label, c.until);
             if (c.until <= Time.time) continue;
-            ((RectTransform)c.text.transform.parent).anchoredPosition = new Vector2(177f + (k % 2) * 260f, -480f - (k / 2) * 62f);
+            ((RectTransform)c.text.transform.parent).anchoredPosition = new Vector2(177f + (k % 2) * 260f, -404f - (k / 2) * 62f);
             k++;
         }
     }
@@ -349,6 +483,7 @@ public class HUDManager : MonoBehaviour
         if (instance == null || instance.toastText == null) return;
         instance.toastText.text = message;
         instance.toastText.gameObject.SetActive(true);
+        if (instance.toastRibbon != null) instance.toastRibbon.gameObject.SetActive(true);
         instance.toastHideTime = Time.time + seconds;
     }
 
@@ -360,6 +495,7 @@ public class HUDManager : MonoBehaviour
     {
         TryFindLocalHero();
         if (localHero == null) return;
+        UpdatePlayerPanel();
 
         UpdateHealthMana();
         UpdateNeon();
@@ -373,7 +509,10 @@ public class HUDManager : MonoBehaviour
         TickStrikeDoses();
         TickKillFeed();
         if (toastText != null && toastText.gameObject.activeSelf && Time.time > toastHideTime)
+        {
             toastText.gameObject.SetActive(false);
+            if (toastRibbon != null) toastRibbon.gameObject.SetActive(false);
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

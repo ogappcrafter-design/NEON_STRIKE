@@ -16,7 +16,7 @@ using UnityEngine.UI;
 
 public static class WorldBars
 {
-    public enum Style { Hero, Minion, Structure, Nexus, Monster }
+    public enum Style { Hero, Minion, Structure, Nexus, Monster, Boss }
 
     class Entry
     {
@@ -26,10 +26,14 @@ public static class WorldBars
         public Func<NeonTeam> team;
         public Func<bool> visible, isProtected, isLocal;
         public Func<int> level;
+        public Func<float> mp, mpMax;
         public float height = -1f;
         public RectTransform root;
-        public Image fill, back;
+        public Image fill, back, manaFill;
+        public GlassBarParts parts;
+        public Image badgeRim;
         public TMP_Text levelText;
+        public Color lastColor = Color.clear;
     }
 
     static readonly List<Entry> entries = new List<Entry>();
@@ -45,6 +49,8 @@ public static class WorldBars
         if (h == null) return;
         Track(h.transform, Style.Hero, () => h.currentHP.Value, () => h.maxHP.Value, () => h.Team,
               () => h.IsSpawned && !h.IsDead, null, () => h.level.Value, () => h.IsOwner && !h.isBot);
+        foreach (var e in entries)
+            if (e.anchor == h.transform) { e.mp = () => h.currentMP.Value; e.mpMax = () => h.maxMP.Value; }
     }
 
     public static void Track(Transform anchor, Style style, Func<float> hp, Func<float> max, Func<NeonTeam> team,
@@ -97,14 +103,20 @@ public static class WorldBars
     {
         switch (s)
         {
-            case Style.Hero:      return new Vector2(124, 14);
-            case Style.Minion:    return new Vector2(58, 7);
-            case Style.Structure: return new Vector2(150, 12);
-            case Style.Nexus:     return new Vector2(230, 16);
-            default:              return new Vector2(100, 10);
+            case Style.Hero:      return new Vector2(150, 19);
+            case Style.Minion:    return new Vector2(66, 10);
+            case Style.Structure: return new Vector2(172, 16);
+            case Style.Nexus:     return new Vector2(264, 21);
+            case Style.Boss:      return new Vector2(230, 20);
+            default:              return new Vector2(120, 14);
         }
     }
 
+    /// <summary>
+    /// A glass tube (NeonStyle.DressBar): dark glass track, liquid fill with a specular band, a pale damage trail
+    /// that holds then drains, segment ticks every 250 HP on heroes and bosses, gloss, and a rim in the bar's colour.
+    /// Heroes also get a level badge on the left and a thin mana tube underneath.
+    /// </summary>
     static void Build(Entry e, RectTransform parent)
     {
         var size = Size(e.style);
@@ -113,35 +125,60 @@ public static class WorldBars
         e.root.SetParent(parent, false);
         e.root.sizeDelta = size;
 
-        e.back = go.AddComponent<Image>();
-        e.back.sprite = WhiteSprite(); e.back.color = new Color(0f, 0f, 0f, 0.72f); e.back.raycastTarget = false;
-
+        bool small = e.style == Style.Minion;
+        bool ticks = e.style == Style.Hero || e.style == Style.Boss || e.style == Style.Nexus;
+        e.back = go.AddComponent<Image>(); e.back.raycastTarget = false;
         var fillGo = new GameObject("Fill", typeof(RectTransform));
-        var frt = fillGo.GetComponent<RectTransform>();
-        frt.SetParent(e.root, false);
-        frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one;
-        frt.offsetMin = new Vector2(2, 2); frt.offsetMax = new Vector2(-2, -2);
-        e.fill = fillGo.AddComponent<Image>();
-        e.fill.sprite = WhiteSprite(); e.fill.type = Image.Type.Filled;
-        e.fill.fillMethod = Image.FillMethod.Horizontal; e.fill.fillOrigin = 0; e.fill.raycastTarget = false;
+        fillGo.GetComponent<RectTransform>().SetParent(e.root, false);
+        e.fill = fillGo.AddComponent<Image>(); e.fill.raycastTarget = false;
+        var max = e.max;
+        e.parts = NeonStyle.DressBar(e.fill, Ally, !small, ticks ? (Func<float>)(() => SafeMax(max)) : null,
+                                     e.style == Style.Nexus ? 1000f : 250f, small ? 0.55f : 1f, small ? 1.5f : 2f);
+
+        if (e.style == Style.Hero && e.mp == null && e.anchor != null)
+        {
+            var h = e.anchor.GetComponent<BaseHero>();
+            if (h != null) { e.mp = () => h.currentMP.Value; e.mpMax = () => h.maxMP.Value; }
+        }
+        if (e.style == Style.Hero)
+        {
+            // Mana: a thin blue tube tucked under the health bar
+            var mt = new GameObject("Mana", typeof(RectTransform)).GetComponent<RectTransform>();
+            mt.SetParent(e.root, false);
+            mt.anchorMin = new Vector2(0, 0); mt.anchorMax = new Vector2(1, 0); mt.pivot = new Vector2(0.5f, 1f);
+            mt.anchoredPosition = new Vector2(0, -2); mt.sizeDelta = new Vector2(0, 8);
+            var mtrack = mt.gameObject.AddComponent<Image>(); mtrack.raycastTarget = false;
+            var mf = new GameObject("Fill", typeof(RectTransform));
+            mf.GetComponent<RectTransform>().SetParent(mt, false);
+            e.manaFill = mf.AddComponent<Image>(); e.manaFill.raycastTarget = false;
+            var mparts = NeonStyle.DressBar(e.manaFill, new Color(0.35f, 0.65f, 1f), false, null, 250f, 0.45f, 1.5f);
+            if (mparts.rim != null) mparts.rim.color = new Color(0.4f, 0.7f, 1f, 0.55f);
+        }
 
         if (e.style == Style.Hero && e.level != null)
         {
+            // Level: a small glass plate with the kit's cut corners, rimmed in the bar's colour
             var lvGo = new GameObject("Level", typeof(RectTransform));
             var lrt = lvGo.GetComponent<RectTransform>();
             lrt.SetParent(e.root, false);
             lrt.anchorMin = lrt.anchorMax = new Vector2(0, 0.5f);
             lrt.pivot = new Vector2(1, 0.5f);
-            lrt.sizeDelta = new Vector2(26, 22); lrt.anchoredPosition = new Vector2(-3, 0);
-            var lbg = lvGo.AddComponent<Image>(); lbg.sprite = WhiteSprite(); lbg.color = new Color(0f, 0f, 0f, 0.82f); lbg.raycastTarget = false;
+            lrt.sizeDelta = new Vector2(30, 30); lrt.anchoredPosition = new Vector2(-4, -3);
+            var lbg = lvGo.AddComponent<Image>(); lbg.color = new Color(0.02f, 0.03f, 0.08f, 0.95f); lbg.raycastTarget = false;
+            NeonStyle.Glassify(lbg, Ally);
+            e.badgeRim = NeonStyle.AddRim(lrt, Ally, 1.5f);
+            NeonStyle.MatchCorners(lbg, e.badgeRim.pixelsPerUnitMultiplier);
             var tGo = new GameObject("Text", typeof(RectTransform));
             var trt = tGo.GetComponent<RectTransform>();
             trt.SetParent(lrt, false); trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = trt.offsetMax = Vector2.zero;
             e.levelText = tGo.AddComponent<TextMeshProUGUI>();
-            e.levelText.fontSize = 16; e.levelText.fontStyle = FontStyles.Bold; e.levelText.alignment = TextAlignmentOptions.Center;
+            e.levelText.fontSize = 17; e.levelText.fontStyle = FontStyles.Bold; e.levelText.alignment = TextAlignmentOptions.Center;
             e.levelText.color = Color.white; e.levelText.raycastTarget = false; e.levelText.enableWordWrapping = false;
+            e.levelText.outlineWidth = 0.22f; e.levelText.outlineColor = new Color32(0, 0, 0, 255);
         }
     }
+
+    static float SafeMax(Func<float> f) { try { return f != null ? f() : 1f; } catch { return 1f; } }
 
     /// <summary>Height above the unit's pivot: just over the top of its model.</summary>
     static float MeasureHeight(Entry e)
@@ -165,6 +202,7 @@ public static class WorldBars
     class Runner : MonoBehaviour
     {
         public RectTransform canvasRt;
+        Canvas canvas;
 
         void LateUpdate()
         {
@@ -192,11 +230,14 @@ public static class WorldBars
                 if (e.root.gameObject.activeSelf != show) e.root.gameObject.SetActive(show);
                 if (!show) continue;
 
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screen, null, out Vector2 local);
+                if (canvas == null) canvas = canvasRt.GetComponent<Canvas>();
+                var uiCam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screen, uiCam, out Vector2 local);
                 e.root.anchoredPosition = local;
 
                 float max = Mathf.Max(1f, SafeFloat(e.max, 1f));
                 e.fill.fillAmount = Mathf.Clamp01(SafeFloat(e.hp, 0f) / max);
+                if (e.manaFill != null) e.manaFill.fillAmount = Mathf.Clamp01(SafeFloat(e.mp, 0f) / Mathf.Max(1f, SafeFloat(e.mpMax, 1f)));
 
                 NeonTeam team = SafeTeam(e.team);
                 bool prot = SafeBool(e.isProtected, false);
@@ -204,7 +245,13 @@ public static class WorldBars
                         : SafeBool(e.isLocal, false) ? You
                         : team == NeonTeam.None ? Neutral
                         : (mine != NeonTeam.None && team == mine) ? Ally : Enemy;
-                e.fill.color = c;
+                if (c != e.lastColor)
+                {
+                    e.lastColor = c;
+                    e.fill.color = c;
+                    if (e.parts != null && e.parts.rim != null) e.parts.rim.color = new Color(c.r * 0.9f + 0.1f, c.g * 0.9f + 0.1f, c.b * 0.9f + 0.1f, 0.9f);
+                    if (e.badgeRim != null) e.badgeRim.color = c;
+                }
                 if (e.levelText != null && e.level != null) e.levelText.text = SafeInt(e.level).ToString();
             }
         }

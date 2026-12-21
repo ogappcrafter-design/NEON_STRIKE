@@ -71,13 +71,11 @@ public static class NeonUi
         return t;
     }
 
-    /// <summary>Glass button: label, press bounce, neon zap and a click.</summary>
+    /// <summary>Kayla's kit slanted button: label, press bounce, neon zap and a click. Solid = the main action (brighter).</summary>
     public static UnityEngine.UI.Button Button(RectTransform rt, string text, float size, Color accent, Action onClick, bool solid = false)
     {
-        Image body = solid ? Img(rt, accent) : Img(rt, new Color(accent.r * 0.14f, accent.g * 0.14f, accent.b * 0.16f, 0.94f));
-        NeonStyle.Glassify(body, accent);
-        NeonStyle.AddRim(rt, Color.Lerp(accent, Color.white, 0.35f), solid ? 3f : 2f);
-        var label = Label(rt, text, size, solid ? Ink : Color.Lerp(accent, Color.white, 0.55f));
+        Image body = NeonStyle.SlantButton(rt, accent, solid);
+        var label = Label(rt, text, size, Color.white);
         label.characterSpacing = 6;
         var b = rt.gameObject.AddComponent<UnityEngine.UI.Button>();
         b.targetGraphic = body;

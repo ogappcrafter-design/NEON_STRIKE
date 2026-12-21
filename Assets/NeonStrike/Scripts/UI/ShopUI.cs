@@ -74,11 +74,17 @@ public class ShopUI : MonoBehaviour
     void Build(RectTransform hud)
     {
         // HUD button
-        var btn = R("ShopButton", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(200, -330), new Vector2(300, 86));
-        Img(btn, new Color(0.12f, 0.08f, 0.01f, 0.92f));
-        NeonStyle.Glassify(btn.GetComponent<Image>(), Gold);
-        NeonStyle.AddRim(btn, Gold, 3);
-        var bt = Txt(btn, "SHOP", 46, Gold); bt.characterSpacing = 10;
+        // Kayla's UI kit: gold slanted button with the cart icon, under the player panel
+        var btn = R("ShopButton", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(178, -262), new Vector2(300, 80));
+        NeonStyle.SlantButton(btn, Gold, true);
+        var cart = NeonStyle.Kit("Icon_cart");
+        if (cart != null)
+        {
+            var ic = R("Cart", btn, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(62, 0), new Vector2(56, 40));
+            var ii = ic.gameObject.AddComponent<Image>(); ii.sprite = cart; ii.preserveAspect = true; ii.raycastTarget = false;
+        }
+        var bt = Txt(btn, "SHOP", 44, Color.white); bt.characterSpacing = 10;
+        if (cart != null) bt.margin = new Vector4(70, 0, 0, 0);
         NeonStyle.StyleText(bt);
         Button(btn, Open);
         var pip = R("Pip", btn, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-6, -6), new Vector2(30, 30));

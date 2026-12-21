@@ -260,6 +260,8 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
     }
 
     static readonly Dictionary<string, Sprite> portraits = new Dictionary<string, Sprite>();
+    /// <summary>A hero's portrait cropped square around the face (the HUD's profile frame uses it too).</summary>
+    public static Sprite HeroPortrait(string heroName) => Portrait(heroName);
     static Sprite Portrait(string heroName)
     {
         string key = Norm(heroName);

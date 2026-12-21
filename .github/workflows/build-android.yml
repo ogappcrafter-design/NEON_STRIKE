@@ -126,6 +126,29 @@ jobs:
             --notes "Built from ${GITHUB_SHA::7} ($(git log -1 --format=%s | cut -c1-120)) on $(date -u '+%b %d %H:%M UTC'). Uninstall the old one first."
           echo "::notice title=APK::https://github.com/$REPO/releases/download/phone-latest/NeonStrike.apk"
 
+      - name: UI screenshots (editor with software OpenGL; uploads PNGs to the ci-shots release)
+        if: success()
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils >/dev/null 2>&1 || true
+          mkdir -p shots
+          EDITOR="${UNITY_EDITOR_PATH}"
+          echo "editor: $EDITOR"
+          timeout 1200 xvfb-run -a -s "-screen 0 1920x1080x24" "$EDITOR" -batchmode -force-glcore \
+            -projectPath "$GITHUB_WORKSPACE" -buildTarget Android -executeMethod CIShots.Run -logFile shots/editor.log || true
+          grep "\[SHOTS\]" shots/editor.log | tail -n 40 || true
+          ls -la shots || true
+          if ls shots/*.png >/dev/null 2>&1; then
+            gh release view ci-shots --repo "$REPO" >/dev/null 2>&1 || \
+              gh release create ci-shots --repo "$REPO" --target "$GITHUB_SHA" --prerelease --title "CI UI screenshots" --notes "Replaced by every build."
+            gh release upload ci-shots shots/*.png shots/shots.txt --repo "$REPO" --clobber || true
+            gh release edit ci-shots --repo "$REPO" --notes "Screens from ${GITHUB_SHA::7} on $(date -u '+%b %d %H:%M UTC')." || true
+          fi
+
       - name: Upload APK (backup copy on the run page)
         if: success()
         continue-on-error: true   # artifact storage can fill up; the release above is the real download

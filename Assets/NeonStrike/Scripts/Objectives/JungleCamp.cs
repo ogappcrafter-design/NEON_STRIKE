@@ -86,7 +86,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         home = transform.position;
         anim = GetComponentInChildren<CreatureAnimator>(true);
         cols = GetComponents<Collider>();
-        WorldBars.Track(transform, WorldBars.Style.Monster, () => campHP.Value, () => campMaxHP.Value, () => NeonTeam.None,
+        WorldBars.Track(transform, announce ? WorldBars.Style.Boss : WorldBars.Style.Monster, () => campHP.Value, () => campMaxHP.Value, () => NeonTeam.None,
                         () => IsSpawned && isAlive.Value);
         isAlive.OnValueChanged += OnAliveChanged;
         campHP.OnValueChanged  += OnHPChanged;
