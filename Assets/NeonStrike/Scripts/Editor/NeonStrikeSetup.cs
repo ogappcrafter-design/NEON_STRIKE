@@ -1963,8 +1963,9 @@ public static partial class NeonStrikeSetup
             foreach (var pi in icons) pi.SetTextures(layers);
             PlayerSettings.SetPlatformIcons(android, kind, icons);
         }
+        var round = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/icon_round.png");
         if (bg != null && fg != null) Fill(UnityEditor.Android.AndroidPlatformIconKind.Adaptive, bg, fg);
-        Fill(UnityEditor.Android.AndroidPlatformIconKind.Round, icon);
+        Fill(UnityEditor.Android.AndroidPlatformIconKind.Round, round != null ? round : icon);
         Fill(UnityEditor.Android.AndroidPlatformIconKind.Legacy, icon);
 #endif
     }
