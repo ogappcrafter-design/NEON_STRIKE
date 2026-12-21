@@ -17,3 +17,11 @@
 *.keystore
 *.ulf
 .DS_Store
+
+# Signing keys and Play uploads: this repo is public, these must never be committed
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+*symbols*.zip

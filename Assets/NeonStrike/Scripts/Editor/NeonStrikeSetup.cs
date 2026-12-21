@@ -2013,9 +2013,9 @@ public static partial class NeonStrikeSetup
 
     static void ConfigurePlayerSettings()
     {
-        PlayerSettings.companyName = "Outbox Enter";
+        PlayerSettings.companyName = "FloatSkyward";
         PlayerSettings.productName = "Neon Strike";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.outboxenter.neonstrike");
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.floatskyward.neonstrike");   // locked forever by Play after the first upload
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.allowedAutorotateToLandscapeLeft  = true;
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
@@ -2024,7 +2024,7 @@ public static partial class NeonStrikeSetup
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);   // required for ARM64 / Play
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
-        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;          // highest installed — Play needs a recent one
+        PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;   // Android 16: what Play requires of new apps since Aug 31, 2026 (Unity offers to install it)
         EditorUserBuildSettings.buildAppBundle = true;                                             // .aab for Play Console
         EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public;                // symbols zip = crash deobfuscation
         if (string.IsNullOrEmpty(PlayerSettings.bundleVersion) || PlayerSettings.bundleVersion == "0.1") PlayerSettings.bundleVersion = "0.1.0";

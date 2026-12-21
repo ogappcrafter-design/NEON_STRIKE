@@ -4,7 +4,7 @@
 PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 26
-  companyName: Outbox Enter
+  companyName: FloatSkyward
   productName: Neon Strike
   defaultScreenOrientation: 3
   allowedAutorotateToPortrait: 0
@@ -14,10 +14,10 @@ PlayerSettings:
   bundleVersion: 0.1.0
   AndroidBundleVersionCode: 1
   AndroidMinSdkVersion: 24
-  AndroidTargetSdkVersion: 0
+  AndroidTargetSdkVersion: 36
   AndroidTargetArchitectures: 2
   applicationIdentifier:
-    Android: com.outboxenter.neonstrike
+    Android: com.floatskyward.neonstrike
   scriptingBackend:
     Android: 1
   activeInputHandler: 0

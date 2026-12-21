@@ -1,92 +1,90 @@
-# NEON STRIKE — Laptop Day Guide
+# NEON STRIKE: Laptop Day Guide
 
-From "I just got a computer" to "I'm playing my game against bots", step by step.
-Plan on about 2 hours, mostly downloads.
+From "I just got a computer" to "my game is in Google Play internal testing", step by step.
+Plan on about 2–3 hours. Most of that is downloads and Unity's first import.
 
----
-
-## Phase 1 — Install (once)
-
-1. **Unity Hub**: download from unity.com/download and install it. Sign in (free Personal license).
-2. In Unity Hub: **Installs ▸ Install Editor ▸ Unity 2022.3 LTS** (newest 2022.3.x).
-   - On the modules screen, tick **Android Build Support**, including both sub-items
-     (**OpenJDK** and **Android SDK & NDK Tools**). You need these for the APK/AAB.
-3. **Projects ▸ New project ▸ "3D (URP)"** template. Name it `NeonStrike`. Create.
-   - URP gives you the glow/bloom the neon style needs. The plain "3D" template also works, but it looks flatter.
-
-## Phase 2 — Packages (once)
-
-In Unity: **Window ▸ Package Manager**.
-
-4. Top-left dropdown **Packages: Unity Registry**. Search and **Install**:
-   - **Netcode for GameObjects** (`com.unity.netcode.gameobjects`, any 1.x version, 1.8+ preferred)
-   - **Unity Transport** (usually comes with Netcode automatically)
-5. **Window ▸ TextMeshPro ▸ Import TMP Essential Resources**. Click **Import**.
-   *(Skip this and all the UI text is invisible.)*
-
-## Phase 3 — Drop in the code
-
-6. Unzip `NeonStrike_Unity.zip`. Inside is a folder `Assets/NeonStrike`.
-7. Drag the **NeonStrike** folder into Unity's **Project** window, onto **Assets**.
-   You should end up with `Assets/NeonStrike/Scripts/...`.
-8. Wait for the compile spinner (bottom-right) to finish. Open **Window ▸ General ▸ Console**.
-   - **Success** = no red errors. Yellow warnings are fine.
-   - If you see red: screenshot the first red line and send it to Claude.
-
-## Phase 4 — One click
-
-9. A new menu appears at the top: **NEON STRIKE**. Click **NEON STRIKE ▸ Build Everything**.
-10. Wait for the progress bar (1–3 minutes). It builds:
-    50 hero prefabs, minions, The Strip map, towers, both Nexus cores, The Channel,
-    jungle camps, the Cathedral Signal, Lullaby's, Kuro's, Nana's Two Blocks,
-    NetworkManager, HUD, launcher menu, NavMesh, camera, and the Android/Play Store settings.
-11. When it says "Let's go", the scene `Assets/NeonStrike/Scenes/TheStrip` is open and saved.
-
-## Phase 5 — Play
-
-12. Press **▶ Play** (top center).
-13. Pick a hero with ◀ ▶ and tap **SOLO VS BOTS**.
-14. Controls in the editor: **WASD** moves (keyboard fallback), or drag the on-screen joystick with the mouse.
-    Click the ability buttons. Hold **ATTACK**.
-15. What you should see: your colored capsule, 9 bots, minion waves every 30 s down all 3 lanes,
-    towers shooting minions first and you if you dive, the HUD clock running.
-
-**It's grey capsules.** That's correct. Real art replaces the capsules without touching any code.
-
-## Phase 6 — Play on your phone
-
-16. **File ▸ Build Settings ▸ Android ▸ Switch Platform.**
-17. Plug in your phone (enable **Developer Options ▸ USB debugging** on the phone first).
-18. **Build And Run**. To test quickly, untick "Build App Bundle" in Build Settings so you get an APK.
-    For the Play Store, leave it ticked so you get an `.aab`.
-
-## Phase 7 — Two phones, same Wi-Fi
-
-19. Phone A: **HOST**. Find its IP (Settings ▸ Wi-Fi ▸ your network ▸ IP address).
-20. Phone B: type that IP in the box and tap **JOIN**.
-
-## Phase 8 — Go online (later)
-
-Internet play (not just same Wi-Fi) needs **Unity Relay + Lobby** (Unity Gaming Services, free tier).
-That's a separate session with Claude: dashboard setup, then about 150 lines of code swapping the IP box for "Find Match".
-
-## Phase 9 — Google Play (when it's ready)
-
-- **Edit ▸ Project Settings ▸ Player ▸ Android ▸ Publishing Settings ▸ Keystore Manager**.
-  Create a new keystore. **Back it up in 2 places. Lose it and you can never update the app.**
-- The build tool already set: package `com.outboxenter.neonstrike`, IL2CPP, ARM64, landscape,
-  App Bundle, and **symbols.zip** (upload it to Play Console so crash reports are readable).
-- Upload to **Internal testing** first, never straight to production.
+**You don't need Android Studio.** It can't open a Unity project. Unity builds the Play Store
+file (`.aab`) itself, with the Android tools Unity Hub installs for you.
 
 ---
 
-## Putting your art in (when models exist)
+## Phase 1: Install (once)
 
-1. Import the model (`.fbx`) into `Assets/NeonStrike/Art/Heroes/<Name>/`.
-2. Open the hero prefab in `Assets/NeonStrike/Prefabs/Heroes/`.
-3. Drag the model in as a **child** of the prefab root. Delete the capsule's Mesh Renderer on the root.
-4. Leave every script on the root alone. Done.
+1. **Unity Hub**: download from unity.com/download and install it. Sign in (the free Personal license is fine).
+2. **GitHub Desktop**: download from desktop.github.com and sign in with your GitHub account
+   (ogappcrafter-design). This is how you'll pull in every update Claude pushes.
 
-**Your T-pose sheets → models:** Meshy.ai or Tripo3D (image → 3D, some free credits),
-then **Mixamo** (free) for auto-rigging + run/idle/attack animations.
-Or hand the sheets to a freelance modeler. A stylized mobile hero is roughly 8k–15k triangles.
+## Phase 2: Get the project (once)
+
+3. In GitHub Desktop: **File ▸ Clone repository ▸ GitHub.com** tab ▸ pick **NEON_STRIKE**.
+   - Local path: keep it short, like `C:\NeonStrike` on Windows or `~/NeonStrike` on a Mac.
+     Windows chokes on long folder paths. Click **Clone**. It's about 200 MB.
+4. Top bar **Current branch ▸ phone-build**. Everything lives on that branch.
+
+## Phase 3: Open it in Unity (once)
+
+5. Unity Hub ▸ **Projects ▸ Add ▸ Add project from disk** ▸ pick the `NeonStrike` folder (the one
+   that has `Assets`, `Packages` and `ProjectSettings` inside).
+6. Hub will say the editor **2022.3.62f3** isn't installed. Click **Install version 2022.3.62f3**.
+   On the modules screen tick **Android Build Support** *and both items under it*
+   (**OpenJDK** and **Android SDK & NDK Tools**). Finish the install.
+7. Click the project to open it. **The first open takes 10–30 minutes** while Unity imports all the art.
+   That's normal. Don't close it.
+8. **Window ▸ General ▸ Console**. **Success** = no red errors (yellow warnings are fine).
+   If there's red: screenshot the first red line and send it to Claude.
+
+## Phase 4: Build the game
+
+9. Top menu **NEON STRIKE ▸ Build Everything**. Wait for the progress bar (a few minutes).
+   It generates the heroes, the map, the HUD, the menus, and sets the Google Play settings:
+   package **com.floatskyward.neonstrike**, target **Android 16 (API level 36)**, IL2CPP, ARM64, landscape.
+10. If Unity pops up **"Android SDK is outdated / Update Android SDK"**, click **Update**. Play needs API 36.
+11. Press **▶ Play** (top center) to test in the editor. Drag the joystick with the mouse.
+
+## Phase 5: Your signing key (once, and the most important step)
+
+Google Play only accepts builds signed with **your** key. The cloud test builds use a debug key, and Play rejects those.
+
+12. **Edit ▸ Project Settings ▸ Player** ▸ Android tab (the robot icon) ▸ **Publishing Settings** ▸
+    **Keystore Manager** ▸ **Keystore... ▸ Create New ▸ Anywhere**.
+13. Save it **outside the project folder**, for example `Documents\keys\neonstrike-upload.keystore`.
+    *The repo is public now: a key inside the project folder is one slip away from the internet.*
+14. Pick a keystore password. Then **Add Key**: alias `upload`, its own password, your name.
+    Click **Add Key**. When Unity asks to use it as the project keystore, click **Yes**.
+15. **Back up the keystore file and both passwords in 2 places** (a USB stick and your Google Drive).
+    Google can reset a lost upload key, but it takes days. Losing it means no updates until then.
+16. Unity forgets the passwords every time it restarts. When you build, re-type them in Publishing Settings.
+
+## Phase 6: Build the Play Store file
+
+17. **File ▸ Build Settings ▸ Android**. If it isn't the active platform, click **Switch Platform**.
+18. Tick **Build App Bundle (Google Play)**. Click **Build**. Save it as `NeonStrike.aab` (anywhere).
+19. You get two files: `NeonStrike.aab` (the game) and `NeonStrike-…-symbols.zip` (crash reports
+    you can actually read; the Play Console asks for it).
+20. **Every upload after the first:** Project Settings ▸ Player ▸ Other Settings ▸ **Bundle Version Code**,
+    raise it by 1. Play rejects a number it has seen before.
+
+*Quick phone test instead:* untick **Build App Bundle** so you get an `.apk`, turn on
+**Developer options ▸ USB debugging** on your phone, plug it in, then **Build And Run**.
+
+## Phase 7: Google Play internal testing
+
+21. play.google.com/console ▸ **Create app** ▸ name **Neon Strike**, **Game**, **Free**. Accept the declarations.
+22. **Testing ▸ Internal testing ▸ Create new release.** When it asks about app signing, let Google manage it
+    (the default). Upload `NeonStrike.aab`, add a release note, then **Next ▸ Save and publish**.
+23. **Testers** tab: make an email list with your own Gmail (plus anyone you trust). Copy the
+    **opt-in link**, open it on your phone, then install from the Play Store page it opens.
+24. Upload the symbols: **App bundle explorer** ▸ your version ▸ **Downloads** ▸ **Native debug symbols** ▸ upload the `symbols.zip`.
+25. The Dashboard lists anything else Play wants before a wider release (content rating, data safety,
+    privacy policy, target audience). Fill in each one as it asks.
+
+## When Claude pushes an update
+
+GitHub Desktop ▸ **Fetch origin ▸ Pull**. Back in Unity: **NEON STRIKE ▸ Build Everything**, raise
+the Bundle Version Code by 1, re-type the keystore passwords, then **Build**.
+
+## Already checked in the cloud build (Dec 21)
+
+- Targets Android 16 (API 36): what Play requires of new apps since Aug 31, 2026.
+- All native libraries are aligned for 16 KB memory pages, which Play also requires.
+- No signing keys, passwords or API keys anywhere in the repo history.
