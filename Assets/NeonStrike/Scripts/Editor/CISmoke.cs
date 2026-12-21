@@ -458,6 +458,23 @@ public static class CISmoke
         var top = UnityEngine.Object.FindObjectsOfType<Minion>().Where(x => x.IsTargetAlive && (x.transform.position.x < -34f || x.transform.position.z > 34f)).ToList();
         Note($"TOP LANE MINIONS: {top.Count} " + string.Join(" ", top.Take(12).Select(x => $"[{(x.TargetTeam == NeonTeam.TheStrip ? "S" : "A")} wp{x.WaypointIndex} ({x.transform.position.x:0},{x.transform.position.z:0})]")));
 
+        // Mid lane (Dec 21: the base exits were walled shut): minions on the diagonal, and how far down it they got.
+        // A wave that made it out of its base is past x+z = ±64 (the old choke point was at about ±74).
+        var midM = UnityEngine.Object.FindObjectsOfType<Minion>().Where(x => x.IsTargetAlive && Mathf.Abs(x.transform.position.x - x.transform.position.z) < 9f).ToList();
+        int archOut = midM.Count(x => x.TargetTeam == NeonTeam.Architecture && x.transform.position.x + x.transform.position.z < 64f);
+        int stripOut = midM.Count(x => x.TargetTeam == NeonTeam.TheStrip && x.transform.position.x + x.transform.position.z > -64f);
+        Note($"MID LANE MINIONS: {midM.Count} on mid, out of their base: Architecture {archOut}, Strip {stripOut} (expect both > 0) " +
+             string.Join(" ", midM.Take(10).Select(x => $"[{(x.TargetTeam == NeonTeam.TheStrip ? "S" : "A")} ({x.transform.position.x:0},{x.transform.position.z:0})]")));
+        foreach (var (name, from) in new[] { ("Architecture", new Vector3(46f, 0f, 46f)), ("Strip", new Vector3(-46f, 0f, -46f)) })
+        {
+            var path = new NavMeshPath();
+            bool okA = NavMesh.SamplePosition(from, out var ha, 6f, NavMesh.AllAreas);
+            bool okB = NavMesh.SamplePosition(Vector3.zero, out var hb, 6f, NavMesh.AllAreas);
+            bool got = okA && okB && NavMesh.CalculatePath(ha.position, hb.position, NavMesh.AllAreas, path);
+            float len = 0f; for (int i = 1; i < path.corners.Length; i++) len += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+            Note($"MID EXIT PATH {name}: {(got ? path.status.ToString() : "no path")} length={len:0}m straight={Vector3.Distance(from, Vector3.zero):0}m (expect PathComplete, length close to straight)");
+        }
+
         // Kill feed: pinned under the minimap, not floating next to the hero
         var hud = UnityEngine.Object.FindObjectOfType<HUDManager>();
         if (hud != null && hud.killFeedText != null)

@@ -698,7 +698,9 @@ public class BarTicks : MonoBehaviour
         try { m = max(); } catch { return; }
         if (Mathf.Approximately(m, lastMax)) return;
         lastMax = m;
-        float n = m / Mathf.Max(1f, every);
+        // every <= 0: pick a step that gives 4-12 segments (250 / 500 / 1000 HP), like other MOBAs scale their ticks
+        float step = every > 0f ? every : (m <= 2500f ? 250f : m <= 6000f ? 500f : 1000f);
+        float n = m / Mathf.Max(1f, step);
         image.enabled = n > 1.05f && n < 60f;
         image.uvRect = new Rect(0f, 0f, n, 1f);
     }

@@ -133,7 +133,7 @@ public static class WorldBars
         e.fill = fillGo.AddComponent<Image>(); e.fill.raycastTarget = false;
         var max = e.max;
         e.parts = NeonStyle.DressBar(e.fill, Ally, !small, ticks ? (Func<float>)(() => SafeMax(max)) : null,
-                                     e.style == Style.Nexus ? 1000f : 250f, small ? 0.55f : 1f, small ? 1.5f : 2f);
+                                     e.style == Style.Nexus ? 1000f : 0f, small ? 0.55f : 1f, small ? 1.5f : 2f);
 
         if (e.style == Style.Hero && e.mp == null && e.anchor != null)
         {
@@ -225,7 +225,7 @@ public static class WorldBars
                 {
                     if (e.height < 0f) e.height = MeasureHeight(e);
                     screen = cam.WorldToScreenPoint(e.anchor.position + Vector3.up * e.height);
-                    show = screen.z > 0f && screen.x > -200f && screen.x < Screen.width + 200f && screen.y > -100f && screen.y < Screen.height + 100f;
+                    show = screen.z > 0f && screen.x > -200f && screen.x < cam.pixelWidth + 200f && screen.y > -100f && screen.y < cam.pixelHeight + 100f;
                 }
                 if (e.root.gameObject.activeSelf != show) e.root.gameObject.SetActive(show);
                 if (!show) continue;

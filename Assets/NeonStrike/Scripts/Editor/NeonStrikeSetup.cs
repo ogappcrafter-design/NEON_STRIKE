@@ -1427,16 +1427,50 @@ public static partial class NeonStrikeSetup
         // 2) Lanes: the jungle side of the outer lanes (the border closes their outer side), both sides of mid.
         //    Every 4th piece is left out as a jungle entrance.
         var lanes = new GameObject("Lane Walls").transform; lanes.SetParent(root);
-        LaneWall(lanes, top, 9f,  +1, 0, m, keepClear, channelPath);
-        LaneWall(lanes, mid, 7f,  +1, 0, m, keepClear, channelPath);
-        LaneWall(lanes, mid, 7f,  -1, 2, m, keepClear, channelPath);
-        LaneWall(lanes, bot, 10f, -1, 0, m, keepClear, channelPath);
+        // Base exits (Dec 21, Kayla: "nothing can come through the entrance of the middle lane, not even minions"):
+        // the top and bottom lanes' inner walls ran right up to the mouth of mid at each base, leaving a ~2 m slot
+        // between their ends that minions couldn't get through. Every lane's walk from its nexus to the lane's first
+        // point (plus 4 m into the lane) is now kept clear for the lane's width + 2 m each side.
+        var exits = new List<(Vector2 a, Vector2 b, float half)>();
+        foreach (var (lane, width) in new[] { (top, 9f), (mid, 7f), (bot, 10f) })
+        {
+            int n = lane.Length;
+            Vector3 s0 = lane[0], s1 = lane[0] + (lane[1] - lane[0]).normalized * 4f;
+            Vector3 e0 = lane[n - 1], e1 = lane[n - 1] + (lane[n - 2] - lane[n - 1]).normalized * 4f;
+            exits.Add((new Vector2(StripNexus.x, StripNexus.z), new Vector2(s1.x, s1.z), width * 0.5f + 2f));
+            exits.Add((new Vector2(ArchNexus.x, ArchNexus.z), new Vector2(e1.x, e1.z), width * 0.5f + 2f));
+        }
+        LaneWall(lanes, top, 9f,  +1, 0, m, keepClear, channelPath, exits);
+        LaneWall(lanes, mid, 7f,  +1, 0, m, keepClear, channelPath, exits);
+        LaneWall(lanes, mid, 7f,  -1, 2, m, keepClear, channelPath, exits);
+        LaneWall(lanes, bot, 10f, -1, 0, m, keepClear, channelPath, exits);
+        Debug.Log($"[NEON STRIKE] Lane walls: {exitTrimmed} pieces left out to keep the base exits open");
+        exitTrimmed = 0;
+    }
+
+    /// <summary>Closest distance between segments ab and cd on the floor.</summary>
+    static float SegSegDistance(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+    {
+        float PointSeg(Vector2 p, Vector2 s0, Vector2 s1)
+        {
+            var e = s1 - s0;
+            float t = Mathf.Clamp01(Vector2.Dot(p - s0, e) / Mathf.Max(e.sqrMagnitude, 1e-6f));
+            return (p - (s0 + e * t)).magnitude;
+        }
+        // crossing segments touch
+        float Cross(Vector2 u, Vector2 v) => u.x * v.y - u.y * v.x;
+        float d1 = Cross(b - a, c - a), d2 = Cross(b - a, d - a), d3 = Cross(d - c, a - c), d4 = Cross(d - c, b - c);
+        if (d1 * d2 < 0f && d3 * d4 < 0f) return 0f;
+        return Mathf.Min(Mathf.Min(PointSeg(a, c, d), PointSeg(b, c, d)), Mathf.Min(PointSeg(c, a, b), PointSeg(d, a, b)));
     }
 
     /// <summary>A row of wall pieces running beside a lane. <paramref name="side"/> +1 = right of the walking
     /// direction, -1 = left. Corners are mitred so the two legs of an outer lane meet cleanly.</summary>
+    static int exitTrimmed;
+
     static void LaneWall(Transform parent, Vector3[] lane, float width, int side, int phase, Material m,
-                         List<(Vector3 p, float r)> keepClear, Vector3[] channelPath)
+                         List<(Vector3 p, float r)> keepClear, Vector3[] channelPath,
+                         List<(Vector2 a, Vector2 b, float half)> exits = null)
     {
         float off = width * 0.5f + 2.5f;   // wall's inner face sits 1 m outside the lane's edge (clears the towers)
         int count = lane.Length;
@@ -1482,6 +1516,12 @@ public static partial class NeonStrikeSetup
                 Vector3 p = Vector3.Lerp(a, b, (k + 0.5f) / n);
                 if (keepClear.Any(c => (new Vector2(p.x - c.p.x, p.z - c.p.z)).magnitude < c.r)) continue;
                 if (DistanceToPath(p, channelPath) < ChannelClear) continue;
+                if (exits != null)
+                {
+                    // the piece is ~9 m long: test its whole length against every base exit
+                    Vector2 pc = new Vector2(p.x, p.z), h = d * 4.5f;
+                    if (exits.Any(x => SegSegDistance(pc - h, pc + h, x.a, x.b) < x.half + 0.25f)) { exitTrimmed++; continue; }
+                }
                 WallPiece(parent, p, d, StripSide(p), m);
             }
         }

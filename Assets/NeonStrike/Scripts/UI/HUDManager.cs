@@ -284,7 +284,7 @@ public class HUDManager : MonoBehaviour
     static void Dress(Image fill, Color c, bool trail, System.Func<float> tickMax)
     {
         if (fill == null) return;
-        NeonStyle.DressBar(fill, c, trail, tickMax, 250f, fill.rectTransform.parent is RectTransform p && p.sizeDelta.y < 16f ? 0.6f : 1f,
+        NeonStyle.DressBar(fill, c, trail, tickMax, 0f, fill.rectTransform.parent is RectTransform p && p.sizeDelta.y < 16f ? 0.6f : 1f,
                            fill.rectTransform.parent is RectTransform q && q.sizeDelta.y < 16f ? 1.5f : 2f);
         if (fill.GetComponent<GlassMark>() == null) fill.gameObject.AddComponent<GlassMark>();
         var track = fill.transform.parent;
