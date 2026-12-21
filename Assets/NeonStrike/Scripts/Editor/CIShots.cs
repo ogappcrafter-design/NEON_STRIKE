@@ -164,6 +164,10 @@ public static class CIShots
             cv.planeDistance = Mathf.Clamp(top.nearClipPlane + 0.05f + 0.001f * (1000 - Mathf.Clamp(cv.sortingOrder, -999, 999)), top.nearClipPlane + 0.01f, top.farClipPlane * 0.5f);
             switched.Add(cv);
         }
+        // Scroll views clip with RectMask2D: re-register them so they clip in the switched canvases (the hero grid
+        // came out empty without this)
+        foreach (var m in UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.RectMask2D>())
+            if (m.enabled) { m.enabled = false; m.enabled = true; }
         pending = name; pendingAt = t + delay;
     }
 
