@@ -26,6 +26,7 @@ public class ShopUI : MonoBehaviour
             case ItemCategory.Mage:       return new Color(0.74f, 0.32f, 1f);
             case ItemCategory.Defense:    return new Color(0.2f, 0.8f, 1f);
             case ItemCategory.Speed:      return new Color(0.2f, 1f, 0.78f);
+            case ItemCategory.Corrupted:  return new Color(0.86f, 0.12f, 0.62f);   // STRIKE: bruised magenta
             default:                      return new Color(0.9f, 0.9f, 1f);
         }
     }
@@ -34,6 +35,7 @@ public class ShopUI : MonoBehaviour
     {
         ("ALL", null), ("CONSUMABLE", ItemCategory.Consumable), ("ATTACK", ItemCategory.Attack),
         ("MAGE", ItemCategory.Mage), ("DEFENSE", ItemCategory.Defense), ("SPEED", ItemCategory.Speed),
+        ("STRIKE", ItemCategory.Corrupted),
     };
 
     RectTransform root, panel, gridContent;
@@ -293,7 +295,9 @@ public class ShopUI : MonoBehaviour
         detailName.color = Color.white;
         detailTag.text = item.tag; detailTag.color = c;
         detailStats.text = (item.statLine ?? "").Replace(" · ", "\n");
-        detailPassive.text = item.consumable ? "USED INSTANTLY — DOESN'T TAKE A SLOT" : item.PassiveText;
+        detailPassive.text = item.sacrifice
+            ? $"<color=#FF3B6B>COSTS YOU: {item.costLine}</color>\nCan never be sold or undone."
+            : item.consumable ? "USED INSTANTLY — DOESN'T TAKE A SLOT" : item.PassiveText;
         detailDesc.text = item.description;
         RefreshAction();
     }
@@ -317,7 +321,12 @@ public class ShopUI : MonoBehaviour
         bool owned = ShopManager.LocalInventory.Contains(selected.itemId);
         float money = neon != null ? neon.neon.Value : 0f;
         bool full = !selected.consumable && ShopManager.LocalInventory.Count >= 6;
-        if (owned)
+        if (owned && selected.sacrifice)
+        {
+            actionText.text = "PART OF YOU NOW";
+            SetActionColor(new Color(0.45f, 0.1f, 0.3f), false);
+        }
+        else if (owned)
         {
             actionText.text = $"SELL  +{selected.sellValue:N0} ¢";
             SetActionColor(new Color(1f, 0.25f, 0.45f), true);
@@ -345,9 +354,21 @@ public class ShopUI : MonoBehaviour
     {
         var sm = ShopManager.Instance;
         if (selected == null || sm == null) { HudMessage("Shop is offline."); return; }
-        if (ShopManager.LocalInventory.Contains(selected.itemId)) { sm.SellItemServerRpc(selected.itemId); return; }
+        if (ShopManager.LocalInventory.Contains(selected.itemId))
+        {
+            if (selected.sacrifice) { HudMessage("It's part of you now. STRIKE doesn't come back out."); return; }
+            sm.SellItemServerRpc(selected.itemId); return;
+        }
         float money = neon != null ? neon.neon.Value : 0f;
         if (money < selected.cost) { HudMessage($"Need {selected.cost - money:N0} ¢ more."); return; }
+        if (!selected.consumable && ShopManager.LocalInventory.Count >= 6) { HudMessage("Inventory full."); return; }
+        if (selected.sacrifice)
+        {
+            // STRIKE: the warning comes first, and you have to hold to go through with it
+            string id = selected.itemId;
+            StrikeWarning.Show(selected, neon != null ? neon.GetComponent<CorruptionSystem>() : null, () => sm.PurchaseItemServerRpc(id));
+            return;
+        }
         sm.PurchaseItemServerRpc(selected.itemId);
     }
 
@@ -355,7 +376,7 @@ public class ShopUI : MonoBehaviour
     {
         var item = ItemDatabase.Instance?.GetItem(itemId);
         if (item == null) return;
-        if (!item.consumable) undoUntil = Time.unscaledTime + 5f;
+        if (!item.consumable && !item.sacrifice) undoUntil = Time.unscaledTime + 5f;
         NeonZap.Fire(panel, CatColor(item.category), 1f);
         HudMessage(item.consumable ? $"{item.displayName.ToUpperInvariant()} USED" : $"{item.displayName.ToUpperInvariant()} ACQUIRED");
         RefreshAll();

@@ -7,11 +7,13 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// The first-time walkthrough: a full bots match taught by DR. ROT.
+/// The first-time walkthrough, taught by DR. ROT in a bots match. MANDATORY (Dec 20): FIND MATCH and TRAINING
+/// stay locked until it's done, there is no skip, and it ends by going back to the menu (no full match).
 /// The player always pilots CATHEDRAL (sturdy, simple) so every line fits.
-/// Covers moving, the minimap, skill points / ability ranks, the shop, lanes and
-/// minions, abilities, towers, the jungle and its buffs, recall and the fountain,
-/// Corruption + Debt, the ultimate, team fights and the Nexus.
+/// Covers moving (same speed for all; boots are the only speed), the minimap, skill points, lanes and last hits,
+/// quick-cast vs drag-aiming (and lock-on), mana/cooldowns, tower rules, the jungle and its buffs, The Channel
+/// and the STRIKE Surge, Corruption + Debt, the ultimate, recall + fountain, the shop, and how you win.
+/// Stuck on a task for 90 s (a camp already dead, a tower out of reach)? A MOVE ON button appears.
 ///
 /// Portrait: Resources/Tutorial/DrRot_&lt;expression&gt;.png, framed busts at 472x512
 /// (2x the 236x256 frame): explaining, scheming, boasting, arguing, pondering, dismissive,
@@ -40,8 +42,7 @@ public class TutorialDirector : MonoBehaviour
     RectTransform canvasRt, box, objective, highlight;
     Image portrait, highlightRing;
     TMP_Text body, nameplate, tapHint, objectiveText, skipText;
-    bool tapped, skipArmed;
-    float skipArmedAt;
+    bool tapped;
     RectTransform highlightTarget;
     readonly Dictionary<string, Sprite> faces = new Dictionary<string, Sprite>();
 
@@ -115,136 +116,136 @@ public class TutorialDirector : MonoBehaviour
         if (me == null) { Finish(false); yield break; }
         me.ServerCasting += OnCast;
         me.RecallCompleted += OnRecalled;
-        yield return new WaitForSeconds(1.2f);
+        yield return new WaitForSeconds(1.0f);
+
+        // Dec 20: mandatory (PLAY stays locked until this is done) and brief: one idea per line, every
+        // control used once for real, then straight back to the menu. No full match required.
 
         // 1 ─ Introduction
         Step("intro");
-        yield return Say("scheming",     "Ah! A fresh subject. <b>Wunderbar.</b> I am <color=#73FF40>DR. ROT</color>: chemist, visionary, and, regrettably, the man who invented STRIKE.");
-        yield return Say("dismissive", "I regret approximately <b>fifteen percent</b> of that. Today you help me raise the number. For research.");
-        yield return Say("explaining",  "You are piloting <color=#FFD240>CATHEDRAL</color>. Five thousand hit points of walking architecture. Very hard to break. I checked. Repeatedly.");
+        yield return Say("scheming", "A fresh subject. <b>Wunderbar.</b> I am <color=#73FF40>DR. ROT</color>, inventor of STRIKE. You are <color=#FFD240>CATHEDRAL</color>: very hard to break. This will be quick. Mostly.");
 
         // 2 ─ Movement
         Step("move");
         Vector3 start = me.transform.position;
-        yield return Task("explaining", "Left thumb on the <b>joystick</b>. Drag it and Cathedral walks. Six meters will satisfy my clipboard.",
+        yield return Task("explaining", "Left thumb on the <b>joystick</b> to walk. Everyone runs at the <b>same speed</b>; only <b>boots</b> from the shop make you faster.",
                           "Walk with the joystick", "Joystick", null,
                           () => Flat(me.transform.position - start) > 6f);
-        yield return Praise("pondering", "Locomotion confirmed. Note to self: subject did not fall over.");
 
         // 3 ─ Minimap
         Step("minimap");
         float peekHeld = 0f;
         var cam = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
-        yield return Task("explaining", "Top right: the <b>minimap</b>. All of The Strip, shrunk to a postage stamp. Allies are cyan, enemies red, and you are the gold one. <b>Hold your finger on it</b> to peek anywhere.",
+        yield return Task("explaining", "Top right: the <b>minimap</b>. Allies cyan, enemies red, you gold. <b>Hold a finger on it</b> to peek anywhere.",
                           "Hold a finger on the minimap", "Minimap", null,
                           () => { if (cam != null && cam.IsPeeking) peekHeld += Time.deltaTime; return peekHeld > 0.4f; });
-        yield return Praise("scheming", "Spying! Excellent. Science is ninety percent looking where you are not supposed to.");
 
-        // 4 ─ Skill points / ability ranks
+        // 4 ─ Skill points
         Step("rank");
-        yield return Task("explaining", "Your abilities start <b>locked</b>. Each level gives one <b>skill point</b>. See the glowing <color=#73FF40>+</color> above <b>Q</b>? Tap it to learn <b>The Signal</b>.",
+        yield return Task("explaining", "Abilities start <b>locked</b>. Every level gives a <b>skill point</b>: tap the glowing <color=#73FF40>+</color> above <b>Q</b> to learn <b>The Signal</b>.",
                           "Tap the + above Q", "Ability Q/RankUp", null,
                           () => me.AbilityRank(0) >= 1 || (me.skillPoints.Value == 0 && me.AbilityRank(1) + me.AbilityRank(2) > 0));
-        yield return Say("boasting", "Rank one! Every ability goes up to <b>rank five</b> and hits harder each time. Your ultimate, <b>R</b>, opens at level <b>6</b>, then 11 and 16. When a <color=#73FF40>+</color> glows, spend it.");
+        yield return Praise("boasting", "Each ability ranks up to <b>five</b>. The ultimate, <b>R</b>, opens at level <b>6</b>. When a <color=#73FF40>+</color> glows, spend it.");
 
-        // 5 ─ Shop
-        Step("shop");
-        me.GetComponent<NeonCurrency>().Real()?.AwardNeon(2000f);
-        bought = false;
-        yield return Task("scheming", "Money. We call it <color=#FFD240>Neon ¢</color>. It trickles in every second; kills pay extra. I have slipped you a <b>research grant</b>: two thousand. Tap <b>SHOP</b> and buy something nice. I will not ask for a receipt.",
-                          "Open the SHOP and buy an item", "ShopButton", null,
-                          () => bought);
-        yield return Say("explaining", "Gear adds its stats <b>permanently</b>: six slots. Sell it back for sixty percent if you change your mind. Consumables, like the syringe, work instantly. Close the shop with the <b>X</b>.");
-        CloseShop();
-
-        // 6 ─ Walk to the lane
+        // 5 ─ Lane + minions
         Step("lane");
         Vector3 lanePoint = LanePoint(me);
-        yield return Task("explaining", "The Strip has <b>three lanes</b> (top, middle, bottom) guarded by <b>towers</b>. Follow the green ring to the <b>middle lane</b>.",
+        yield return Task("explaining", "<b>Three lanes</b>, each guarded by <b>towers</b>. Follow the green ring to the <b>middle lane</b>.",
                           "Walk to the green ring", null, lanePoint,
                           () => Flat(me.transform.position - lanePoint) < 7f);
-        yield return Praise("dismissive", "Gut. Now, observe the locals.");
-
-        // 7 ─ Minions + basic attacks
         Step("minions");
         lastHits = 0;
-        yield return Task("arguing", "Those marching things are <b>minions</b>. They push the lane for you. Hold <b>ATTACK</b> near enemy ones, and land the <b>killing blow</b>: the last hit pays the Neon.",
-                          () => $"Finish off enemy minions ({Mathf.Min(lastHits, 3)}/3)", "Attack", null,
-                          () => lastHits >= 3);
-        yield return Praise("manic_joy", "Ha! Ha ha ha! Forgive me. The laugh is involuntary. Like most of my side effects.");
+        yield return Task("arguing", "<b>Minions</b> march down every lane. Hold <b>ATTACK</b> near enemy ones and land the <b>killing blow</b>: the last hit pays <color=#FFD240>Neon ¢</color>.",
+                          () => $"Last-hit enemy minions ({Mathf.Min(lastHits, 2)}/2)", "Attack", null,
+                          () => lastHits >= 2);
 
-        // 8 ─ Abilities
+        // 6 ─ Abilities: quick cast, then aim it yourself
         Step("ability");
         casts.Clear();
-        yield return Task("explaining", "Now, an ability. Tap <b>Q: The Signal</b> near enemies. It drags them in and hurts them. A quick tap aims at the closest enemy for you; drag to aim it yourself.",
-                          "Cast Q near enemies", "Ability Q", null,
+        yield return Task("explaining", "<b>Tap Q</b> near enemies. A quick tap <b>aims for you</b>: the closest enemy operative first, otherwise the nearest minion.",
+                          "Tap Q near enemies", "Ability Q", null,
                           () => casts.Contains(0));
-        yield return Say("pondering", "Abilities cost <color=#00F0FF>mana</color> (the blue bar) and need time to recharge. The number on the button counts it down. Spend new skill points on <b>W</b> and <b>E</b> as you level.");
+        Step("aim");
+        casts.Clear();
+        int aimed0 = AbilityButton.AimedReleases;
+        yield return Task("pondering", "Now <b>aim it yourself</b>. Press Q and <b>drag</b>: a cyan line shows where it lands, drag further to reach further. It turns <color=#FF4FA0>pink</color> when it locks onto an enemy operative. <b>Let go</b> to fire.",
+                          "Drag from Q to aim, then let go", "Ability Q", null,
+                          () => AbilityButton.AimedReleases > aimed0 && casts.Count > 0);
+        yield return Say("explaining", "Abilities cost <color=#00F0FF>mana</color>: the blue number on each button. The countdown on a button is its cooldown. New points go into <b>W</b> and <b>E</b> as you level.", "Ability Q");
 
-        // 9 ─ Towers
+        // 7 ─ Towers
         Step("tower");
-        int enemyTowersAtStart = EnemyTowersDown(me);
         var tower = NearestEnemyTower(me);
-        yield return Task("terror", "<b>Towers</b> hurt. A lot. They shoot whoever is closest, so let your minions walk in <b>first</b> and soak the shots. Then knock it down.",
-                          "Destroy an enemy tower", null, tower != null ? tower.transform.position : (Vector3?)null,
-                          () => EnemyTowersDown(me) > enemyTowersAtStart);
-        yield return Praise("boasting", "Structure demolished! I have never built anything that wasn't later used as a weapon. Proud of you.");
+        float towerHp = tower != null ? tower.currentHP.Value : 0f;
+        yield return Task("terror", "<b>Towers</b> shoot enemy <b>minions first</b>, then you, harder with every shot. Hit an enemy operative under their tower and it turns on <b>you</b>. Walk in behind your minions and hit it.",
+                          "Hit an enemy tower behind your minions", null, tower != null ? tower.transform.position : (Vector3?)null,
+                          () => tower == null || tower.isDestroyed.Value ||
+                                (tower.currentHP.Value < towerHp - 1f && Flat(tower.transform.position - me.transform.position) < 14f));
+        yield return Praise("boasting", "Break the towers lane by lane and you reach their base. More on that at the end.");
 
-        // 10 ─ Jungle
+        // 8 ─ Jungle
         Step("jungle");
         camps = 0;
         var camp = NearestOwnCamp(me);
-        yield return Task("disgust", "Between the lanes lies the <b>jungle</b>. The creatures there are... mine. Earlier work. Kill one for a little Neon and a temporary boost: <color=#FF8C20>ATK</color> hits harder, <color=#33CCFF>DEF</color> takes less. The big ones buff your <b>whole team</b>.",
+        yield return Task("disgust", "Between the lanes: the <b>jungle</b>. My earlier work. Kill a creature for Neon and a buff: <color=#FF8C20>ATK</color> hits harder, <color=#33CCFF>DEF</color> takes less. The big ones, like the <b>Emerald Blade</b>, buff your <b>whole team</b>.",
                           "Slay a jungle monster", null, camp != null ? camp.transform.position : (Vector3?)null,
                           () => camps > 0);
-        yield return Praise("explaining", "See the chip under your money? That's the buff timer. Use it before it fades.");
 
-        // 11 ─ Recall + fountain
-        Step("recall");
-        recalled = false;
-        yield return Task("shock", "You look tired. Tap <b>B: RECALL</b>. Stand still for <b>eight seconds</b> and you go home. Moving, attacking or getting hit cancels it.",
-                          "Recall home with B", "Recall", null,
-                          () => recalled);
-        yield return Say("scheming", "Home. The <b>fountain</b> heals you and refills your mana, and enemies who wander in regret it. Spend your Neon here before you head back out.");
+        // 9 ─ The Channel + STRIKE Surge
+        Step("channel");
+        Guide(NearestChannel(me));
+        yield return Say("pondering", "That rainbow river is <b>The Channel</b>: liquid <color=#FF2D78>STRIKE</color>. While your Corruption is at stage zero it <b>burns</b> you. From stage one on, you're immune.");
+        yield return Say("terror", "Every <b>seven minutes</b>: a <color=#FF2D78>STRIKE SURGE</color>. A countdown appears under the clock, a siren winds up at ten seconds, then the river floods and burns <b>twice</b> as hard for 45 seconds. Clean? Get out.", "Clock");
+        Guide(null);
 
-        // 12 ─ Corruption + Debt
+        // 10 ─ Corruption + Debt
         Step("corruption");
-        yield return Say("pondering", "Now, the important part. Top left: your <color=#BF00FF>CORRUPTION</color> bar. Fighting fills it. Each stage makes you stronger and... stranger. Five stages in all.", "CORRUPTION Bar");
-        yield return Say("despair", "Under it, <color=#FF8C20>DEBT</color>. Some power is borrowed. Let Debt reach one hundred and <b>The Break</b> hits you mid-fight. I speak from experience. Stage three. Self-administered.", "DEBT Bar");
+        yield return Say("pondering", "Top left: <color=#BF00FF>CORRUPTION</color>. Fighting fills it; five stages, each stronger and stranger.", "CORRUPTION Bar");
+        yield return Say("despair", "Under it, <color=#FF8C20>DEBT</color>: borrowed power. Let it reach one hundred and <b>The Break</b> hits you mid-fight. Watch it.", "DEBT Bar");
 
-        // 13 ─ Ultimate
+        // 11 ─ Ultimate
         Step("ultimate");
         while (me.level.Value < 6) me.AddXP(me.XpToNextLevel - me.xp.Value + 1f);
-        yield return Task("scheming", "I have accelerated your growth slightly. Do not ask how. <b>Level six!</b> Put a point into <b>R</b>, your <b>ultimate</b>.",
+        yield return Task("scheming", "I accelerated your growth. Don't ask. <b>Level six!</b> Put a point into <b>R</b>, your <b>ultimate</b>.",
                           "Tap the + above R", "Ability R/RankUp", null,
                           () => me.AbilityRank(3) >= 1);
         casts.Clear();
-        yield return Task("manic_joy", "<b>FULL CATHEDRAL.</b> Six seconds untouchable, and nearby allies hit twice as hard. <b>Once per match</b>, so use it when it matters. Try it now.",
+        yield return Task("manic_joy", "<b>FULL CATHEDRAL:</b> six seconds untouchable, allies nearby hit twice as hard. Once per match. Fire it!",
                           "Cast your ultimate (R)", "Ability R", null,
                           () => casts.Contains(3));
 
-        // 14 ─ Team fight
-        Step("teamfight");
-        BotBrain.HoldAll = false;
-        takedowns = 0;
-        yield return Task("arguing", "The other operatives are awake now. Stay with your team, focus one target, and take down an <b>enemy operative</b>.",
-                          "Get a takedown (kill or assist)", null, null,
-                          () => takedowns > 0);
-        yield return Praise("boasting", "Takedown! Respawn timers grow the longer a match runs. Theirs, ideally.");
+        // 12 ─ Recall, fountain, shop
+        Step("recall");
+        recalled = false;
+        yield return Task("shock", "Tap <b>B: RECALL</b> and stand still for <b>eight seconds</b> to go home. Moving or getting hit cancels it.",
+                          "Recall home with B", "Recall", null,
+                          () => recalled);
+        Step("shop");
+        me.GetComponent<NeonCurrency>().Real()?.AwardNeon(2000f);
+        bought = false;
+        yield return Task("scheming", "The <b>fountain</b> heals you and burns intruders. Neon trickles in every second, kills pay extra. Here's a <b>grant</b>: tap <b>SHOP</b> and buy something. Boots, perhaps.",
+                          "Open the SHOP and buy an item", "ShopButton", null,
+                          () => bought);
+        CloseShop();
 
-        // 15 ─ The Nexus
-        Step("nexus");
-        var nexus = EnemyNexus(me);
-        yield return Task("rage", "Final lesson. Break the towers, push into their base and destroy their <b>NEXUS</b>. Kill it and we win.",
-                          "Destroy the enemy Nexus", null, nexus != null ? nexus.transform.position : (Vector3?)null,
-                          () => nexus == null || nexus.isDestroyed.Value);
-
-        // 16 ─ Graduation
+        // 13 ─ How you win, then out
         Step("outro");
         PlayerPrefs.SetInt(DoneKey, 1); PlayerPrefs.Save();
-        yield return Say("manic_joy", "VICTORY! For research! You are now, let me check, <b>eighty-five percent</b> prepared.");
-        yield return Say("dismissive",  "The other fifteen is regret. You'll grow into it. Now go. The Strip is waiting, and it is <b>not</b> patient.");
+        yield return Say("rage", "To <b>win</b>: stay with your team, break their towers, push into their base and destroy their <b>NEXUS</b>. Respawn timers grow as the match goes on.");
+        yield return Say("manic_joy", "<b>TUTORIAL COMPLETE.</b> Matchmaking is unlocked. You are eighty-five percent prepared; the other fifteen is regret. Go.");
         Finish(true);
+        if (!AutoPilot) StartCoroutine(EndScreen.ReturnToMenu());
+    }
+
+    static Vector3? NearestChannel(BaseHero me)
+    {
+        TheChannel best = null; float bestD = float.MaxValue;
+        foreach (var c in FindObjectsOfType<TheChannel>())
+        {
+            float d = Flat(c.transform.position - me.transform.position);
+            if (d < bestD) { bestD = d; best = c; }
+        }
+        return best != null ? best.transform.position : (Vector3?)null;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -282,17 +283,21 @@ public class TutorialDirector : MonoBehaviour
         objective.gameObject.SetActive(true);
         yield return Type(text);
         float t = 0f;
+        moveOn = false;
         while (true)
         {
             bool ok = false;
             try { ok = done(); } catch (Exception e) { Debug.LogException(e); ok = true; }
-            if (ok || (AutoPilot && t > 1f)) break;
+            if (ok || moveOn || (AutoPilot && t > 1f)) break;
+            if (skipText != null) skipText.transform.parent.gameObject.SetActive(t > 90f);
             var me = Me();
             string extra = me != null && me.skillPoints.Value > 0 && CurrentStep != "rank" && CurrentStep != "ultimate" ? "   <color=#73FF40>+ skill point ready</color>" : "";
             objectiveText.text = "OBJECTIVE  ›  " + goal() + extra;
             t += Time.unscaledDeltaTime;
             yield return null;
         }
+        if (skipText != null) skipText.transform.parent.gameObject.SetActive(false);
+        moveOn = false;
         objectiveText.text = "OBJECTIVE  ›  " + goal() + "   <color=#73FF40>DONE</color>";
         NeonZap.Fire(objective, Toxic, 0.8f);
         Highlight(null);
@@ -329,18 +334,9 @@ public class TutorialDirector : MonoBehaviour
         if (canvasRt != null) canvasRt.gameObject.SetActive(false);
     }
 
-    void Skip()
-    {
-        if (!skipArmed || Time.unscaledTime - skipArmedAt > 3f)
-        {
-            skipArmed = true; skipArmedAt = Time.unscaledTime;
-            skipText.text = "TAP AGAIN TO SKIP";
-            return;
-        }
-        StopAllCoroutines();
-        Step("skipped");
-        Finish(true);
-    }
+    /// <summary>No skipping the tutorial: this only appears after 90 s stuck on one task, and moves past that task.</summary>
+    bool moveOn;
+    void Skip() => moveOn = true;
 
     static void CloseShop()
     {
@@ -475,10 +471,11 @@ public class TutorialDirector : MonoBehaviour
         var skbg = sk.gameObject.AddComponent<Image>(); skbg.color = new Color(0.05f, 0.05f, 0.08f, 0.85f);
         NeonStyle.Glassify(skbg, Color.white);
         NeonStyle.AddRim(sk, new Color(1, 1, 1, 0.35f), 1.5f);
-        skipText = Label(sk, "SKIP TUTORIAL", 22, new Color(1, 1, 1, 0.75f), TextAlignmentOptions.Center, false);
+        skipText = Label(sk, "STUCK? MOVE ON", 22, new Color(1, 1, 1, 0.75f), TextAlignmentOptions.Center, false);
         var sb = sk.gameObject.AddComponent<Button>(); sb.transition = Selectable.Transition.None;
         sb.onClick.AddListener(Skip);
         sk.gameObject.AddComponent<PressScale>();
+        sk.gameObject.SetActive(false);
 
         box.gameObject.SetActive(false);
     }
@@ -641,6 +638,5 @@ public class TutorialDirector : MonoBehaviour
         }
 
         if (tapHint != null && tapHint.gameObject.activeSelf) tapHint.alpha = 0.45f + 0.55f * pulse;
-        if (skipArmed && Time.unscaledTime - skipArmedAt > 3f) { skipArmed = false; skipText.text = "SKIP TUTORIAL"; }
     }
 }

@@ -82,6 +82,7 @@ if (item.restoreMP > 0f && hero.currentMP.Value >= hero.maxMP.Value && item.rest
 nc.SpendNeon(item.cost);
 if (item.restoreHP > 0f) hero.Heal(item.restoreHP);
 if (item.restoreMP > 0f) hero.RestoreMana(item.restoreMP);
+ApplyStrike(hero, item);
 PurchaseSuccessClientRpc(itemId, nc.neon.Value, clientId);
 return;
 }
@@ -109,8 +110,10 @@ nc.SpendNeon(item.cost);
 playerInventories[clientId].Add(itemId);
 // Apply stats to hero
 ApplyItemStats(hero, item);
-// Record for undo window
-lastPurchase[clientId] = (itemId, Time.time);
+// Record for undo window (STRIKE can't be taken back out)
+if (!item.sacrifice) lastPurchase[clientId] = (itemId, Time.time);
+else lastPurchase.Remove(clientId);
+ApplyStrike(hero, item);
 // Add corruption if applicable
 if (item.corruptionOnPurchase > 0f)
 hero.GetComponent<CorruptionSystem>().Real()?.AddCorruptionDebt(item.corruptionOnPurchase);
@@ -129,6 +132,7 @@ if (!playerInventories.ContainsKey(clientId)) return;
 if (!playerInventories[clientId].Contains(itemId)) return;
 ItemDefinition item = ItemDatabase.Instance?.GetItem(itemId);
 if (item == null) return;
+if (item.sacrifice) { PurchaseFailedClientRpc("It's part of you now. STRIKE doesn't come back out.", clientId); return; }
 playerInventories[clientId].Remove(itemId);
 BaseHero hero = GetHeroForClient(clientId);
 if (hero != null)
@@ -171,6 +175,24 @@ UndoSuccessClientRpc(itemId, clientId);
 // STAT APPLICATION
 // ─────────────────────────────────────────────────────────────────────────
 private void ApplyItemStats(BaseHero hero, ItemDefinition item) => ChangeItemStats(hero, item, +1f);
+
+/// <summary>STRIKE sacrifice: Corruption points straight into the body (Debt is handled with every item).</summary>
+private void ApplyStrike(BaseHero hero, ItemDefinition item)
+{
+if (!item.sacrifice) return;
+var cs = hero.GetComponent<CorruptionSystem>().Real();
+if (cs != null && item.corruptionPoints > 0f) cs.AddCorruptionPoints(item.corruptionPoints);
+if (cs != null && item.consumable && item.corruptionOnPurchase > 0f) cs.AddCorruptionDebt(item.corruptionOnPurchase);   // the vial: consumables skip the usual Debt step
+StrikeInjectedClientRpc(item.itemId, hero.NetworkObjectId);
+}
+
+/// <summary>Everyone sees (and hears) someone take STRIKE.</summary>
+[ClientRpc]
+private void StrikeInjectedClientRpc(string itemId, ulong heroId)
+{
+if (NetworkManager.Singleton == null || !NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(heroId, out var no)) return;
+StrikeWarning.PlayInjected(no.transform);
+}
 private void RemoveItemStats(BaseHero hero, ItemDefinition item) => ChangeItemStats(hero, item, -1f);
 
 /// <summary>Adds (sign +1) or removes (sign -1) every stat and passive an item gives.</summary>
@@ -180,9 +202,9 @@ if (item.stats == null || item.consumable) return;
 var s = item.stats;
 if (s.maxHP != 0)
 {
-hero.maxHP.Value += s.maxHP * sign;
-// Buying HP fills it; selling it can't leave you above the new max
-hero.currentHP.Value = sign > 0 ? hero.currentHP.Value + s.maxHP : Mathf.Min(hero.currentHP.Value, hero.maxHP.Value);
+hero.maxHP.Value = Mathf.Max(100f, hero.maxHP.Value + s.maxHP * sign);
+// Buying HP fills it; selling it can't leave you above the new max; STRIKE taking HP never kills you outright
+hero.currentHP.Value = Mathf.Clamp(sign > 0 && s.maxHP > 0 ? hero.currentHP.Value + s.maxHP : hero.currentHP.Value, 1f, hero.maxHP.Value);
 }
 if (s.maxMP != 0)
 {
@@ -213,7 +235,7 @@ string key = $"Item_{item.itemId}_";
 if (sign > 0)
 {
 if (s.moveSpeedPct > 0) hero.buffManager?.AddPermanentBuff(key + "Speed", BuffType.MoveSpeedBonus, s.moveSpeedPct);
-if (s.healingBonus > 0) hero.buffManager?.AddPermanentBuff(key + "Heal", BuffType.HealingBonus, s.healingBonus);
+if (s.healingBonus != 0) hero.buffManager?.AddPermanentBuff(key + "Heal", BuffType.HealingBonus, s.healingBonus);   // STRIKE can make it negative
 if (s.neonGenBonus > 0) hero.buffManager?.AddPermanentBuff(key + "Neon", BuffType.NeonGenerationBonus, s.neonGenBonus);
 if (s.cooldownReduction > 0) hero.buffManager?.AddPermanentBuff(key + "CDR", BuffType.CooldownReduction, s.cooldownReduction);
 }

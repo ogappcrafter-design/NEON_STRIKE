@@ -329,7 +329,7 @@ public partial class FrontEnd : MonoBehaviour
         Frame(tutorial, new Color(0.45f, 1f, 0.25f, 0.8f), 2);
         Txt(tutorial, "TUTORIAL", 30, new Color(0.6f, 1f, 0.45f), true);
         MakeButton(tutorial, StartTutorial);
-        MakeButton(training, () => { practice = true; mode = MatchMode.Bots; browseOnly = false; Go(Page.Heroes); });
+        MakeButton(training, () => { if (TutorialGate()) return; practice = true; mode = MatchMode.Bots; browseOnly = false; Go(Page.Heroes); });
 
         // ── Center: featured operative ──
         var feat = R("Featured", page, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(60, -60), new Vector2(700, -320));
@@ -839,6 +839,7 @@ public partial class FrontEnd : MonoBehaviour
         if (busy) return;
         HideKit(true);
         if (browseOnly) { browseOnly = false; Go(Page.Mode); return; }
+        if (TutorialGate()) return;
         StartCoroutine(StartMatchRoutine());
     }
 
@@ -1109,7 +1110,23 @@ public partial class FrontEnd : MonoBehaviour
     // ─────────────────────────────────────────────────────────────────────────
     //  NAVIGATION + ANIMATION
     // ─────────────────────────────────────────────────────────────────────────
-    void Go(Page p) { if (!busy) StartCoroutine(SwitchTo(p, 0.25f)); }
+    void Go(Page p)
+    {
+        if (busy) return;
+        // The tutorial is mandatory (Dec 20, like Mobile Legends): every way into a match runs through Page.Mode,
+        // so until Dr. Rot signs you off, asking for it starts the tutorial instead.
+        if (p == Page.Mode && TutorialGate()) return;
+        StartCoroutine(SwitchTo(p, 0.25f));
+    }
+
+    /// <summary>True (and the tutorial starts) when PLAY is still locked behind the tutorial.</summary>
+    bool TutorialGate()
+    {
+        if (TutorialDirector.Done || TutorialDirector.Requested) return false;
+        ShowToast("Finish Dr. Rot's tutorial first. It's short, and it unlocks PLAY.");
+        StartTutorial();
+        return true;
+    }
 
     IEnumerator SwitchTo(Page p, float dur)
     {

@@ -125,7 +125,7 @@ public class BuffManager : NetworkBehaviour
     public float GetMoveSpeedMultiplier() => 1f + totalMoveSpeedBonus.Value;
 
     /// <summary>Multiply incoming healing by this value.</summary>
-    public float GetHealingMultiplier()   => 1f + totalHealingBonus.Value;
+    public float GetHealingMultiplier()   => Mathf.Max(0.1f, 1f + totalHealingBonus.Value);   // STRIKE can push it below 1
 
     /// <summary>Multiply Neon income by this value.</summary>
     public float GetNeonMultiplier()      => 1f + totalNeonBonus.Value;

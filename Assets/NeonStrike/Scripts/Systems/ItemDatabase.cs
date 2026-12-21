@@ -69,6 +69,18 @@ public class ItemDefinition
     public ItemStats    stats = new ItemStats();
     public Sprite       icon;
 
+    [Header("STRIKE sacrifice (Dec 20)")]
+    [Tooltip("STRIKE put into your body: buying opens the dark warning first; it can never be sold or undone")]
+    public bool         sacrifice;
+    [Tooltip("Corruption points injected on purchase (pushes you toward the next stage)")]
+    public float        corruptionPoints;
+    [Tooltip("Confirm word on the warning: INJECT, DRINK, GRAFT…")]
+    public string       verb = "INJECT";
+    [Tooltip("What it takes from you, shown in red on the warning")]
+    public string       costLine;
+    [Tooltip("The warning itself: what STRIKE will do to you"), TextArea(3, 8)]
+    public string       warning;
+
     public string PassiveText
     {
         get
@@ -134,6 +146,45 @@ public class ItemDatabase : MonoBehaviour
         var cell = Add("overclock_cell", "Overclock Cell", ItemCategory.Consumable, "CONSUMABLE · MP UP", 150, "+200 MP RECOVERY",
             "A blue-and-gold canister crackling with charge. Used the moment you buy it.", null);
         cell.consumable = true; cell.restoreMP = 200; cell.sellValue = 0;
+
+        // ── STRIKE: SACRIFICE ───────────────────────────────────────────────
+        // Real power for a real piece of you. Never sold, never undone, and each one opens the warning first.
+        ItemDefinition Strike(string id, string name, string verb, float cost, string gain, string loss, float debt,
+                              float corruption, string desc, string warning, ItemStats st)
+        {
+            var d = Add(id, name, ItemCategory.Corrupted, "STRIKE · SACRIFICE", cost, gain, desc, st);
+            d.sacrifice = true; d.sellValue = 0; d.verb = verb; d.costLine = loss;
+            d.corruptionOnPurchase = debt; d.corruptionPoints = corruption; d.warning = warning;
+            return d;
+        }
+        var vial = Strike("strike_vial", "STRIKE Vial", "DRINK", 300,
+            "+40 CORRUPTION", "+15 DEBT", 15f, 40f,
+            "A cracked glass vial of liquid STRIKE. It glows like it's breathing.",
+            "It tastes like the night everything went wrong. Then it tastes like nothing at all.\n\n" +
+            "The STRIKE goes straight to your blood and stays there. You will be stronger at the next stage, " +
+            "and you will never again be who you were at this one.", null);
+        vial.consumable = true;
+        Strike("black_vein_injector", "Black-Vein Injector", "INJECT", 2400,
+            "+70 ATK · +15% CRIT", "-350 MAX HP · +30 DEBT", 30f, 0f,
+            "Industrial auto-injector. The fluid is black until it hits your veins. Then it's violet.",
+            "It finds the veins first. Then it finds the memories, and burns them for fuel.\n\n" +
+            "You will hit harder than you ever have, and there will be less of you left to take the hits back. " +
+            "The marks up your arm never fade.",
+            new ItemStats { attackDamage = 70, critChance = 0.15f, maxHP = -350 });
+        Strike("glass_heart_graft", "Glass Heart Graft", "GRAFT", 2500,
+            "+90 AP · +20% ABILITY DMG", "-35% HEALING · +30 DEBT", 30f, 0f,
+            "A crystal heart cut from solid STRIKE, held in a surgical clamp. Still beating.",
+            "They take the old one out while you watch. The new one doesn't love anybody.\n\n" +
+            "Every spell you cast will burn brighter. Every wound will stay open longer. " +
+            "Heals barely reach you now. Nothing does.",
+            new ItemStats { abilityPower = 90, abilityDamagePct = 0.20f, healingBonus = -0.35f });
+        Strike("strike_marrow", "STRIKE Marrow", "INJECT", 2600,
+            "+900 HP · +50 ARMOR · +50 MR", "-15% ATK SPEED · +35 DEBT", 35f, 0f,
+            "A spinal ampoule. STRIKE set into the bone, glowing at every joint.",
+            "Your bones stop being yours. They get heavier. Harder. Colder.\n\n" +
+            "Almost nothing will be able to kill you, and you will feel every step of it. " +
+            "Your hands never move as fast again.",
+            new ItemStats { maxHP = 900, armor = 50, magicResist = 50, attackSpeedPct = -0.15f });
 
         // ── ATTACK ──────────────────────────────────────────────────────────
         Add("arc_rail_gauntlet", "Arc-Rail Gauntlet", ItemCategory.Attack, "WEAPON · ATTACK BUFF", 2200, "+35 ATK · +15% ATK SPEED",

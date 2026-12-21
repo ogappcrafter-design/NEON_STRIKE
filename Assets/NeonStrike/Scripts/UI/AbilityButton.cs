@@ -18,6 +18,9 @@ public class AbilityButton : MonoBehaviour, IPointerDownHandler, IDragHandler, I
     private Vector2 dragVec;
     private bool    aiming;
 
+    /// <summary>How many times a drag-aimed cast was released (the tutorial's aiming lesson).</summary>
+    public static int AimedReleases;
+
     public void OnPointerDown(PointerEventData e)
     {
         pressPos = e.position; dragVec = Vector2.zero; aiming = false;
@@ -46,6 +49,7 @@ public class AbilityButton : MonoBehaviour, IPointerDownHandler, IDragHandler, I
         if (hc == null) return;
 
         if (!aiming) { hc.OnAbilityButtonPressed(slot); return; }
+        AimedReleases++;
         hc.CastAbilityAt(slot, AimPoint(hc, out _));
     }
 
