@@ -1,0 +1,67 @@
+{
+ "clips": [
+  {
+   "name": "Idle",
+   "frames": 60,
+   "fps": 30,
+   "loop": true,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Slash",
+   "frames": 24,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Bite",
+     "time": 0.37
+    }
+   ]
+  },
+  {
+   "name": "Hit",
+   "frames": 12,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Taunt",
+   "frames": 40,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Roar",
+     "time": 0.3
+    }
+   ]
+  },
+  {
+   "name": "Wake",
+   "frames": 36,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Death",
+   "frames": 45,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Dead",
+     "time": 1.0
+    }
+   ]
+  }
+ ]
+}

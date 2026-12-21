@@ -5,7 +5,8 @@
 //  looping from the pack's *_clips.json), builds Standard materials from the
 //  textures (alpha = smoothness), sizes and faces each creature, and wires a
 //  CreatureAnimator with Idle / Attack / Hit / Death / Spawn / Roar.
-//  Models: CC0 "Creatures" pack (Models/Creatures/LICENSE-CC0.txt).
+//  Models: CC0 "Creatures" pack (Models/Creatures/LICENSE-CC0.txt), plus Kayla's Emerald Blade
+//  Spinosaurus and SHOGUN (Dec 20; clips authored in Blender, see tools/creatures/).
 // ─────────────────────────────────────────────────────────────────────────────
 using System.Collections.Generic;
 using System.IO;
@@ -19,16 +20,23 @@ public static class JungleCreatures
 
     class Def
     {
-        public string attack, spawn, roar, tex, normal;
+        public string attack, spawn, roar, tex, normal, emit;
         public float size;                 // longest side in metres
+        public float height;               // > 0: size by height instead (upright creatures holding long weapons)
+        public float emitStrength = 1.5f;
+        public bool palette;               // flat-colour palette texture: point filter, no mipmaps, no compression
         public string[] hide = new string[0];
     }
 
     static readonly Dictionary<string, Def> Defs = new Dictionary<string, Def>
     {
-        { "Rhino",      new Def { attack = "Gore",   spawn = "Wake",  roar = "Roar",   tex = "T_Rhino",       size = 3.6f } },
+        // Maintenance Level boss (Dec 20, replaces the Iron Rhino): Kayla's Emerald Blade Spinosaurus
+        { "Spino",      new Def { attack = "Bite",   spawn = "Wake",  roar = "Roar",   tex = "T_Spino",       normal = "T_Spino_Normal",
+                                  emit = "T_Spino_Emit", emitStrength = 1.8f, size = 5.4f } },
         { "Rat",        new Def { attack = "Bite",   spawn = "GetUp", roar = "Threat", tex = "T_Rat_Plague",  size = 1.9f } },
-        { "Spider",     new Def { attack = "Strike", spawn = "GetUp", roar = "Threat", tex = "T_Spider",      size = 2.8f } },
+        // Maintenance Level defense camp (Dec 20, replaces the Scrap Spider): Kayla's SHOGUN, katana in hand
+        { "Shogun",     new Def { attack = "Slash",  spawn = "Wake",  roar = "Taunt",  tex = "T_Shogun",      emit = "T_Shogun_Emit",
+                                  emitStrength = 2.2f, height = 2.5f, palette = true } },
         { "Warg",       new Def { attack = "Bite",   spawn = "GetUp", roar = "Howl",   tex = "T_Warg_Black",  normal = "T_Warg_Normal", size = 3.0f,
                                   hide = new[] { "WargTack", "WargMask" } } },
         { "ZombieWolf", new Def { attack = "Bite",   spawn = "GetUp", roar = "Howl",   tex = "T_ZombieWolf",  size = 2.1f } },
@@ -132,10 +140,11 @@ public static class JungleCreatures
                 if (r is SkinnedMeshRenderer smr) { smr.updateWhenOffscreen = false; smr.quality = SkinQuality.Bone2; }
             }
 
-            // Size: longest horizontal side = d.size metres
+            // Size: longest horizontal side = d.size metres (or height = d.height for upright creatures)
             var b = Bounds(model);
             float longest = Mathf.Max(b.size.x, b.size.z);
-            if (longest > 0.01f) model.transform.localScale = Vector3.one * (d.size / longest);
+            if (d.height > 0f && b.size.y > 0.01f) model.transform.localScale = Vector3.one * (d.height / b.size.y);
+            else if (longest > 0.01f) model.transform.localScale = Vector3.one * (d.size / longest);
             b = Bounds(model);
             Debug.Log($"[NEON STRIKE] Jungle: {creature} sized {b.size.x:0.0} x {b.size.y:0.0} x {b.size.z:0.0} m");
             // Feet on the floor (the camp object sits 1 m up)
@@ -253,6 +262,15 @@ public static class JungleCreatures
         mat.shader = Shader.Find("Standard");
         mat.enableInstancing = true;
 
+        if (d.palette)
+            foreach (var name in new[] { d.tex, d.emit })
+                if (!string.IsNullOrEmpty(name) && AssetImporter.GetAtPath($"{dir}/{name}.png") is TextureImporter pi &&
+                    (pi.filterMode != FilterMode.Point || pi.mipmapEnabled || pi.textureCompression != TextureImporterCompression.Uncompressed))
+                {
+                    pi.filterMode = FilterMode.Point; pi.mipmapEnabled = false;
+                    pi.textureCompression = TextureImporterCompression.Uncompressed;
+                    pi.SaveAndReimport();
+                }
         var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{d.tex}.png");
         if (tex != null)
         {
@@ -270,6 +288,16 @@ public static class JungleCreatures
             var n = AssetDatabase.LoadAssetAtPath<Texture2D>(np);
             if (n != null) { mat.SetTexture("_BumpMap", n); mat.EnableKeyword("_NORMALMAP"); }
         }
+        // Glowing parts (Spino's spines, Shogun's blade and visor) light up on the dark map
+        var emit = string.IsNullOrEmpty(d.emit) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{d.emit}.png");
+        if (emit != null)
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetTexture("_EmissionMap", emit);
+            mat.SetColor("_EmissionColor", Color.white * d.emitStrength);
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+        }
+        else mat.DisableKeyword("_EMISSION");
         mat.SetFloat("_Metallic", 0f);
         EditorUtility.SetDirty(mat);
         return mat;

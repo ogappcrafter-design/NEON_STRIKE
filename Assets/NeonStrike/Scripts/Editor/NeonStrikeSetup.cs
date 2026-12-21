@@ -1558,7 +1558,7 @@ public static class NeonStrikeSetup
     // Jungle line-up: [side][camp] = creature, name, reward. Camp 1 on each side is the boss.
     static readonly (string creature, string title, CampReward reward)[][] JungleLineup =
     {
-        new[] { ("Rhino", "IRON RHINO", CampReward.Both), ("Rat", "PLAGUE RAT", CampReward.Attack), ("Spider", "SCRAP SPIDER", CampReward.Defense) },        // Maintenance Level
+        new[] { ("Spino", "EMERALD BLADE", CampReward.Both), ("Rat", "PLAGUE RAT", CampReward.Attack), ("Shogun", "SHOGUN UNIT", CampReward.Defense) },  // Maintenance Level
         new[] { ("Warg", "ALPHA WARG", CampReward.Both),  ("ZombieWolf", "DEAD ZONE WOLF", CampReward.Attack), ("Bear", "BLACKOUT BEAR", CampReward.Defense) }, // Dead Zone
     };
 
