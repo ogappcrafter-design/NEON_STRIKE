@@ -30,7 +30,7 @@ using Unity.Netcode;
 using Unity.Netcode.Components;
 using Unity.Netcode.Transports.UTP;
 
-public static class NeonStrikeSetup
+public static partial class NeonStrikeSetup
 {
     const string Root       = "Assets/NeonStrike";
     const string PrefabDir  = Root + "/Prefabs";
@@ -699,7 +699,8 @@ public static class NeonStrikeSetup
         var cath = NetObjPrim("THE CATHEDRAL SIGNAL", obj, PrimitiveType.Cylinder, OnGround(new Vector3(-14, 2, 14)), new Vector3(4, 2, 4), mats.neutral);
         cath.AddComponent<CathedralSignalObjective>();
         int c = 0;
-        foreach (var p in new[] { new Vector3(-30,0,30), new Vector3(-36,0,12), new Vector3(-12,0,36) })
+        // Camp 1 sits 2.4 m further off the (-30, 28) jungle wall than the old rhino did: the Emerald Blade is 5.4 m long
+        foreach (var p in new[] { new Vector3(-28.3f,0,31.7f), new Vector3(-36,0,12), new Vector3(-12,0,36) })
             Camp($"Maintenance Level Camp {++c}", obj, p, NeonTeam.Architecture, mats.neutral, c == 1 ? CampBuff.ArchitectureBuff : CampBuff.None);
         c = 0;
         foreach (var p in new[] { new Vector3(29,0,-35), new Vector3(36,0,-18), new Vector3(25,0,-21) })
@@ -716,6 +717,11 @@ public static class NeonStrikeSetup
 
         // Rock walls along every lane and around the map edge (needs the objectives above to keep clear of)
         ArenaWalls(world, mats.wall, top, mid, bot, channelPath, obj);
+
+        // Kayla's decor (Dec 20): street lamps, beacons, terminals, crates, crystals — each spot checked against
+        // lanes, river, camps, zones and every wall before it's placed. Then the city skyline outside the border.
+        MapDecor(world, obj, top, mid, bot, channelPath);
+        Skyline(world);
 
         // Neon accent lights at each base
         PointLight("Strip Neon", world, OnGround(StripNexus) + Vector3.up * 6, Pink, 40);
@@ -900,6 +906,9 @@ public static class NeonStrikeSetup
         public float[] size; public float yaw;
         public float[] solids;   // optional: [centreX, centreZ, sizeX, sizeZ, height] per block, metres from the art's origin
         public float[] spawns;   // optional: [x, z] per spawn spot, metres from the art's origin
+        public bool palette;     // flat-colour palette PNG: point filter, no mipmaps (Dec 20 decor + skyline)
+        public float gloss;      // smoothness (0 = the old 0.55 default)
+        public float emit;       // emission strength (0 = the old 2.2 default)
     }
 
     static PropInfo PropInfoFor(string slot)
@@ -943,10 +952,20 @@ public static class NeonStrikeSetup
     {
         if (propMats.TryGetValue(slot, out var cached) && cached != null) return cached;
         var mat = new Material(Shader.Find("Standard")) { name = slot, enableInstancing = true };
-        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{slot}.jpg");
+        var info = PropInfoFor(slot);
+        if (info != null && info.palette)
+            foreach (var path in new[] { $"{dir}/{slot}.png", $"{dir}/{slot}_emit.png" })
+                if (AssetImporter.GetAtPath(path) is TextureImporter pi &&
+                    (pi.filterMode != FilterMode.Point || pi.mipmapEnabled || pi.textureCompression != TextureImporterCompression.Uncompressed))
+                {
+                    pi.filterMode = FilterMode.Point; pi.mipmapEnabled = false;
+                    pi.textureCompression = TextureImporterCompression.Uncompressed;
+                    pi.SaveAndReimport();
+                }
+        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{slot}.jpg") ?? AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{slot}.png");
         if (tex != null) mat.mainTexture = tex;
         mat.SetFloat("_Metallic", 0f);
-        mat.SetFloat("_Glossiness", 0.55f);   // crystal sheen without turning into a mirror
+        mat.SetFloat("_Glossiness", info != null && info.gloss > 0f ? info.gloss : 0.55f);   // crystal sheen without turning into a mirror
 
         string normalPath = $"{dir}/{slot}_normal.jpg";
         if (AssetImporter.GetAtPath(normalPath) is TextureImporter ni)
@@ -959,12 +978,12 @@ public static class NeonStrikeSetup
             mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath));
             mat.EnableKeyword("_NORMALMAP");
         }
-        var emit = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{slot}_emit.jpg");
+        var emit = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{slot}_emit.jpg") ?? AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{slot}_emit.png");
         if (emit != null)
         {
             mat.EnableKeyword("_EMISSION");
             mat.SetTexture("_EmissionMap", emit);
-            mat.SetColor("_EmissionColor", Color.white * 2.2f);
+            mat.SetColor("_EmissionColor", Color.white * (info != null && info.emit > 0f ? info.emit : 2.2f));
             mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
         }
 

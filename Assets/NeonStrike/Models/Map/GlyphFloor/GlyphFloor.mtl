@@ -1,0 +1,3 @@
+newmtl GlyphFloor
+Kd 1 1 1
+map_Kd GlyphFloor.png
