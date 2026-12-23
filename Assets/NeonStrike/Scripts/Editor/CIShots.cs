@@ -166,6 +166,31 @@ public static class CIShots
                     Note($"SKIN IN MATCH: {(h != null ? h.name : "no hero")}");
                     SkinShot(); Next(t, 1f); break;
                 }
+                // GROAN in his pit: just risen, then with a slam on the way down
+                case 26:
+                {
+                    groan = UnityEngine.Object.FindObjectsOfType<JungleCamp>().FirstOrDefault(c => c.monsterName == "GROAN");
+                    if (groan == null) { Note("GROAN: no pit"); step = 99; break; }
+                    groan.ServerWakeNow(); Next(t, 4f); break;
+                }
+                case 27: WorldShot("14_groan", groan.transform.position); Next(t, 0.5f); break;
+                case 28:
+                {
+                    var h = LocalHero();
+                    if (h != null) { h.TeleportTo(groan.transform.position + new Vector3(3.2f, 0f, -3.2f)); groan.ServerTakeDamage(6500f, h); }
+                    Next(t, 0.1f); break;
+                }
+                case 29:   // hurt past his overdrive point he roars first; then catch a slam mid-swing
+                {
+                    var ca = groan.GetComponentInChildren<CreatureAnimator>();
+                    if (ca != null && ca.IsPlaying(CreatureAnimator.Clip.Attack)) { Next(t, 0.75f); break; }
+                    if (groanWait == 0f) groanWait = t;
+                    else if (t > groanWait + 14f) { Note("GROAN: never slammed"); Next(t, 0.1f); break; }
+                    stepAt = t + 0.03f; break;
+                }
+                case 30:
+                    WorldShot("15_groan_slam", groan.transform.position);
+                    Note($"GROAN: slams={groan.Slams} grabs={groan.Grabs} hp={groan.campHP.Value:0}"); Next(t, 0.5f); break;
                 default: Quit(); return;
             }
         }
@@ -219,6 +244,26 @@ public static class CIShots
             if (cr != null && !cr.cull && c.gameObject.activeInHierarchy && ((RectTransform)c).rect.width > 50f) drawn++;
         }
         Note($"HERO GRID: {cards} cards, {drawn} drawn on screen (expect all)");
+    }
+
+    static JungleCamp groan; static float groanWait;
+
+    /// <summary>The arena itself from the game's own angle, without the HUD.</summary>
+    static void WorldShot(string name, Vector3 at)
+    {
+        var go = new GameObject("WorldShotCam"); var cam = go.AddComponent<Camera>();
+        if (Camera.main != null) cam.CopyFrom(Camera.main);
+        cam.enabled = false; cam.fieldOfView = 42f; cam.nearClipPlane = 0.3f;
+        cam.transform.position = at + new Vector3(8f, 9.5f, -10f);
+        cam.transform.LookAt(at + Vector3.up * 1.4f);
+        var tex = new RenderTexture(W, H, 24) { antiAliasing = 4 };
+        cam.targetTexture = tex; cam.Render();
+        RenderTexture.active = tex;
+        var img = new Texture2D(W, H, TextureFormat.RGB24, false); img.ReadPixels(new Rect(0, 0, W, H), 0, 0); img.Apply();
+        RenderTexture.active = null; cam.targetTexture = null; tex.Release();
+        File.WriteAllBytes(Path.Combine(OutDir, name + ".png"), img.EncodeToPNG());
+        UnityEngine.Object.Destroy(go);
+        Note("shot " + name);
     }
 
     /// <summary>Every store skin side by side, mid-step with the arms down, to see that the rig bends cleanly.</summary>
