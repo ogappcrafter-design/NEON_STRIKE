@@ -301,10 +301,10 @@ public static class CISmoke
                     pounceHpBefore = pounceHero.currentHP.Value;
                     pounceCamp.ServerTakeDamage(1f, pounceHero);
                 }
-                // Death -> hidden -> respawn on the two creatures that die flat on the floor (Shogun, Signal Stag),
+                // Death -> hidden -> respawn on the two creatures that die flat on the floor (Shogun, Plague Rat),
                 // fast-forwarded: they should come back standing normally
                 foreach (var c in camps.Where(c => c != boss && c != pounceCamp && c.isAlive.Value &&
-                                                   (c.monsterName.Contains("SHOGUN") || c.monsterName.Contains("STAG"))))
+                                                   (c.monsterName.Contains("SHOGUN") || c.monsterName.Contains("PLAGUE RAT"))))
                 {
                     c.respawnTime = 5f;
                     c.ServerTakeDamage(99999f, (BaseHero)null);

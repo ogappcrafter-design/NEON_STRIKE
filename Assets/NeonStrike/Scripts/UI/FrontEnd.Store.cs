@@ -192,7 +192,7 @@ public partial class FrontEnd
             "Made with Unity®. Unity is a trademark of Unity Technologies.\n\n" +
             "Google Play is a trademark of Google LLC.\n\n" +
             "Fonts: Orbitron and Rajdhani, SIL Open Font License 1.1.\n\n" +
-            "Mech Deer by AstroCom. Rubble by JoeyCan2 Studios. UI kit by Ultra-Knight. Sci-fi weapon sounds by Lentikula (CC0). " +
+            "Rubble by JoeyCan2 Studios. UI kit by Ultra-Knight. Sci-fi weapon sounds by Lentikula (CC0). " +
             "Additional creatures (CC0). Some character animation from Adobe Mixamo.\n\n" +
             "All third-party material belongs to its owners and is used under licence.");
 

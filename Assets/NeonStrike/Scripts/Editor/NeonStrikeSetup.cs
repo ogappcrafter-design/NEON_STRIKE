@@ -1690,9 +1690,9 @@ public static partial class NeonStrikeSetup
     // Jungle line-up: [side][camp] = creature, name, reward. Camp 1 on each side is the boss.
     static readonly (string creature, string title, CampReward reward)[][] JungleLineup =
     {
-        // Dec 21: Kayla's Mech Deer (SIGNAL STAG) takes the Plague Rat's camp: it's tech, like the rest of the Maintenance
-        // Level, and RUBBLE is the map's rat now. The Rat files stay in Models/Creatures/Rat; swap the name back to undo.
-        new[] { ("Spino", "EMERALD BLADE", CampReward.Both), ("Deer", "SIGNAL STAG", CampReward.Attack), ("Shogun", "SHOGUN UNIT", CampReward.Defense) },  // Maintenance Level
+        // Dec 23: the Mech Deer (SIGNAL STAG) is out: its licence doesn't allow its files in a public repo. The Plague Rat
+        // holds the camp until Kayla's replacement arrives, so both jungles keep an attack buff.
+        new[] { ("Spino", "EMERALD BLADE", CampReward.Both), ("Rat", "PLAGUE RAT", CampReward.Attack), ("Shogun", "SHOGUN UNIT", CampReward.Defense) },  // Maintenance Level
         new[] { ("Warg", "ALPHA WARG", CampReward.Both),  ("ZombieWolf", "DEAD ZONE WOLF", CampReward.Attack), ("Bear", "BLACKOUT BEAR", CampReward.Defense) }, // Dead Zone
     };
 

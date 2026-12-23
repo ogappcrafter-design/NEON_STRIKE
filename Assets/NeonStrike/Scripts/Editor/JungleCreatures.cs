@@ -35,9 +35,6 @@ public static class JungleCreatures
         { "Spino",      new Def { attack = "Bite",   spawn = "Wake",  roar = "Roar",   tex = "T_Spino",       normal = "T_Spino_Normal",
                                   emit = "T_Spino_Emit", emitStrength = 1.8f, size = 5.4f } },
         { "Rat",        new Def { attack = "Bite",   spawn = "GetUp", roar = "Threat", tex = "T_Rat_Plague",  size = 1.9f } },
-        // Maintenance Level attack camp (Dec 21, replaces the Plague Rat now that RUBBLE is the rat): Kayla's Mech Deer
-        { "Deer",       new Def { attack = "Ram",    spawn = "Prance", roar = "Slam",  tex = "T_Deer",        emit = "T_Deer_Emit",
-                                  emitStrength = 2.0f, height = 2.7f, attackSeconds = 1.3f } },
         // Maintenance Level defense camp (Dec 20, replaces the Scrap Spider): Kayla's SHOGUN, katana in hand
         { "Shogun",     new Def { attack = "Slash",  spawn = "Wake",  roar = "Taunt",  tex = "T_Shogun",      emit = "T_Shogun_Emit",
                                   emitStrength = 2.2f, height = 2.5f, palette = true } },
