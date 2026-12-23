@@ -78,6 +78,30 @@ Google Play only accepts builds signed with **your** key. The cloud test builds 
 25. The Dashboard lists anything else Play wants before a wider release (content rating, data safety,
     privacy policy, target audience). Fill in each one as it asks.
 
+## Phase 8: Turn on the STORE (after your first internal testing upload)
+
+The store is already in the game. Google needs to know the five things it sells before it will take money.
+
+26. **Payments profile:** Play Console ▸ **Setup ▸ Payments profile**. Follow the steps (your legal name, address, bank). *Only you can do this.*
+27. **Monetize with Play ▸ Products ▸ One-time products ▸ Create**, once for each row. The **Product ID** must match
+    exactly, letter for letter. It can never be changed or reused.
+
+    | Product ID | Name | Price |
+    |---|---|---|
+    | `skin_drrot_count_rot` | Count Rot (Dr. Rot skin) | $4.99 |
+    | `skin_widoweight_deep_tide` | Deep Tide (Widow Eight skin) | $4.99 |
+    | `skin_naught_black_tie` | Black Tie (Naught skin) | $3.99 |
+    | `skin_nine_block_party` | Block Party (Nine skin) | $2.99 |
+    | `icon_first_responder` | First Responder (launch icon) | $1.99 |
+
+    Set each one to **Active** when it's saved. Leave First Responder inactive until its art is in the game.
+28. **Settings ▸ License testing:** add your own Gmail. Then your test purchases are free, but everything else is the real thing.
+29. Install the game **from the Play Store opt-in link** (not the APK from the download page) and buy something.
+    Google's sheet should say it's a test card. **Success** = the card in the store changes to EQUIP.
+30. **Data safety** form: say yes to *Purchase history* (Google Play Billing).
+
+The cloud APK and the Unity editor never charge: BUY unlocks for free there, and the store page says TEST BUILD.
+
 ## When Claude pushes an update
 
 GitHub Desktop ▸ **Fetch origin ▸ Pull**. Back in Unity: **NEON STRIKE ▸ Build Everything**, raise

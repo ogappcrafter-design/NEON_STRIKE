@@ -43,6 +43,7 @@ public static class CIBuild
                 locationPathName = path,
                 target = BuildTarget.Android,
                 options = BuildOptions.None,
+                extraScriptingDefines = new[] { "NEON_PLAYTEST" },   // store unlocks are free in test APKs (NeonStore)
             });
 
             var s = report.summary;

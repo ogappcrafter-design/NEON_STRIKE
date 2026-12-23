@@ -32,9 +32,12 @@ public static class AutoRigger
 
     /// <summary>Finds a model for this hero, if one has been dropped in.</summary>
     public static bool TryFindModel(string heroName, out Mesh mesh, out Texture2D texture, out RigHints hints)
+        => TryFindModelIn($"{ModelRoot}/{heroName}", out mesh, out texture, out hints);
+
+    /// <summary>Same, from any folder (store skins live in Models/Skins/&lt;id&gt;).</summary>
+    public static bool TryFindModelIn(string dir, out Mesh mesh, out Texture2D texture, out RigHints hints)
     {
         mesh = null; texture = null; hints = null;
-        string dir = $"{ModelRoot}/{heroName}";
         if (!AssetDatabase.IsValidFolder(dir)) return false;
 
         foreach (var guid in AssetDatabase.FindAssets("t:Mesh", new[] { dir }))
@@ -54,6 +57,7 @@ public static class AutoRigger
         {
             string tp = AssetDatabase.GUIDToAssetPath(guid);
             if (tp.ToLowerInvariant().Contains("emit")) continue;   // glow map, picked up in Attach
+            if (tp.ToLowerInvariant().Contains("_normal")) continue; // bump map, picked up in Attach
             texture = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
             if (texture != null) break;
         }
@@ -71,6 +75,10 @@ public static class AutoRigger
         public float height = 0f;        // in-game height in metres; 0 = default
         public string[] names;
         public float[] values;           // x,y,z per name, measured on a 2 m-tall copy of the model
+        // Parts that must move as one piece with a single bone (wings, a floating pet, a mechanical arm): boxes of 7
+        // numbers, x0,y0,z0, x1,y1,z1 (2 m-tall copy of the model, in the OBJ file's own axes) and a bone index.
+        public float[] rigid;
+        public bool splitLegs;           // legs touch in the T-pose: each vertex follows only the leg on its own side
         // Rigged heroes (RiggedHero): which of the model's own clips plays when
         public string idle, move, spawn, death, hit;
         public string[] attacks;         // basic attacks take turns
@@ -95,6 +103,21 @@ public static class AutoRigger
         {
             var v = src[i] - new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             verts[i] = v * scale;
+        }
+        // Rigid parts, found before the model may be turned round. Unity mirrors X when it imports an OBJ.
+        int[] rigidBone = null;
+        if (hints != null && hints.rigid != null && hints.rigid.Length >= 7)
+        {
+            rigidBone = new int[verts.Length];
+            for (int i = 0; i < verts.Length; i++)
+            {
+                rigidBone[i] = -1;
+                float x = -verts[i].x, y = verts[i].y, z = verts[i].z;
+                for (int k = 0; k + 6 < hints.rigid.Length; k += 7)
+                    if (x >= hints.rigid[k] && y >= hints.rigid[k + 1] && z >= hints.rigid[k + 2] &&
+                        x <= hints.rigid[k + 3] && y <= hints.rigid[k + 4] && z <= hints.rigid[k + 5])
+                    { rigidBone[i] = Mathf.Clamp((int)hints.rigid[k + 6], 0, BoneNames.Length - 1); break; }
+            }
         }
         // Toes stick out in front of the shins: if the feet sit behind the lower legs, the model faces backwards.
         float footZ = 0, shinZ = 0; int footN = 0, shinN = 0;
@@ -276,6 +299,7 @@ public static class AutoRigger
                 if (sg.kind == 2 && tPose && Mathf.Abs(p.z - sg.a.z) > 0.10f * H && Mathf.Abs(p.x) < torsoA * 1.6f) continue;
                 if (sg.kind == 0 && sg.bone >= 3 && Mathf.Abs(p.x) > torsoA * 1.2f) continue;          // head doesn't drag wings
                 if (sg.kind == 3 && p.y > J["Hips"].y) continue;
+                if (sg.kind == 3 && hints != null && hints.splitLegs && (p.x >= 0f) != (sg.side > 0)) continue;   // legs pressed together
                 float d = SegDist(p, sg.a, sg.b) + 0.01f;
                 float w = 1f / (d * d * d * d);
                 if (w > boneScore[sg.bone]) boneScore[sg.bone] = w;
@@ -283,6 +307,13 @@ public static class AutoRigger
             weights[i] = Top4(boneScore);
         }
         bool skirt = SkirtWeights(verts, weights, J);
+        if (rigidBone != null)
+        {
+            int moved = 0;
+            for (int i = 0; i < weights.Length; i++)
+                if (rigidBone[i] >= 0) { weights[i] = new BoneWeight { boneIndex0 = rigidBone[i], weight0 = 1f }; moved++; }
+            Debug.Log($"[AutoRigger] {hero.name}: {moved} vertices in rigid parts");
+        }
 
         // ── Mesh asset ──
         var mesh = new Mesh { name = hero.name + "_Rigged" };
@@ -293,6 +324,7 @@ public static class AutoRigger
         mesh.subMeshCount = source.subMeshCount;
         for (int sm = 0; sm < source.subMeshCount; sm++) mesh.SetTriangles(source.GetTriangles(sm), sm);
         if (normals == null || normals.Length != verts.Length) mesh.RecalculateNormals();
+        if (mesh.uv != null && mesh.uv.Length == verts.Length) mesh.RecalculateTangents();   // for bump maps
         mesh.boneWeights = weights;
 
         // ── Skeleton ──
@@ -345,6 +377,20 @@ public static class AutoRigger
                 mat.SetTexture("_EmissionMap", emitTex);
                 mat.SetColor("_EmissionColor", Color.white * 1.6f);
                 mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                break;
+            }
+            // Optional bump map: "<anything>_normal" next to the model
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { srcDir }))
+            {
+                string tp = AssetDatabase.GUIDToAssetPath(guid);
+                if (!tp.ToLowerInvariant().Contains("_normal")) continue;
+                if (AssetImporter.GetAtPath(tp) is TextureImporter ni && ni.textureType != TextureImporterType.NormalMap)
+                {
+                    ni.textureType = TextureImporterType.NormalMap;
+                    ni.SaveAndReimport();
+                }
+                mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(tp));
+                mat.EnableKeyword("_NORMALMAP");
                 break;
             }
             string matPath = $"{assetDir}/{hero.name}_Skin.mat";

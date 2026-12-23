@@ -87,10 +87,12 @@ public static partial class NeonStrikeSetup
             Step("UI fonts", 0.07f);      UiFontBuilder.Build();
             Step("Effects", 0.08f);       FXImporter.Build();
             Step("Hero prefabs", 0.10f);  var heroes = BuildHeroPrefabs(mats);
+            Step("Store skins", 0.42f);  var skins = BuildSkinPrefabs(mats, heroes);
             Step("Minion prefabs", 0.45f);var minions = BuildMinionPrefabs();
             Step("Projectile", 0.50f);    var projectile = BuildProjectilePrefab(mats);
             AssignMissingPrefabRefs(heroes, projectile);
-            Step("Scene", 0.55f);         BuildScene(mats, heroes, minions, projectile);
+            AssignMissingPrefabRefs(skins.Select(s => s.prefab).ToList(), projectile);
+            Step("Scene", 0.55f);         BuildScene(mats, heroes, minions, projectile, skins);
             Step("Player settings", 0.95f); ConfigurePlayerSettings(); ConfigureIcons();
             return heroes.Count;
         }
@@ -180,50 +182,83 @@ public static partial class NeonStrikeSetup
             Type t = types[i];
             EditorUtility.DisplayProgressBar("NEON STRIKE", $"Hero {i + 1}/{types.Count}: {t.Name}", 0.10f + 0.35f * i / types.Count);
 
-            var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            go.name = t.Name.Replace("Hero", "");
-            UnityEngine.Object.DestroyImmediate(go.GetComponent<CapsuleCollider>());
-
-            // Unique neon color per hero so you can tell them apart before real art
-            float hue = (Mathf.Abs(t.Name.GetHashCode()) % 1000) / 1000f;
-            var heroMat = Mat("Hero_" + go.name, Color.HSVToRGB(hue, 0.75f, 1f), emissive: true);
-            go.GetComponent<Renderer>().sharedMaterial = heroMat;
-
-            // Facing indicator
-            var nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            nose.name = "Facing";
-            UnityEngine.Object.DestroyImmediate(nose.GetComponent<BoxCollider>());
-            nose.transform.SetParent(go.transform, false);
-            nose.transform.localPosition = new Vector3(0, 0.4f, 0.45f);
-            nose.transform.localScale    = new Vector3(0.25f, 0.15f, 0.3f);
-            nose.GetComponent<Renderer>().sharedMaterial = mats.glow;
-
-            var cc = go.AddComponent<CharacterController>();
-            cc.height = 2f; cc.radius = 0.45f; cc.center = Vector3.zero; cc.slopeLimit = 50f; cc.stepOffset = 0.4f;
-
-            go.AddComponent<NetworkObject>();
-            go.AddComponent<NetworkTransform>();
-            var hero = (BaseHero)go.AddComponent(t);
-            hero.heroDisplayName = Pretty(go.name);
-            AddIfMissing<StatusEffectSystem>(go);
-            AddIfMissing<HeroFX>(go);                     // Kayla's effects on every move, status and death
-            AddIfMissing<BuffManager>(go);
-            AddIfMissing<CorruptionSystem>(go);
-            AddIfMissing<NeonCurrency>(go);
-            AddIfMissing<RespawnSystem>(go);
-            AddIfMissing<AbilitySystem>(go);
-            AddIfMissing<HeroController>(go);
-
-            // Real model? Kayla's own rig + animations first (Models/Heroes/<Name>/<Name>.rig.bytes), otherwise
-            // any T-pose OBJ/FBX + texture in that folder gets the auto-rig
-            if (RiggedHero.TryAttach(go, heroMat)) { }
-            else if (AutoRigger.TryFindModel(go.name, out var heroMesh, out var heroTex, out var rigHints))
-                AutoRigger.Attach(go, heroMesh, heroTex, heroMat, $"{AutoRigger.ModelRoot}/{go.name}/_Generated", rigHints);
-
-            prefabs.Add(PrefabUtility.SaveAsPrefabAsset(go, $"{HeroDir}/{go.name}.prefab"));
-            UnityEngine.Object.DestroyImmediate(go);
+            prefabs.Add(MakeHeroPrefab(t, mats, null));
         }
         return prefabs;
+    }
+
+    const string SkinDir = Root + "/Models/Skins";
+
+    /// <summary>One prefab per store skin (NeonStore.Items) whose model is in Models/Skins/&lt;id&gt;/: the same hero script and
+    /// kit as the original, wearing the skin's model. The server spawns it in place of the original.</summary>
+    static List<MatchSpawner.SkinPrefab> BuildSkinPrefabs(Mats mats, List<GameObject> heroes)
+    {
+        var list = new List<MatchSpawner.SkinPrefab>();
+        foreach (var item in NeonStore.Items)
+        {
+            if (item.kind != NeonStore.Kind.Skin) continue;
+            int hero = heroes.FindIndex(h => h.GetComponent<BaseHero>().heroDisplayName == item.hero);
+            if (hero < 0) { Debug.LogWarning($"[NEON STRIKE] Skin {item.id}: {item.hero} isn't in this build"); continue; }
+            var prefab = MakeHeroPrefab(heroes[hero].GetComponent<BaseHero>().GetType(), mats, item);
+            if (prefab != null) list.Add(new MatchSpawner.SkinPrefab { id = item.id, heroIndex = hero, prefab = prefab });
+        }
+        Debug.Log($"[NEON STRIKE] Built {list.Count} skins: {string.Join(", ", list.Select(s => s.id))}");
+        return list;
+    }
+
+    static GameObject MakeHeroPrefab(Type t, Mats mats, NeonStore.Item skin)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        go.name = t.Name.Replace("Hero", "");
+        UnityEngine.Object.DestroyImmediate(go.GetComponent<CapsuleCollider>());
+
+        // Unique neon color per hero so you can tell them apart before real art
+        float hue = (Mathf.Abs(t.Name.GetHashCode()) % 1000) / 1000f;
+        var heroMat = Mat("Hero_" + go.name, Color.HSVToRGB(hue, 0.75f, 1f), emissive: true);
+        go.GetComponent<Renderer>().sharedMaterial = heroMat;
+
+        // Facing indicator
+        var nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        nose.name = "Facing";
+        UnityEngine.Object.DestroyImmediate(nose.GetComponent<BoxCollider>());
+        nose.transform.SetParent(go.transform, false);
+        nose.transform.localPosition = new Vector3(0, 0.4f, 0.45f);
+        nose.transform.localScale    = new Vector3(0.25f, 0.15f, 0.3f);
+        nose.GetComponent<Renderer>().sharedMaterial = mats.glow;
+
+        var cc = go.AddComponent<CharacterController>();
+        cc.height = 2f; cc.radius = 0.45f; cc.center = Vector3.zero; cc.slopeLimit = 50f; cc.stepOffset = 0.4f;
+
+        go.AddComponent<NetworkObject>();
+        go.AddComponent<NetworkTransform>();
+        var hero = (BaseHero)go.AddComponent(t);
+        hero.heroDisplayName = Pretty(go.name);
+        AddIfMissing<StatusEffectSystem>(go);
+        AddIfMissing<HeroFX>(go);                     // Kayla's effects on every move, status and death
+        AddIfMissing<BuffManager>(go);
+        AddIfMissing<CorruptionSystem>(go);
+        AddIfMissing<NeonCurrency>(go);
+        AddIfMissing<RespawnSystem>(go);
+        AddIfMissing<AbilitySystem>(go);
+        AddIfMissing<HeroController>(go);
+
+        // Real model? Kayla's own rig + animations first (Models/Heroes/<Name>/<Name>.rig.bytes), otherwise
+        // any T-pose OBJ/FBX + texture in that folder gets the auto-rig
+        if (skin != null)
+        {
+            string dir = $"{SkinDir}/{skin.id}";
+            if (!AutoRigger.TryFindModelIn(dir, out var skinMesh, out var skinTex, out var skinHints) ||
+                !AutoRigger.Attach(go, skinMesh, skinTex, heroMat, dir + "/_Generated", skinHints))
+            { Debug.LogWarning($"[NEON STRIKE] Skin {skin.id}: no usable model in {dir}"); UnityEngine.Object.DestroyImmediate(go); return null; }
+        }
+        else if (RiggedHero.TryAttach(go, heroMat)) { }
+        else if (AutoRigger.TryFindModel(go.name, out var heroMesh, out var heroTex, out var rigHints))
+            AutoRigger.Attach(go, heroMesh, heroTex, heroMat, $"{AutoRigger.ModelRoot}/{go.name}/_Generated", rigHints);
+
+        string file = skin == null ? go.name : $"{go.name}_skin_{skin.id}";
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{HeroDir}/{file}.prefab");
+        UnityEngine.Object.DestroyImmediate(go);
+        return prefab;
     }
 
     static T AddIfMissing<T>(GameObject go) where T : Component
@@ -524,7 +559,7 @@ public static partial class NeonStrikeSetup
     //  THE STRIP — scene
     // ─────────────────────────────────────────────────────────────────────────
 
-    static void BuildScene(Mats mats, List<GameObject> heroes, GameObject[] minions, GameObject projectile)
+    static void BuildScene(Mats mats, List<GameObject> heroes, GameObject[] minions, GameObject projectile, List<MatchSpawner.SkinPrefab> skins)
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         hideAfterBake.Clear();
@@ -665,7 +700,7 @@ public static partial class NeonStrikeSetup
         nm.NetworkConfig.NetworkTransport = utp;
         nm.NetworkConfig.PlayerPrefab = null;     // MatchSpawner spawns the hero you picked
         var registrar = nmGo.AddComponent<NetworkPrefabRegistrar>();
-        registrar.prefabs = heroes.Concat(minions).Concat(new[] { projectile }).ToArray();
+        registrar.prefabs = heroes.Concat(skins.Select(s => s.prefab)).Concat(minions).Concat(new[] { projectile }).ToArray();
 
         var teamGo  = NetObj("TeamManager", managers);  var teams = teamGo.AddComponent<TeamManager>();
         var gmGo    = NetObj("GameManager", managers);  var gm    = gmGo.AddComponent<GameManager>();
@@ -677,6 +712,7 @@ public static partial class NeonStrikeSetup
         var spawnerGo = NetObj("MatchSpawner", managers);
         var matchSpawner = spawnerGo.AddComponent<MatchSpawner>();
         matchSpawner.heroPrefabs = heroes;
+        matchSpawner.skins = skins;
 
         // Fountains (spawn points)
         teams.stripSpawnPoints        = Fountain("Strip Fountain", world, OnGround(StripNexus + new Vector3(-6, 0, -6)), mats.strip, NeonTeam.TheStrip);
@@ -1977,6 +2013,8 @@ public static partial class NeonStrikeSetup
         // Portraits and Dr. Rot's tutorial busts: keep their real size (no power-of-two squash), keep alpha
         var folders = new List<string> { "Assets/NeonStrike/Resources/Portraits" };
         if (AssetDatabase.IsValidFolder("Assets/NeonStrike/Resources/Tutorial")) folders.Add("Assets/NeonStrike/Resources/Tutorial");
+        foreach (var extra in new[] { "Store", "Avatars" })   // skin card art, profile icons sold in the store
+            if (AssetDatabase.IsValidFolder("Assets/NeonStrike/Resources/" + extra)) folders.Add("Assets/NeonStrike/Resources/" + extra);
         foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", folders.ToArray()))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);

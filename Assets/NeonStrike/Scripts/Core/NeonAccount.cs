@@ -78,7 +78,7 @@ public static class NeonAccount
         }
     }
 
-    static async Task InitAsync()
+    public static async Task InitAsync()
     {
         if (UnityServices.State != ServicesInitializationState.Initialized)
             await UnityServices.InitializeAsync();
@@ -317,6 +317,7 @@ public static class NeonAccount
     {
         Texture2D tex = null;
         if (!string.IsNullOrEmpty(id) && id != "app") tex = Resources.Load<Texture2D>("Portraits/" + id);
+        if (tex == null && !string.IsNullOrEmpty(id)) tex = Resources.Load<Texture2D>("Avatars/" + id);   // store icons
         if (tex == null) tex = Resources.Load<Texture2D>("Avatars/app");
         if (tex == null) return null;
         return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);

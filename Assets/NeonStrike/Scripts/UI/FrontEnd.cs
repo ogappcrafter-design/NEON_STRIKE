@@ -1,7 +1,8 @@
 // Assets/NeonStrike/Scripts/UI/FrontEnd.cs
 // ─────────────────────────────────────────────────────────────────────────────
 //  NEON STRIKE FRONT END
-//  Title (animated key art, pulsing ENTER THE SYSTEM)
+//  Copyright page (a few seconds, tap to skip)
+//    → Title (animated key art, pulsing ENTER THE SYSTEM)
 //    → Main menu (client: PLAY · OPERATIVES · ARSENAL · STORE · EVENTS, WHO ARE YOU? fit test,
 //      featured operative, patch notes)
 //    → Fit Test (15 questions → your operative)
@@ -38,7 +39,7 @@ public partial class FrontEnd : MonoBehaviour
     static readonly Color Ink    = Hex("080810");
     static readonly Color Panel  = new Color(0.03f, 0.03f, 0.07f, 0.82f);
 
-    enum Page { Title, Menu, Mode, Heroes, FitTest, Login, Profile }
+    enum Page { Legal, Title, Menu, Mode, Heroes, FitTest, Login, Profile, Store }
     enum MatchMode { Bots, LanHost, LanJoin, CodeHost, CodeJoin }
 
     RectTransform root;
@@ -112,12 +113,15 @@ public partial class FrontEnd : MonoBehaviour
         BuildFitTest();
         BuildLogin();
         BuildProfile();
+        BuildStore();
+        BuildLegal();
         BuildOverlays();
         RefreshAccountUi();
 
         foreach (var kv in pages) Show(kv.Value, false);
-        Show(pages[Page.Title], true);
-        current = Page.Title;
+        Show(pages[Page.Legal], true);            // who owns this, before anything else
+        current = Page.Legal;
+        legalUntil = Time.unscaledTime + LegalSeconds;
         StartCoroutine(FadeFromBlack(1.4f));
         StartMusic();
         nextLightning = Time.unscaledTime + UnityEngine.Random.Range(4f, 8f);
@@ -283,7 +287,7 @@ public partial class FrontEnd : MonoBehaviour
 
         NavTab(bar, "OPERATIVES", "Characters", 430, () => { browseOnly = true; Go(Page.Heroes); });
         NavTab(bar, "ARSENAL", "Loadout", 690, () => ShowToast("ARSENAL opens with the item & loadout update."));
-        NavTab(bar, "STORE", "", 950, () => ShowToast("STORE opens closer to launch."));
+        NavTab(bar, "STORE", "", 950, () => Go(Page.Store));
         NavTab(bar, "EVENTS", "", 1210, () => ShowToast("EVENTS start with online play."));
 
         var logo = R("Logo", bar, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-150, 0), new Vector2(240, 100));
@@ -365,6 +369,11 @@ public partial class FrontEnd : MonoBehaviour
             "<color=#FF2D78><b>NEXT</b></color>\n" +
             "• New operatives as they're finished\n• Ability VFX\n• Ranked", 26, new Color(1, 1, 1, 0.8f), false);
         body.alignment = TextAlignmentOptions.TopLeft;
+
+        // Bottom right: who owns the game
+        var legal = R("Legal", page, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-280, 38), new Vector2(480, 44));
+        Txt(legal, "© 2026 KAYLA CAYSIE JONES  ·  LEGAL  ›", 18, new Color(1, 1, 1, 0.6f), true).characterSpacing = 3;
+        MakeButton(legal, () => Go(Page.Legal));
 
         featuredIndex = HeroCount() > 0 ? UnityEngine.Random.Range(0, HeroCount()) : 0;
         RefreshFeatured();
@@ -524,6 +533,7 @@ public partial class FrontEnd : MonoBehaviour
             Color c = HeroColor(name);
             Sprite art = LoadPortrait(name);
             portraits.Add(art);
+            basePortraits.Add(art);
 
             // Card: portrait on top, name in its own strip underneath (never over the art)
             var tile = R(name, content, new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(195, 300));
@@ -867,6 +877,7 @@ public partial class FrontEnd : MonoBehaviour
         busy = true;
         PlayerPrefs.SetInt("ns_last_hero", heroIndex);
         MatchSpawner.SelectedHeroIndex = heroIndex;
+        MatchSpawner.SelectedSkin = NeonStore.EquippedSkin(HeroDisplayName(heroIndex));
         bool codeMatch = mode == MatchMode.CodeHost || mode == MatchMode.CodeJoin;
         MatchSpawner.FillWithBots = mode == MatchMode.Bots || mode == MatchMode.CodeHost;   // the host decides; guests never spawn bots
         MatchSpawner.WaitForOpponent = mode == MatchMode.CodeHost;
@@ -1159,6 +1170,7 @@ public partial class FrontEnd : MonoBehaviour
 
     void Update()
     {
+        TickLegal();
         float t = Time.unscaledTime;
         if (current == Page.Title && pages.TryGetValue(Page.Title, out var title) && title.alpha > 0)
         {
@@ -1423,6 +1435,14 @@ public partial class FrontEnd : MonoBehaviour
         if (spawner == null || i < 0 || i >= spawner.heroPrefabs.Count || spawner.heroPrefabs[i] == null) return "???";
         var h = spawner.heroPrefabs[i].GetComponent<BaseHero>();
         return h != null ? h.heroDisplayName.ToUpperInvariant() : spawner.heroPrefabs[i].name.ToUpperInvariant();
+    }
+
+    /// <summary>The hero's name as written on the prefab ("Dr. Rot"), for skins.</summary>
+    string HeroDisplayName(int i)
+    {
+        if (spawner == null || i < 0 || i >= spawner.heroPrefabs.Count || spawner.heroPrefabs[i] == null) return "";
+        var h = spawner.heroPrefabs[i].GetComponent<BaseHero>();
+        return h != null ? h.heroDisplayName : "";
     }
 
     string HeroBlurb(int i)

@@ -48,7 +48,7 @@ public partial class FrontEnd
         NeonAccount.Changed += RefreshAccountUi;
     }
 
-    void OnDestroy() => NeonAccount.Changed -= RefreshAccountUi;
+    void OnDestroy() { NeonAccount.Changed -= RefreshAccountUi; CloseStoreEvents(); }
 
     /// <summary>Waits (briefly) for the saved session, then says where ENTER should go.</summary>
     IEnumerator ResolveEntryPage(Action<Page> done)
@@ -276,6 +276,8 @@ public partial class FrontEnd
         foreach (var tex in Resources.LoadAll<Texture2D>("Portraits")) names.Add(tex.name);
         names.Sort(StringComparer.OrdinalIgnoreCase);
         avatarIds.AddRange(names);
+        foreach (var it in NeonStore.Items)            // icons from the store (locked until bought)
+            if (it.kind == NeonStore.Kind.Icon && NeonStore.HasArt(it)) avatarIds.Insert(1, it.id);
 
         var grid = R("Grid", pick, Vector2.zero, Vector2.one, new Vector2(0, -55), new Vector2(-60, -170));
         var scroll = grid.gameObject.AddComponent<ScrollRect>();
@@ -305,7 +307,7 @@ public partial class FrontEnd
             sel.enabled = false;
             avatarRims.Add(sel);
             NeonStyle.AddGloss(t);
-            var label = Txt(R("Label", t, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 16), new Vector2(0, 30)), id == "app" ? "NEON STRIKE" : "", 16, Color.white, true);
+            var label = Txt(R("Label", t, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 16), new Vector2(0, 30)), id == "app" ? "NEON STRIKE" : NeonStore.Find(id) != null ? NeonStore.Find(id).title : "", 16, Color.white, true);
             label.enableWordWrapping = false;
             MakeButton(t, () => PickAvatar(id));
         }
@@ -320,6 +322,8 @@ public partial class FrontEnd
     void PickAvatar(string id)
     {
         if (NeonAccount.Current == null) return;
+        var item = NeonStore.Find(id);
+        if (item != null && !NeonStore.Owns(id)) { ShowToast(item.title + " is in the STORE."); return; }
         _ = NeonAccount.SetAvatarAsync(id);
         StartCoroutine(Punch(profileBigArt.rectTransform, 1.1f, 0.2f));
     }
@@ -384,6 +388,7 @@ public partial class FrontEnd
         if (profileKind != null) profileKind.text = guest ? "GUEST · CREATE AN ACCOUNT TO KEEP YOUR PROFILE" : "OPERATIVE ACCOUNT";
         if (profileUpgrade != null) profileUpgrade.gameObject.SetActive(guest);
         if (profileSignOut != null) profileSignOut.GetComponentInChildren<TMP_Text>().text = guest ? "EXIT GUEST" : "SIGN OUT";
+        RefreshStore();
         for (int i = 0; i < avatarRims.Count; i++) avatarRims[i].enabled = avatarIds[i] == av;
     }
 }

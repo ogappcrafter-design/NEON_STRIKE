@@ -34,6 +34,7 @@ public static class CIShots
     static double started;
     static float playStart = -1f, stepAt;
     static int step;
+    static bool legalShot;
     static string pending;                    // shot being prepared (canvases switched, camera on the texture)
     static float pendingAt;
     static RenderTexture rt;
@@ -64,7 +65,7 @@ public static class CIShots
     {
         if (EditorApplication.timeSinceStartup - started > HardTimeout) { Note("TIMEOUT at step " + step); Quit(); return; }
         if (!EditorApplication.isPlaying) return;
-        if (playStart < 0f) { playStart = Time.realtimeSinceStartup; stepAt = 6f; return; }
+        if (playStart < 0f) { playStart = Time.realtimeSinceStartup; stepAt = 9f; return; }
         float t = Time.realtimeSinceStartup - playStart;
 
         try
@@ -74,6 +75,8 @@ public static class CIShots
                 if (t >= pendingAt) { Capture(pending); pending = null; }
                 return;
             }
+            // The copyright page opens the game and moves on to the title by itself after 6 s
+            if (!legalShot && t >= 2.5f) { legalShot = true; Prepare("00_copyright", t); return; }
             if (t < stepAt) return;
 
             var fe = UnityEngine.Object.FindObjectOfType<FrontEnd>(true);
@@ -81,7 +84,21 @@ public static class CIShots
             {
                 case 0: Prepare("01_title", t); Next(t, 2f); break;
                 case 1: GoPage(fe, "Menu"); Next(t, 3f); break;
-                case 2: Prepare("02_menu", t); Next(t, 2f); break;
+                case 2: Prepare("02_menu", t); step = 99; Next(t, 2f); break;
+                // Store: as a new player sees it, then with everything bought and COUNT ROT on
+                case 100: GoPage(fe, "Store"); Next(t, 3f); break;
+                case 101: Prepare("02b_store", t); Next(t, 2f); break;
+                case 102:
+                {
+                    foreach (var it in NeonStore.Items) if (NeonStore.HasArt(it)) NeonStore.Buy(it);
+                    NeonStore.Equip(NeonStore.Find("count_rot")); NeonStore.Equip(NeonStore.Find("deep_tide"));
+                    var sp = UnityEngine.Object.FindObjectOfType<MatchSpawner>(true);
+                    int rot = sp != null ? sp.heroPrefabs.FindIndex(h => h != null && h.GetComponent<BaseHero>().heroDisplayName == "Dr. Rot") : -1;
+                    if (rot >= 0) SetField(fe, "heroIndex", rot);
+                    Note($"STORE: equipped on Dr. Rot = '{NeonStore.EquippedSkin("Dr. Rot")}', skins in build = {(sp != null ? sp.skins.Count : -1)}");
+                    Next(t, 6f); break;
+                }
+                case 103: Prepare("02c_store_owned", t); step = 2; Next(t, 2f); break;
                 case 3: GoPage(fe, "Mode"); Next(t, 2.5f); break;
                 case 4: Prepare("03_mode", t); Next(t, 2f); break;
                 case 5:
@@ -142,6 +159,12 @@ public static class CIShots
                     Next(t, 1.5f); break;
                 }
                 case 24: Prepare("12_tutorial_boots", t); Next(t, 2f); break;
+                case 25:
+                {
+                    var h = LocalHero();
+                    Note($"SKIN IN MATCH: {(h != null ? h.name : "no hero")}");
+                    SkinShot(); Next(t, 1f); break;
+                }
                 default: Quit(); return;
             }
         }
@@ -180,6 +203,43 @@ public static class CIShots
             Note("BAR: local hero not tracked");
         }
         catch (Exception ex) { Note("BAR NOTE FAILED: " + ex.Message); }
+    }
+
+    /// <summary>Every store skin side by side, mid-step with the arms down, to see that the rig bends cleanly.</summary>
+    static void SkinShot()
+    {
+        var sp = UnityEngine.Object.FindObjectOfType<MatchSpawner>(true);
+        if (sp == null || sp.skins.Count == 0) { Note("SKINS: none in the build"); return; }
+        var made = new List<GameObject>(); Vector3 at = new Vector3(0, 300, 0); int n = 0;
+        foreach (var s in sp.skins)
+        {
+            var src = s.prefab != null ? s.prefab.transform.Find("Model") : null;
+            if (src == null) { Note($"SKIN {s.id}: no Model"); continue; }
+            var m = UnityEngine.Object.Instantiate(src.gameObject).transform; made.Add(m.gameObject);
+            m.position = at + Vector3.right * (n++ * 2.1f); m.rotation = Quaternion.Euler(0, 155, 0);
+            foreach (var b in m.GetComponentsInChildren<Transform>())
+            {
+                float z = b.name == "UpperArm.R" ? -58f : b.name == "UpperArm.L" ? 58f : 0f;
+                float x = b.name == "Thigh.R" ? -26f : b.name == "Shin.R" ? 30f : b.name == "Thigh.L" ? 20f : b.name == "Shin.L" ? 14f : 0f;
+                if (z != 0f) b.rotation = Quaternion.AngleAxis(z, m.forward) * b.rotation;
+                if (x != 0f) b.rotation = Quaternion.AngleAxis(x, m.right) * b.rotation;
+            }
+            var smr = m.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (smr != null) { smr.updateWhenOffscreen = true; Note($"SKIN {s.id}: {smr.sharedMesh.triangles.Length / 3} tris, tex={(smr.sharedMaterial.mainTexture != null)}, bump={smr.sharedMaterial.IsKeywordEnabled("_NORMALMAP")}"); }
+        }
+        var go = new GameObject("SkinCam"); made.Add(go);
+        var cam = go.AddComponent<Camera>(); cam.enabled = false; cam.fieldOfView = 30f;
+        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.10f, 0.10f, 0.16f);
+        cam.transform.position = at + new Vector3((n - 1) * 1.05f, 1.25f, -8.4f);
+        cam.transform.LookAt(at + new Vector3((n - 1) * 1.05f, 0.95f, 0));
+        var tex = new RenderTexture(W, H, 24) { antiAliasing = 4 };
+        cam.targetTexture = tex; cam.Render();
+        RenderTexture.active = tex;
+        var img = new Texture2D(W, H, TextureFormat.RGB24, false); img.ReadPixels(new Rect(0, 0, W, H), 0, 0); img.Apply();
+        RenderTexture.active = null; cam.targetTexture = null; tex.Release();
+        File.WriteAllBytes(Path.Combine(OutDir, "13_skins.png"), img.EncodeToPNG());
+        foreach (var g in made) UnityEngine.Object.Destroy(g);
+        Note("shot 13_skins");
     }
 
     static BaseHero LocalHero()

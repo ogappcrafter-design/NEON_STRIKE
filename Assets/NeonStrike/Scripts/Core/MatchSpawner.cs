@@ -23,6 +23,8 @@ public class MatchSpawner : NetworkBehaviour
 
     /// <summary>Set by the launcher / hero select before connecting.</summary>
     public static int  SelectedHeroIndex = 0;
+    /// <summary>The store skin to spawn in ("" = original look).</summary>
+    public static string SelectedSkin   = "";
     /// <summary>Set by the launcher: true = fill empty slots with bots.</summary>
     public static bool FillWithBots      = true;
     /// <summary>Set by the launcher for code matches: hold the bot fill until a second player is in.</summary>
@@ -30,6 +32,19 @@ public class MatchSpawner : NetworkBehaviour
 
     [Header("Roster (index = hero id)")]
     public List<GameObject> heroPrefabs = new List<GameObject>();
+
+    /// <summary>A store skin: the same hero (same script, same kit) wearing another model.</summary>
+    [System.Serializable]
+    public struct SkinPrefab { public string id; public int heroIndex; public GameObject prefab; }
+    public List<SkinPrefab> skins = new List<SkinPrefab>();
+
+    /// <summary>The prefab for a hero in a skin; the original when the skin isn't in this build or isn't theirs.</summary>
+    public GameObject PrefabFor(int heroIndex, string skin)
+    {
+        if (!string.IsNullOrEmpty(skin))
+            foreach (var s in skins) if (s.id == skin && s.heroIndex == heroIndex && s.prefab != null) return s.prefab;
+        return heroPrefabs[heroIndex];
+    }
 
     [Header("Match")]
     public int   teamSize          = 5;
@@ -57,7 +72,7 @@ public class MatchSpawner : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         // Every client (including the host) asks for its hero once connected
-        if (IsClient) RequestSpawnServerRpc(SelectedHeroIndex);
+        if (IsClient) RequestSpawnServerRpc(SelectedHeroIndex, SelectedSkin ?? "");
         if (IsServer && FillWithBots && !WaitForOpponent) Invoke(nameof(FillBots), botFillDelay);
         if (IsServer) NetworkManager.Singleton.OnClientDisconnectCallback += OnClientLeft;
     }
@@ -91,7 +106,7 @@ public class MatchSpawner : NetworkBehaviour
     }
 
     [ServerRpc(RequireOwnership = false)]
-    public void RequestSpawnServerRpc(int heroIndex, ServerRpcParams rpc = default)
+    public void RequestSpawnServerRpc(int heroIndex, string skin, ServerRpcParams rpc = default)
     {
         ulong clientId = rpc.Receive.SenderClientId;
         if (spawnedClients.Contains(clientId)) return;
@@ -105,7 +120,7 @@ public class MatchSpawner : NetworkBehaviour
             TeamManager.Instance.ServerAssignTeam(clientId, team);
         }
 
-        GameObject go = Instantiate(heroPrefabs[heroIndex], SpawnPos(team), Quaternion.identity);
+        GameObject go = Instantiate(PrefabFor(heroIndex, skin), SpawnPos(team), Quaternion.identity);
         var netObj = go.GetComponent<NetworkObject>();
         netObj.DontDestroyWithOwner = true;                  // if they leave, the hero stays for a bot
         netObj.SpawnAsPlayerObject(clientId, true);

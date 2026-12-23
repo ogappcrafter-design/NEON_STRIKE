@@ -36,12 +36,16 @@ F = acc(prim['indices']).reshape(-1, 3).astype(np.int32)
 F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
 print('source', len(P), 'verts', len(F), 'faces')
 ms = pymeshlab.MeshSet()
+# Exporters split every vertex along UV seams, and the simplifier can't cross those cracks (it stalled at 2x the target
+# and shredded the surface). Weld by position first; the UVs live on the triangle corners, so the seams survive.
 ms.add_mesh(pymeshlab.Mesh(vertex_matrix=P, face_matrix=F, v_tex_coords_matrix=UV))
 ms.apply_filter('compute_texcoord_transfer_vertex_to_wedge')
+ms.apply_filter('meshing_merge_close_vertices', threshold=pymeshlab.PureValue(1e-5 * float(np.ptp(P, axis=0).max())))
+print('welded', ms.current_mesh().vertex_number(), 'verts', ms.current_mesh().face_number(), 'faces')
 for attempt in range(5):
     if ms.current_mesh().face_number() <= target * 1.05: break
     ms.apply_filter('meshing_decimation_quadric_edge_collapse_with_texture', targetfacenum=target, qualitythr=0.3,
-                    extratcoordw=2.0, preserveboundary=attempt == 0, boundaryweight=1.5, optimalplacement=True, preservenormal=True, planarquadric=True)
+                    extratcoordw=2.0, preserveboundary=attempt == 0, boundaryweight=1.5, optimalplacement=True, preservenormal=attempt == 0, planarquadric=True)
     print('pass', attempt, ms.current_mesh().face_number())
 ms.apply_filter('compute_normal_per_vertex', weightmode='By Angle')
 mm = ms.current_mesh(); Vd = mm.vertex_matrix(); Fd = mm.face_matrix(); Wt = mm.wedge_tex_coord_matrix().reshape(-1, 2); Nd = mm.vertex_normal_matrix()
