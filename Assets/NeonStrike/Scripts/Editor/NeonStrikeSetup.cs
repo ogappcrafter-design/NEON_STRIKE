@@ -772,7 +772,7 @@ public static partial class NeonStrikeSetup
         // Neon accent lights at each base
         PointLight("Strip Neon", world, OnGround(StripNexus) + Vector3.up * 6, Pink, 40);
         PointLight("Architecture Neon", world, OnGround(ArchNexus) + Vector3.up * 6, Cyan, 40);
-        PointLight("Channel Glow", world, new Vector3(0, 4, 0), Acid, 30);
+        PointLight("Channel Glow", world, new Vector3(35, 4, 7.5f), Acid, 14);   // over the river's green end. It hung over mid (0, 0) and turned everyone there green
 
         // Camera
         var camGo = new GameObject("Main Camera");

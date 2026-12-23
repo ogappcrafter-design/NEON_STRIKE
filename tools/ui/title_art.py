@@ -77,7 +77,10 @@ for i in range(1, n):
     if st[i, 4] < 60: fg[lab == i] = 1
 S = 2; crop2 = cv2.resize(crop, None, fx=S, fy=S, interpolation=cv2.INTER_LANCZOS4)
 a = gauss(cv2.resize(fg.astype(np.float32), None, fx=S, fy=S, interpolation=cv2.INTER_CUBIC), 1.4); a = np.clip((a - 0.35) / 0.4, 0, 1)
-shadow = gauss(a, 9) * 0.75
-rgb = crop2.astype(np.float32) * 1.12 * a[..., None]; al = np.maximum(a, shadow)
+lift = np.clip(crop2.astype(np.float32) / 255, 0, 1) ** 0.72                                       # the menus are near-black: lift it so it reads small
+gray = lift.mean(-1, keepdims=True); lift = np.clip(gray + (lift - gray) * 1.35, 0, 1) * 255
+halo = np.clip(gauss(a, 11) * 0.95, 0, 1) * 0.60; al = np.maximum(a, halo)
+glow = np.array([215, 60, 140], np.float32)                                                        # bruised purple (BGR)
+rgb = lift * a[..., None] + glow * (al - a).clip(0)[..., None]
 cv2.imwrite(f"{out}/logo.png", np.dstack([np.clip(rgb / np.maximum(al, 1e-3)[..., None], 0, 255), al * 255]).astype(np.uint8))
 print("purple", (purple > 60).mean(), "green", (green > 60).mean(), "seam", (seam > 60).mean())

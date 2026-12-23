@@ -157,7 +157,7 @@ public partial class FrontEnd
     //  COPYRIGHT — first screen of the game (a few seconds, tap to go on), and LEGAL on the main menu
     // ─────────────────────────────────────────────────────────────────────────
     const float LegalSeconds = 6f;
-    float legalUntil = -1f;             // > 0: opening screen, moves on by itself
+    float legalLeft = -1f;             // > 0: opening screen, moves on by itself
     TMP_Text legalHint;
 
     void BuildLegal()
@@ -222,13 +222,16 @@ public partial class FrontEnd
     void LeaveLegal()
     {
         if (busy || current != Page.Legal) return;
-        bool opening = legalUntil > 0f;
-        legalUntil = -1f;
+        bool opening = legalLeft > 0f;
+        legalLeft = -1f;
         Go(opening ? Page.Title : Page.Menu);
     }
 
     void TickLegal()
     {
-        if (legalUntil > 0f && current == Page.Legal && Time.unscaledTime >= legalUntil) LeaveLegal();
+        // Counted in frames actually shown: loading the title's art and shader behind it used to eat the page's time
+        if (legalLeft <= 0f || current != Page.Legal) return;
+        legalLeft -= Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+        if (legalLeft <= 0f) LeaveLegal();
     }
 }

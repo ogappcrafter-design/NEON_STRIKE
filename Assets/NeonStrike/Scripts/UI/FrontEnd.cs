@@ -118,7 +118,7 @@ public partial class FrontEnd : MonoBehaviour
         foreach (var kv in pages) Show(kv.Value, false);
         Show(pages[Page.Legal], true);            // who owns this, before anything else
         current = Page.Legal;
-        legalUntil = Time.unscaledTime + LegalSeconds;
+        legalLeft = LegalSeconds;
         StartCoroutine(FadeFromBlack(1.4f));
         StartMusic();
         nextLightning = Time.unscaledTime + UnityEngine.Random.Range(4f, 8f);
