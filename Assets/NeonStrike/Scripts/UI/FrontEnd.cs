@@ -47,15 +47,12 @@ public partial class FrontEnd : MonoBehaviour
     Page current;
     bool busy;
 
-    Sprite artSprite, bgSprite, enterGlowSprite, logoSprite, logoGlowSprite, whiteSprite, gradSprite, gradHSprite;
+    Sprite bgSprite, logoSprite, whiteSprite, gradSprite;
     AudioSource music;
 
     // Title
-    RectTransform artRt;
-    Image enterGlow, logoGlow, flash, fadeBlack;
-    TMP_Text tapHint;
-    readonly List<RectTransform> rain = new List<RectTransform>();
-    readonly List<float> rainSpeed = new List<float>();
+    TitleGlass titleGlass;     // the living key art (rain, STRIKE, drops on the glass)
+    Image flash, fadeBlack;
     float nextLightning;
 
     // Menu
@@ -132,11 +129,8 @@ public partial class FrontEnd : MonoBehaviour
     // ─────────────────────────────────────────────────────────────────────────
     void LoadAssets()
     {
-        artSprite       = LoadSprite("FrontEnd/title_full");
         bgSprite        = LoadSprite("FrontEnd/bg_blur");
-        enterGlowSprite = LoadSprite("FrontEnd/enter_glow");
         logoSprite      = LoadSprite("FrontEnd/logo");
-        logoGlowSprite  = LoadSprite("FrontEnd/logo_glow");
 
         var w = new Texture2D(4, 4); var px = new Color[16];
         for (int i = 0; i < 16; i++) px[i] = Color.white;
@@ -148,12 +142,6 @@ public partial class FrontEnd : MonoBehaviour
         for (int y = 0; y < 64; y++) g.SetPixel(0, y, new Color(1, 1, 1, 1f - y / 63f));
         g.Apply();
         gradSprite = Sprite.Create(g, new Rect(0, 0, 1, 64), new Vector2(0.5f, 0.5f));
-
-        // Horizontal gradient (opaque left → transparent right) for the key-art side fades
-        var gh = new Texture2D(64, 1); gh.wrapMode = TextureWrapMode.Clamp;
-        for (int x = 0; x < 64; x++) gh.SetPixel(x, 0, new Color(1, 1, 1, 1f - x / 63f));
-        gh.Apply();
-        gradHSprite = Sprite.Create(gh, new Rect(0, 0, 64, 1), new Vector2(0.5f, 0.5f));
     }
 
     static Sprite LoadSprite(string path)
@@ -181,34 +169,14 @@ public partial class FrontEnd : MonoBehaviour
     {
         var page = NewPage(Page.Title);
 
-        Fill(page, bgSprite, Color.white);
+        // Kayla's alley, full screen and alive: see TitleGlass. Her ENTER plate is part of the art
+        var art = R("KeyArt", page, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        art.gameObject.AddComponent<RawImage>();
+        titleGlass = art.gameObject.AddComponent<TitleGlass>();
 
-        // Key art, full height, centered — slow push-in handled in Update
-        float aspect = artSprite != null ? (float)artSprite.texture.width / artSprite.texture.height : 0.558f;
-        artRt = R("KeyArt", page, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1080 * aspect, 1080));
-        Img(artRt, artSprite, Color.white).raycastTarget = false;
-
-        // Soft side shadows so the art melts into the background
-        SideShade(page, true); SideShade(page, false);
-
-        // Glow overlays sit exactly over the art's logo and bracket (art is 768×1376)
-        logoGlow  = OverlayOnArt("LogoGlow",  logoGlowSprite,  10, 40, 758, 460);
-        enterGlow = OverlayOnArt("EnterGlow", enterGlowSprite, 115, 585, 665, 785);
-
-        // Rain
-        var rainLayer = R("Rain", page, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-        for (int i = 0; i < 70; i++)
-        {
-            var d = R("Drop", rainLayer, new Vector2(0, 0), new Vector2(0, 0), Vector2.zero, new Vector2(2, UnityEngine.Random.Range(28f, 60f)));
-            Img(d, whiteSprite, new Color(0.7f, 0.85f, 1f, UnityEngine.Random.Range(0.08f, 0.25f))).raycastTarget = false;
-            d.localRotation = Quaternion.Euler(0, 0, 12f);
-            d.anchoredPosition = new Vector2(UnityEngine.Random.Range(-100f, 2400f), UnityEngine.Random.Range(0f, 1200f));
-            rain.Add(d); rainSpeed.Add(UnityEngine.Random.Range(1100f, 1700f));
-        }
-
-        tapHint = Txt(R("TapHint", page, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 55), new Vector2(900, 50)),
-                      "TAP ANYWHERE", 30, new Color(1, 1, 1, 0.7f), true);
-        tapHint.characterSpacing = 18;
+        var ver = Txt(R("Version", page, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-150, 26), new Vector2(260, 30)),
+                      "v" + Application.version, 18, new Color(1, 1, 1, 0.28f), false);
+        ver.alignment = TextAlignmentOptions.Right;
 
         // Whole screen is the button
         var hit = Img(page, whiteSprite, new Color(0, 0, 0, 0));
@@ -218,41 +186,18 @@ public partial class FrontEnd : MonoBehaviour
         btn.onClick.AddListener(() => { if (!busy) StartCoroutine(EnterSystem()); });
     }
 
-    Image OverlayOnArt(string name, Sprite s, float x0, float y0, float x1, float y1)
-    {
-        // Convert art pixel box (origin top-left) into the art rect's local space
-        const float W = 768f, H = 1376f;
-        Vector2 size = artRt.sizeDelta;
-        float sx = size.x / W, sy = size.y / H;
-        var pos = new Vector2(((x0 + x1) * 0.5f - W * 0.5f) * sx, (H * 0.5f - (y0 + y1) * 0.5f) * sy);
-        var rt = R(name, artRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2((x1 - x0) * sx, (y1 - y0) * sy));
-        var img = Img(rt, s, new Color(1, 1, 1, 0));
-        img.raycastTarget = false;
-        return img;
-    }
-
-    void SideShade(RectTransform page, bool left)
-    {
-        // A dark fade strip hugging each edge of the key art
-        float half = artRt.sizeDelta.x * 0.5f;
-        var rt = R(left ? "ShadeL" : "ShadeR", page, new Vector2(0.5f, 0), new Vector2(0.5f, 1),
-                   new Vector2((left ? -1 : 1) * (half - 70f), 0), new Vector2(260, 0));
-        var img = Img(rt, gradHSprite, new Color(0, 0, 0, 0.9f));
-        img.raycastTarget = false;
-        if (!left) rt.localScale = new Vector3(-1, 1, 1);
-    }
-
     IEnumerator EnterSystem()
     {
         busy = true;
-        // Surge the bracket, white flash, then cut to the menu
+        // The STRIKE flares and the alley rushes up, white flash, then cut to the menu
         float t = 0;
-        while (t < 0.35f) { t += Time.unscaledDeltaTime; if (enterGlow) enterGlow.color = new Color(1, 1, 1, 1); if (artRt) artRt.localScale = Vector3.one * (1.04f + t * 0.4f); yield return null; }
+        while (t < 0.45f) { t += Time.unscaledDeltaTime; if (titleGlass) titleGlass.Surge = Mathf.SmoothStep(0f, 1f, t / 0.45f); yield return null; }
         yield return Flash(0.55f, 0.25f);
         // Signed in already? Straight to the menu. Otherwise: login / create account.
         Page next = Page.Login;
         yield return ResolveEntryPage(p => next = p);
         yield return SwitchTo(next, 0.35f);
+        if (titleGlass) titleGlass.Surge = 0f;
         busy = false;
     }
 
@@ -1174,56 +1119,15 @@ public partial class FrontEnd : MonoBehaviour
         float t = Time.unscaledTime;
         if (current == Page.Title && pages.TryGetValue(Page.Title, out var title) && title.alpha > 0)
         {
-            // Slow push-in and drift
-            if (!busy && artRt != null)
-            {
-                float z = 1.0f + 0.035f * (0.5f - 0.5f * Mathf.Cos(t * 0.25f));
-                artRt.localScale = new Vector3(z, z, 1);
-                artRt.anchoredPosition = new Vector2(Mathf.Sin(t * 0.17f) * 6f, Mathf.Sin(t * 0.21f) * 5f);
-            }
-            // ENTER THE SYSTEM heartbeat (double pulse, like a neon tube catching)
-            if (!busy && enterGlow != null)
-            {
-                float beat = Mathf.Pow(Mathf.Max(0, Mathf.Sin(t * 3.2f)), 6f) + 0.6f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(t * 3.2f - 0.9f)), 10f);
-                enterGlow.color = new Color(1, 1, 1, Mathf.Clamp01(0.15f + beat));
-                enterGlow.rectTransform.localScale = Vector3.one * (1f + 0.035f * beat);
-            }
-            // Logo neon hum + random flicker
-            if (logoGlow != null)
-            {
-                float hum = 0.35f + 0.15f * Mathf.Sin(t * 1.3f);
-                if (UnityEngine.Random.value < 0.012f) hum = UnityEngine.Random.value < 0.5f ? 0f : 0.9f;
-                logoGlow.color = new Color(1, 1, 1, hum);
-            }
-            if (tapHint != null) tapHint.alpha = 0.35f + 0.35f * (0.5f + 0.5f * Mathf.Sin(t * 2.4f));
             // Lightning
             if (t > nextLightning && !busy)
             {
                 nextLightning = t + UnityEngine.Random.Range(7f, 15f);
-                StartCoroutine(Lightning());
-            }
-        }
-        // Rain runs on title and menu
-        if (current == Page.Title || current == Page.Menu)
-        {
-            float dt = Time.unscaledDeltaTime;
-            for (int i = 0; i < rain.Count; i++)
-            {
-                var p = rain[i].anchoredPosition;
-                p.y -= rainSpeed[i] * dt; p.x -= rainSpeed[i] * 0.2f * dt;
-                if (p.y < -80) { p.y = UnityEngine.Random.Range(1100f, 1300f); p.x = UnityEngine.Random.Range(-100f, 2600f); }
-                rain[i].anchoredPosition = p;
+                if (titleGlass != null) titleGlass.Lightning();
             }
         }
         if (current == Page.Menu && playGlow != null)
             playGlow.color = new Color(0.4f, 1f, 0.3f, 0.10f + 0.22f * (0.5f + 0.5f * Mathf.Sin(t * 2.2f)));
-    }
-
-    IEnumerator Lightning()
-    {
-        yield return Flash(0.22f, 0.08f);
-        yield return new WaitForSecondsRealtime(0.09f);
-        yield return Flash(0.12f, 0.12f);
     }
 
     IEnumerator Flash(float peak, float dur)

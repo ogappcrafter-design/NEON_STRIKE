@@ -2107,6 +2107,18 @@ public static partial class NeonStrikeSetup
             ai.defaultSampleSettings = settings;
             ai.SaveAndReimport();
         }
+        // The animated title's textures: true size (no power-of-two stretch), mipmaps for its soft glows, masks uncompressed
+        foreach (var f in new[] { "title_full.jpg", "title_side.jpg", "title_mask.png", "title_noise.png", "logo.png" })
+            if (AssetImporter.GetAtPath("Assets/NeonStrike/Resources/FrontEnd/" + f) is TextureImporter ti)
+            {
+                ti.npotScale = TextureImporterNPOTScale.None;
+                ti.mipmapEnabled = true;
+                ti.maxTextureSize = 4096;
+                ti.wrapMode = f == "title_noise.png" ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                ti.alphaIsTransparency = f == "logo.png";
+                ti.textureCompression = f == "title_side.jpg" ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
+                ti.SaveAndReimport();
+            }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
