@@ -5,7 +5,7 @@ PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 26
   companyName: FloatSkyward
-  productName: Neon Strike
+  productName: We Who Remain
   defaultScreenOrientation: 3
   allowedAutorotateToPortrait: 0
   allowedAutorotateToPortraitUpsideDown: 0
@@ -17,11 +17,11 @@ PlayerSettings:
   AndroidTargetSdkVersion: 36
   AndroidTargetArchitectures: 2
   applicationIdentifier:
-    Android: com.floatskyward.neonstrike
+    Android: com.floatskyward.wewhoremain
   scriptingBackend:
     Android: 1
   activeInputHandler: 0
   cloudProjectId: a46f95b7-c006-4284-adc7-b4a5a389b56d
-  projectName: Neon Strike
+  projectName: We Who Remain
   organizationId: kaylacaysiejonesmx24u6qy
   cloudEnabled: 0

@@ -33,8 +33,8 @@ public static class CIBuild
             PlayerSettings.Android.useCustomKeystore = false;   // debug signing is fine for sideloading
 
             string path = Arg("-customBuildPath");
-            if (string.IsNullOrEmpty(path)) path = "build/Android/NeonStrike.apk";
-            if (!path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)) path = Path.Combine(path, "NeonStrike.apk");
+            if (string.IsNullOrEmpty(path)) path = "build/Android/WeWhoRemain.apk";
+            if (!path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)) path = Path.Combine(path, "WeWhoRemain.apk");
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions

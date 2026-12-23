@@ -13,10 +13,12 @@ using UnityEngine;
 [RequireComponent(typeof(Animation))]
 public class CreatureAnimator : MonoBehaviour
 {
-    public enum Clip { Idle, Attack, Hit, Death, Spawn, Roar }
+    public enum Clip { Idle, Attack, Hit, Death, Spawn, Roar, Walk, Grab }   // Walk and Grab: heavy bosses only (GROAN)
 
-    [Tooltip("Order: Idle, Attack, Hit, Death, Spawn, Roar (legacy clips)")]
-    public AnimationClip[] clips = new AnimationClip[6];
+    [Tooltip("Order: Idle, Attack, Hit, Death, Spawn, Roar, Walk, Grab (legacy clips; empty slots are fine)")]
+    public AnimationClip[] clips = new AnimationClip[8];
+    [Tooltip("Seconds between flinches. Big bosses shrug most hits off")]
+    public float flinchGap = 0.6f;
     public float fade = 0.15f;
     [Tooltip("Attack clips longer than this play faster so the creature isn't stuck mid-attack between hits")]
     public float maxAttackSeconds = 0.85f;
@@ -57,7 +59,7 @@ public class CreatureAnimator : MonoBehaviour
             if (anim.GetClip(names[i]) == null) anim.AddClip(clips[i], names[i]);
             var st = anim[names[i]];
             if (st == null) continue;
-            bool loop = clips[i].wrapMode == WrapMode.Loop || i == (int)Clip.Idle;
+            bool loop = clips[i].wrapMode == WrapMode.Loop || i == (int)Clip.Idle || i == (int)Clip.Walk;
             st.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
             st.layer = 0;
         }
@@ -106,7 +108,8 @@ public class CreatureAnimator : MonoBehaviour
         if (c == Clip.Hit)
         {
             // Don't interrupt an attack, death or spawn with a flinch; throttle spam
-            if (current == (int)Clip.Death || current == (int)Clip.Attack || current == (int)Clip.Spawn || Time.time - lastHit < 0.6f) return;
+            if (current == (int)Clip.Death || current == (int)Clip.Attack || current == (int)Clip.Spawn || current == (int)Clip.Grab ||
+                current == (int)Clip.Walk || Time.time - lastHit < flinchGap) return;
             lastHit = Time.time;
         }
         if (current == (int)Clip.Death && c != Clip.Spawn) return;   // dead stays dead until respawn

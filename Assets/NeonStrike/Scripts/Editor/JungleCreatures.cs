@@ -21,10 +21,12 @@ public static class JungleCreatures
     class Def
     {
         public string attack, spawn, roar, tex, normal, emit;
+        public string walk, grab;          // heavy bosses only
         public float size;                 // longest side in metres
         public float height;               // > 0: size by height instead (upright creatures holding long weapons)
         public float emitStrength = 1.5f;
         public bool palette;               // flat-colour palette texture: point filter, no mipmaps, no compression
+        public float flinchGap;            // > 0: seconds between flinches
         public float attackSeconds;        // > 0: attack clips play at their own speed up to this long (default 0.85 s)
         public string[] hide = new string[0];
     }
@@ -45,6 +47,10 @@ public static class JungleCreatures
         // Mid-game boss (Dec 21): Kayla's RUBBLE, armored cyber-rat. The spin hits everyone around him
         { "Rubble",     new Def { attack = "Spin",   spawn = "Leap",  roar = "Guard",  tex = "T_Rubble",      emit = "T_Rubble_Emit",
                                   emitStrength = 1.6f, height = 3.4f, attackSeconds = 1.4f } },
+        // Late boss (Dec 23): Kayla's GROAN, a walking heap of scrap. Slams the ground and grabs people with his claw
+        { "Groan",      new Def { attack = "Slam",   spawn = "Wake",  roar = "Groan",  walk = "Walk", grab = "Grab", tex = "T_Groan",
+                                  normal = "T_Groan_Normal", emit = "T_Groan_Emit", emitStrength = 2.2f, height = 4.8f,
+                                  attackSeconds = 2f, flinchGap = 3f } },
     };
 
     [System.Serializable] class ClipInfo { public string name; public bool loop; }
@@ -88,10 +94,11 @@ public static class JungleCreatures
                 foreach (var t in modelAsset.GetComponentsInChildren<Transform>(true))
                     modelPaths.Add(AnimationUtility.CalculateTransformPath(t, modelAsset.transform));
 
-            string[] names = { "Idle", d.attack, "Hit", "Death", d.spawn, d.roar };
+            string[] names = { "Idle", d.attack, "Hit", "Death", d.spawn, d.roar, d.walk, d.grab };   // CreatureAnimator.Clip order
             var clips = new AnimationClip[names.Length];
             for (int i = 0; i < names.Length; i++)
             {
+                if (string.IsNullOrEmpty(names[i])) continue;
                 string path = $"{dir}/{creature}@{names[i]}.fbx";
                 if (!File.Exists(path)) continue;
                 if (AssetImporter.GetAtPath(path) is ModelImporter ci)
@@ -176,9 +183,10 @@ public static class JungleCreatures
             if (clips[0] != null) legacy.clip = clips[0];
             var ca2 = model.AddComponent<CreatureAnimator>();
             ca2.clips = clips;
+            if (d.flinchGap > 0f) ca2.flinchGap = d.flinchGap;
             if (d.attackSeconds > 0f) ca2.maxAttackSeconds = d.attackSeconds;
 
-            Debug.Log($"[NEON STRIKE] Jungle: {creature} placed in {camp.name} (clips {clips.Count(c => c != null)}/6)");
+            Debug.Log($"[NEON STRIKE] Jungle: {creature} placed in {camp.name} (clips {clips.Count(c => c != null)}/{names.Count(n => !string.IsNullOrEmpty(n))})");
             return true;
         }
         catch (System.Exception e)

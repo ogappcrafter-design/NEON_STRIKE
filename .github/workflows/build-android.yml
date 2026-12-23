@@ -1,13 +1,13 @@
 name: Build Android APK
 
-# Builds a phone-installable APK of NEON STRIKE on GitHub's servers.
+# Builds a phone-installable APK of WE WHO REMAIN on GitHub's servers.
 # No computer needed. Needs two repository secrets (Settings > Secrets and
 # variables > Actions):
 #   UNITY_EMAIL     the email you log into Unity with
 #   UNITY_PASSWORD  your Unity password
 # Then every push to the phone-build branch builds a fresh APK.
 # Download it from the same link every time (sign in to GitHub on the phone first):
-#   https://github.com/ogappcrafter-design/NEON_STRIKE/releases/download/phone-latest/NeonStrike.apk
+#   https://github.com/ogappcrafter-design/NEON_STRIKE/releases/download/phone-latest/WeWhoRemain.apk
 # Release files don't count toward the Actions artifact storage quota (which filled up on Dec 14 and
 # blocked the APK upload), so the run-page artifact is now only a short-lived backup.
 
@@ -86,7 +86,7 @@ jobs:
           args: >-
             -quit -batchmode -nographics
             -executeMethod CIBuild.BuildAndroid
-            -customBuildPath ${{ github.workspace }}/build/Android/NeonStrike.apk
+            -customBuildPath ${{ github.workspace }}/build/Android/WeWhoRemain.apk
 
       - name: Robot playtest (press LOCK IN vs bots, watch for errors)
         id: smoke
@@ -116,15 +116,15 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           APK=$(ls build/Android/*.apk | head -n 1)
-          cp "$APK" NeonStrike.apk
+          cp "$APK" WeWhoRemain.apk
           if ! gh release view phone-latest --repo "$REPO" >/dev/null 2>&1; then
             gh release create phone-latest --repo "$REPO" --target "$GITHUB_SHA" --prerelease \
-              --title "NEON STRIKE - latest phone build" --notes "Replaced on every push to phone-build."
+              --title "WE WHO REMAIN - latest phone build" --notes "Replaced on every push to phone-build."
           fi
-          gh release upload phone-latest NeonStrike.apk --repo "$REPO" --clobber
-          gh release edit phone-latest --repo "$REPO" \
+          gh release upload phone-latest WeWhoRemain.apk --repo "$REPO" --clobber
+          gh release edit phone-latest --repo "$REPO" --title "WE WHO REMAIN - latest phone build" \
             --notes "Built from ${GITHUB_SHA::7} ($(git log -1 --format=%s | cut -c1-120)) on $(date -u '+%b %d %H:%M UTC'). Uninstall the old one first."
-          echo "::notice title=APK::https://github.com/$REPO/releases/download/phone-latest/NeonStrike.apk"
+          echo "::notice title=APK::https://github.com/$REPO/releases/download/phone-latest/WeWhoRemain.apk"
 
       - name: UI screenshots (editor with software OpenGL; uploads PNGs to the ci-shots release)
         if: success()

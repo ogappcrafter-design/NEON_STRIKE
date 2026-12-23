@@ -757,6 +757,9 @@ public static partial class NeonStrikeSetup
         // Mid-game boss (Kayla, Dec 21): RUBBLE wakes by The Channel at 8:00. (11, -11) sits on the line between the
         // two bases, so both teams walk the same distance to him, 1.5 m off the river bank and 7 m from the supply drop.
         RubblePit(obj, new Vector3(11, 0, -11), mats.neutral);
+        // Late boss (Kayla, Dec 23): GROAN wakes beside mid lane at 12:00, on the same fair line on the other side.
+        // 8.5 m from the lane's centre and 11 m from the Cathedral Signal, whose own attack reaches 6 m.
+        GroanPit(obj, new Vector3(-6, 0, 6), mats.neutral);
 
         // Rock walls along every lane and around the map edge (needs the objectives above to keep clear of)
         ArenaWalls(world, mats.wall, top, mid, bot, channelPath, obj);
@@ -1751,6 +1754,32 @@ public static partial class NeonStrikeSetup
         ZoneRing("RUBBLE'S PIT", parent, OnGround(pos), 6f);
     }
 
+    /// <summary>GROAN's pit: Kayla's scrap robot, the biggest fight on the map. Empty until 12:00.</summary>
+    static void GroanPit(Transform parent, Vector3 pos, Material m)
+    {
+        var go = NetObjPrim("GROAN'S PIT", parent, PrimitiveType.Capsule, OnGround(pos) + Vector3.up, Vector3.one, m);
+        var cap = go.GetComponent<CapsuleCollider>();
+        if (cap != null) { cap.radius = 1.7f; cap.height = 4.8f; cap.center = new Vector3(0, 1.4f, 0); }
+        go.AddComponent<NetworkTransform>();
+        var camp = go.AddComponent<JungleCamp>();
+        camp.campName = "Groan's Pit"; camp.associatedTeam = NeonTeam.None; camp.monsterName = "GROAN";
+        camp.difficulty = CampDifficulty.Hard; camp.reward = CampReward.Both; camp.teamWideBuff = true;
+        camp.firstSpawnAt = 720f; camp.respawnTime = 360f; camp.announce = true; camp.buffId = "Groan";
+        camp.pitPlace = "beside mid lane"; camp.wakeLine = "Dodge the rings. Team gets ATK + DEF, the killer gets the Extraction Charge";
+        camp.hpOverride = 9000f; camp.damageOverride = 150f; camp.aoeRadius = 4f; camp.hitDelay = 1f;
+        camp.attackRange = 5f; camp.leashRadius = 5f; camp.attackInterval = 3f;
+        camp.walkSpeed = 2.6f; camp.slamAhead = 3f; camp.slamSlow = 0.4f;
+        camp.grabInterval = 9f; camp.overdriveBelow = 0.35f; camp.extractionCharge = true;
+        camp.buffDuration = 180f; camp.attackBuff = 0.30f; camp.defenseBuff = 0.5f;
+        camp.neonRewardMin = 360f; camp.neonRewardMax = 420f; camp.xpReward = 500f;
+        camp.corruptionPointsOnKill = 60f; camp.grantStrikeExposure = true;
+        if (JungleCreatures.Attach(go, "Groan"))
+        {
+            var mr = go.GetComponent<MeshRenderer>(); if (mr != null) mr.enabled = false;
+        }
+        ZoneRing("GROAN'S PIT", parent, OnGround(pos), 5.5f);
+    }
+
     static T Zone<T>(string name, Transform parent, Vector3 pos, float radius, Material m) where T : Component
     {
         var go = NetObjPrim(name, parent, PrimitiveType.Cylinder, OnGround(pos) + Vector3.up * 0.05f, new Vector3(radius * 2, 0.05f, radius * 2), m);
@@ -2087,8 +2116,8 @@ public static partial class NeonStrikeSetup
     static void ConfigurePlayerSettings()
     {
         PlayerSettings.companyName = "FloatSkyward";
-        PlayerSettings.productName = "Neon Strike";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.floatskyward.neonstrike");   // locked forever by Play after the first upload
+        PlayerSettings.productName = "We Who Remain";
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.floatskyward.wewhoremain");   // locked forever by Play after the first upload
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.allowedAutorotateToLandscapeLeft  = true;
         PlayerSettings.allowedAutorotateToLandscapeRight = true;

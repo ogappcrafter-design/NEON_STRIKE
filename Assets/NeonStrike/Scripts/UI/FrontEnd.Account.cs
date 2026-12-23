@@ -307,7 +307,7 @@ public partial class FrontEnd
             sel.enabled = false;
             avatarRims.Add(sel);
             NeonStyle.AddGloss(t);
-            var label = Txt(R("Label", t, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 16), new Vector2(0, 30)), id == "app" ? "NEON STRIKE" : NeonStore.Find(id) != null ? NeonStore.Find(id).title : "", 16, Color.white, true);
+            var label = Txt(R("Label", t, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 16), new Vector2(0, 30)), id == "app" ? "WE WHO REMAIN" : NeonStore.Find(id) != null ? NeonStore.Find(id).title : "", 16, Color.white, true);
             label.enableWordWrapping = false;
             MakeButton(t, () => PickAvatar(id));
         }

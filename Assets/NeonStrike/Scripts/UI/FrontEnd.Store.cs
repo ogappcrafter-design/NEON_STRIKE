@@ -179,10 +179,10 @@ public partial class FrontEnd
             "A FLOATSKYWARD GAME", 26, Cyan, true).characterSpacing = 10;
 
         LegalColumn(page, 0.04f, 0.6f, "OWNERSHIP", Pink,
-            "NEON STRIKE is an original work created and owned by Kayla Caysie Jones. That includes The Strip, the Corruption System, " +
+            "WE WHO REMAIN is an original work created and owned by Kayla Caysie Jones. That includes The Strip, the Corruption System, " +
             "and the game's original characters, names, stories, dialogue, artwork, models, maps, music, sound, interface, text and code, " +
             "except for the third-party material listed on this page.\n\n" +
-            "NEON STRIKE™, FLOATSKYWARD™, their logos, and the names and likenesses of the game's original characters are claimed as " +
+            "WE WHO REMAIN™, FLOATSKYWARD™, their logos, and the names and likenesses of the game's original characters are claimed as " +
             "trademarks of Kayla Caysie Jones.\n\n" +
             "No part of this game may be copied, extracted, redistributed, resold, modified, or used in another game, product, NFT or " +
             "AI training set without written permission from the owner. Buying a skin or icon gives you a personal licence to use it in " +

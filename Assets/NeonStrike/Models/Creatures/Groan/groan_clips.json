@@ -1,0 +1,88 @@
+{
+ "clips": [
+  {
+   "name": "Idle",
+   "frames": 96,
+   "fps": 30,
+   "loop": true,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Walk",
+   "frames": 44,
+   "fps": 30,
+   "loop": true,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Slam",
+   "frames": 56,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Hit",
+     "time": 0.536
+    }
+   ]
+  },
+  {
+   "name": "Grab",
+   "frames": 50,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Hit",
+     "time": 0.54
+    }
+   ]
+  },
+  {
+   "name": "Hit",
+   "frames": 14,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Groan",
+   "frames": 66,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Roar",
+     "time": 0.3
+    }
+   ]
+  },
+  {
+   "name": "Wake",
+   "frames": 96,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": []
+  },
+  {
+   "name": "Death",
+   "frames": 96,
+   "fps": 30,
+   "loop": false,
+   "rootMotion": false,
+   "events": [
+    {
+     "name": "Dead",
+     "time": 1.0
+    }
+   ]
+  }
+ ]
+}

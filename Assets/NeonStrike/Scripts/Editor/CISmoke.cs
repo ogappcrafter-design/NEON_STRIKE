@@ -180,7 +180,7 @@ public static class CISmoke
     }
     static readonly List<BotBrain> pausedBrains = new List<BotBrain>();
 
-    static JungleCamp rubble;
+    static JungleCamp rubble, groan; static BaseHero groanBait;
     static float doseAtk0, doseAp0, doseMax0, doseNeon0;
     static JungleCamp pounceCamp; static BaseHero pounceHero; static Vector3 pounceHome; static float pounceHpBefore;
 
@@ -284,6 +284,14 @@ public static class CISmoke
                     rubble.ServerWakeNow();
                 }
                 else Note("RUBBLE: no boss pit in the scene");
+                // GROAN (late boss): asleep until 12:00; wake him now, fight a bot, then check slams and the claw
+                groan = camps.FirstOrDefault(c => c.monsterName == "GROAN");
+                if (groan != null)
+                {
+                    Note($"GROAN ASLEEP: alive={groan.isAlive.Value} hp={groan.campHP.Value}/{groan.campMaxHP.Value} at {groan.transform.position} (expect alive=False)");
+                    groan.ServerWakeNow();
+                }
+                else Note("GROAN: no boss pit in the scene");
                 if (h != null && boss != null)
                 {
                     jungleNeonBefore = po.GetComponent<NeonCurrency>().neon.Value;
@@ -336,6 +344,20 @@ public static class CISmoke
                     Note($"RUBBLE KILL: alive={rubble.isAlive.Value} rubbleAtk={h.buffManager != null && h.buffManager.HasBuff("Rubble_ATK")} " +
                          $"rubbleDef={h.buffManager != null && h.buffManager.HasBuff("Rubble_DEF_Armor")} (expect False True True)");
                 }
+                if (groan != null)
+                {
+                    var gca = groan.GetComponentInChildren<CreatureAnimator>(true);
+                    Note($"GROAN AWAKE: alive={groan.isAlive.Value} hp={groan.campHP.Value}/{groan.campMaxHP.Value} (expect 9000) " +
+                         $"clips={(gca != null ? gca.clips.Count(x => x != null) : -1)}/8 clip={(gca != null ? gca.CurrentClip : "-")}");
+                    groanBait = BaseHero.All.LastOrDefault(x => x != null && x != h && x != pounceHero && !x.IsDead);
+                    if (groanBait != null)
+                    {
+                        Vector3 near = groan.transform.position + new Vector3(-4.6f, 0f, 1.5f);
+                        if (NavMesh.SamplePosition(near, out var gh, 4f, NavMesh.AllAreas)) near = gh.position;
+                        groanBait.TeleportTo(near);
+                        groan.ServerTakeDamage(1f, groanBait);
+                    }
+                }
                 if (pounceCamp != null && pounceHero != null)
                 {
                     float moved = Vector3.Distance(new Vector3(pounceHome.x, 0, pounceHome.z), new Vector3(pounceCamp.transform.position.x, 0, pounceCamp.transform.position.z));
@@ -367,6 +389,15 @@ public static class CISmoke
                 var po = NetworkManager.Singleton.LocalClient?.PlayerObject;
                 var h = po != null ? po.GetComponent<BaseHero>() : null;
                 var home = h != null && TeamManager.Instance != null ? TeamManager.Instance.GetSpawnPoint(h.Team) : null;
+                if (groan != null && h != null)
+                {
+                    Note($"GROAN FIGHT: slams={groan.Slams} (hit {groan.SlamHits}) grabs={groan.Grabs} (caught {groan.GrabHits}) hp={groan.campHP.Value:0} at {groan.transform.position} (expect slams + grabs > 0)");
+                    groan.ServerTakeDamage(groan.campMaxHP.Value * 0.8f, h);
+                    groan.ServerTakeDamage(99999f, h);
+                    var gb = h.buffManager;
+                    Note($"GROAN KILL: alive={groan.isAlive.Value} atk={gb != null && gb.HasBuff("Groan_ATK")} def={gb != null && gb.HasBuff("Groan_DEF_Armor")} " +
+                         $"extraction={gb != null && gb.HasBuff("ExtractionCharge_Speed")} (expect False True True True)");
+                }
                 if (h != null && home != null)
                     Note($"RECALL END: recalling={h.recalling.Value} distanceFromFountain={Vector3.Distance(h.transform.position, home.position):0.0}m");
                 if (h != null)

@@ -8,6 +8,8 @@
 //   • XP
 //   • a temporary buff — ATK (+15% damage), DEF (+25 armor & resist), or BOTH.
 //     Boss camps give BOTH to the killer's whole team and last longer.
+// Bosses: RUBBLE (8:00) leaps and spins. GROAN (12:00) is a heavy boss: he walks, warns you with a ring on the
+// floor before every slam, drags runaways in with his claw, and speeds up when he's badly hurt.
 // Monsters fight back. Hit one from range and it pounces at you (a leap with its attack animation, never a
 // slide), but only inside its den: walk out of the leash and it hops home, roars, and heals up.
 
@@ -60,6 +62,23 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     [Tooltip("Seconds from the attack starting to the hit landing")] public float hitDelay = 0.35f;
     [Tooltip("Map-wide banners: 30 s before it wakes, when it wakes, and when a team kills it")] public bool announce;
     [Tooltip("Buff id prefix, so a boss buff stacks with the camp buffs instead of replacing them")] public string buffId = "Jungle";
+
+    [Tooltip("Where the pit is, for the banners: \"He wakes <this> in 30 seconds\"")] public string pitPlace = "by The Channel";
+    [Tooltip("Banner line when it wakes")] public string wakeLine = "Kill him together: the whole team gets ATK + DEF";
+
+    [Header("Heavy boss (GROAN, Kayla's scrap robot, Dec 23)")]
+    [Tooltip("> 0: walks at this speed instead of leaping, and turns slowly")] public float walkSpeed = 0f;
+    [Tooltip("Metres in front of him that the slam lands")] public float slamAhead = 0f;
+    [Tooltip("0.4 = everyone hit by the slam is slowed 40%")] public float slamSlow = 0f;
+    [Tooltip("> 0: seconds between claw grabs")] public float grabInterval = 0f;
+    public float grabMinRange = 4.5f, grabMaxRange = 11f;
+    [Tooltip("Seconds between the warning ring and the claw shutting")] public float grabDelay = 0.9f;
+    [Tooltip("Stand this close to the warning ring's middle and you're caught")] public float grabRadius = 1.9f;
+    public float grabDamage = 90f, grabStun = 0.8f;
+    [Tooltip("> 0: below this share of his health he moves and hits faster and his furnace burns red")] public float overdriveBelow = 0f;
+    [Tooltip("The killer also gets the Extraction Charge (+20% move speed for 60 s)")] public bool extractionCharge;
+    bool Heavy => walkSpeed > 0f;
+    bool Overdrive => overdriveBelow > 0f && isAlive.Value && campHP.Value < campMaxHP.Value * overdriveBelow;
 
     // ── Networked State ──────────────────────────────────────────────────────
     public NetworkVariable<bool> isAlive = new NetworkVariable<bool>(
@@ -121,6 +140,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         if (isAlive.Value) return;
         ResetToHome();
         campHP.Value  = campMaxHP.Value;
+        if (Heavy) { busyUntil = Time.time + 3.3f; nextGrab = Time.time + 6f; attackTimer = 0f; wasOverdrive = false; }   // time to stand up
         isAlive.Value = true;
         if (announce) BossBannerClientRpc(1, -1);
     }
@@ -136,9 +156,234 @@ public class JungleCamp : NetworkBehaviour, ITargetable
 
     void Update()
     {
+        if (Heavy) HeavyVisuals();
         if (!IsServer || !isAlive.Value) return;
         if (leapT >= 0f) { StepLeap(); return; }
+        if (Heavy) { HeavyFight(); return; }
         Fight();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  HEAVY BOSS (GROAN)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    float busyUntil, nextGrab, nextTurn;   // server
+    bool wasOverdrive;
+    /// <summary>What he has done so far (CI playtest).</summary>
+    public int Slams { get; private set; } public int SlamHits { get; private set; }
+    public int Grabs { get; private set; } public int GrabHits { get; private set; }
+
+    /// <summary>Server: walk after them, slam when close, claw whoever keeps their distance.</summary>
+    void HeavyFight()
+    {
+        if (Time.time < busyUntil) return;                       // mid-slam, mid-grab, roaring or still standing up
+
+        bool over = Overdrive;
+        if (over && !wasOverdrive)
+        {
+            wasOverdrive = true;
+            OverdriveClientRpc();
+            busyUntil = Time.time + 1.8f;
+            return;
+        }
+        if (!over && campHP.Value >= campMaxHP.Value * 0.99f) wasOverdrive = false;
+        float haste = over ? 1.35f : 1f;
+
+        if (aggro != null && (aggro.IsDead || !aggro.IsSpawned || Flat(aggro.transform.position - home) > leashRadius + attackRange)) aggro = null;
+        if (aggro == null) aggro = NearestHero(attackRange);
+        if (aggro == null)
+        {
+            if (Flat(transform.position - home) > 0.4f) { StepWalk(home, walkSpeed); return; }
+            if (Time.time - lastEngaged > 4f && campHP.Value < campMaxHP.Value)
+                campHP.Value = Mathf.Min(campMaxHP.Value, campHP.Value + campMaxHP.Value * 0.12f * Time.deltaTime);
+            return;
+        }
+
+        lastEngaged = Time.time;
+        attackTimer += Time.deltaTime * haste;
+
+        // The claw goes for whoever is hanging back the furthest
+        if (grabInterval > 0f && Time.time >= nextGrab)
+        {
+            BaseHero far = null; float farD = grabMinRange;
+            foreach (var h in BaseHero.All)
+            {
+                if (h == null || h.IsDead || !h.IsSpawned) continue;
+                float d = Flat(h.transform.position - transform.position);
+                if (d >= farD && d <= grabMaxRange && Flat(h.transform.position - home) <= leashRadius + attackRange) { far = h; farD = d; }
+            }
+            if (far != null)
+            {
+                nextGrab = Time.time + grabInterval / haste;
+                busyUntil = Time.time + 1.6f;
+                attackTimer = Mathf.Min(attackTimer, attackInterval - 0.8f);   // time to walk out before the next slam
+                Vector3 spot = far.transform.position;
+                Grabs++;
+                GrabClientRpc(spot);
+                StartCoroutine(LandGrab(spot));
+                return;
+            }
+        }
+
+        float gap = Flat(aggro.transform.position - transform.position);
+        if (gap > attackRange * 0.85f) StepWalk(aggro.transform.position, walkSpeed * haste);
+        else if (Time.time >= nextTurn) { nextTurn = Time.time + 0.3f; TurnClientRpc(aggro.transform.position); }
+        if (gap > attackRange || attackTimer < attackInterval) return;
+
+        attackTimer = 0f;
+        busyUntil = Time.time + 1.75f;
+        Vector3 dir = aggro.transform.position - transform.position; dir.y = 0f;
+        dir = dir.sqrMagnitude > 0.01f ? dir.normalized : transform.forward;
+        Vector3 at = transform.position + dir * Mathf.Min(slamAhead, Mathf.Max(1f, gap));
+        Slams++;
+        SlamClientRpc(at);
+        StartCoroutine(LandSlam(at));
+    }
+
+    /// <summary>Server: one frame of walking, never past the end of his leash or off the walkable floor.</summary>
+    void StepWalk(Vector3 to, float speed)
+    {
+        Vector3 off = to - home; off.y = 0f;
+        if (off.magnitude > leashRadius) to = home + off.normalized * leashRadius;
+        Vector3 d = to - transform.position; d.y = 0f;
+        float left = d.magnitude;
+        if (left < 0.05f) return;
+        Vector3 next = transform.position + d / left * Mathf.Min(left, speed * Time.deltaTime);
+        if (!UnityEngine.AI.NavMesh.SamplePosition(new Vector3(next.x, home.y, next.z), out var floor, 2.5f, UnityEngine.AI.NavMesh.AllAreas)
+            || Flat(floor.position - next) > 0.6f) return;        // a wall or the edge of the walkable floor
+        next.y = Mathf.MoveTowards(transform.position.y, StandY(next), 4f * Time.deltaTime);
+        transform.position = next;
+        if (Time.time >= nextTurn) { nextTurn = Time.time + 0.25f; TurnClientRpc(to); }
+    }
+
+    IEnumerator LandSlam(Vector3 at)
+    {
+        yield return new WaitForSeconds(hitDelay);
+        if (!isAlive.Value) yield break;
+        float dmg = damageOverride > 0f ? damageOverride : 60f;
+        foreach (var h in BaseHero.All.ToArray())
+        {
+            if (h == null || h.IsDead || !h.IsSpawned || Flat(h.transform.position - at) > aoeRadius) continue;
+            SlamHits++;
+            h.ApplyDamage(dmg);
+            if (slamSlow > 0f && !h.IsDead)
+                h.GetComponent<StatusEffectSystem>()?.ApplyEffect(StatusEffectType.Slow, 1.5f, slamSlow, ulong.MaxValue);
+        }
+    }
+
+    IEnumerator LandGrab(Vector3 spot)
+    {
+        yield return new WaitForSeconds(grabDelay);
+        if (!isAlive.Value) yield break;
+        BaseHero caught = null; float best = grabRadius;
+        foreach (var h in BaseHero.All)
+        {
+            if (h == null || h.IsDead || !h.IsSpawned) continue;
+            float d = Flat(h.transform.position - spot);
+            if (d <= best) { caught = h; best = d; }
+        }
+        if (caught == null) yield break;                          // they moved: the claw shuts on nothing
+        GrabHits++;
+        caught.ApplyDamage(grabDamage);
+        if (caught.IsDead) yield break;
+        caught.GetComponent<StatusEffectSystem>()?.ApplyEffect(StatusEffectType.Stun, grabStun, 0f, ulong.MaxValue);
+        Vector3 dir = caught.transform.position - transform.position; dir.y = 0f; dir.Normalize();
+        for (float t = 0f; t < 0.3f && caught != null && !caught.IsDead && caught.IsSpawned; t += Time.deltaTime)
+        {
+            Vector3 pull = transform.position + dir * 3.2f - caught.transform.position; pull.y = 0f;
+            if (pull.magnitude < 0.3f) break;
+            caught.Displace(pull * Mathf.Clamp01(Time.deltaTime / Mathf.Max(0.02f, 0.3f - t)));
+            yield return null;
+        }
+        if (caught != null && !caught.IsDead) aggro = caught;
+    }
+
+    // Every client: smooth turning, the walk cycle, footfalls and the furnace
+    Quaternion face; bool faceSet;
+    Vector3 seenAt; float seenSpeed, nextStomp;
+    Renderer[] glow; MaterialPropertyBlock glowBlock; Color glowBase; float heat;
+    static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+
+    Transform TurnRoot => anim.transform.parent != null && anim.transform.parent != transform ? anim.transform.parent : anim.transform;
+
+    void FaceTowards(Vector3 p)
+    {
+        Vector3 look = p - transform.position; look.y = 0f;
+        if (look.sqrMagnitude > 0.01f) { face = Quaternion.LookRotation(look.normalized); faceSet = true; }
+    }
+
+    void HeavyVisuals()
+    {
+        if (anim == null || !IsSpawned) return;
+        float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+        seenSpeed = Mathf.Lerp(seenSpeed, Flat(transform.position - seenAt) / dt, 1f - Mathf.Exp(-8f * dt));
+        seenAt = transform.position;
+        if (!isAlive.Value) return;
+        if (faceSet) TurnRoot.rotation = Quaternion.RotateTowards(TurnRoot.rotation, face, 200f * dt);
+
+        if (seenSpeed > 0.6f && anim.IsPlaying(CreatureAnimator.Clip.Idle)) anim.Play(CreatureAnimator.Clip.Walk, 0.25f);
+        else if (seenSpeed < 0.25f && anim.IsPlaying(CreatureAnimator.Clip.Walk)) anim.Play(CreatureAnimator.Clip.Idle, 0.25f);
+        if (anim.IsPlaying(CreatureAnimator.Clip.Walk) && Time.time >= nextStomp)
+        {
+            nextStomp = Time.time + 0.73f;                        // two steps per 44-frame loop
+            NeonFX.Play("SmokePuff", transform.position + Vector3.down * 0.8f, 2f, new Color(0.6f, 0.55f, 0.5f, 0.6f));
+            Sfx.At("gen_explosion", transform.position, 0.22f, 0.55f);
+        }
+
+        // The furnace: cold white-blue, burning red once he's in overdrive
+        heat = Mathf.MoveTowards(heat, Overdrive ? 1f : 0f, dt * 0.8f);
+        if (glow == null)
+        {
+            glow = anim.GetComponentsInChildren<Renderer>(true);
+            glowBlock = new MaterialPropertyBlock();
+            glowBase = glow.Length > 0 && glow[0].sharedMaterial != null && glow[0].sharedMaterial.HasProperty(EmissionId)
+                     ? glow[0].sharedMaterial.GetColor(EmissionId) : Color.white;
+        }
+        float beat = 0.85f + 0.15f * Mathf.Sin(Time.time * Mathf.Lerp(2f, 11f, heat));
+        glowBlock.SetColor(EmissionId, Color.Lerp(glowBase, new Color(6f, 0.9f, 0.15f), heat) * beat);
+        foreach (var r in glow) if (r != null) r.SetPropertyBlock(glowBlock);
+    }
+
+    [ClientRpc]
+    private void SlamClientRpc(Vector3 at)
+    {
+        if (anim == null) return;
+        FaceTowards(at);
+        anim.Play(CreatureAnimator.Clip.Attack, 0.12f);
+        Vector3 floor = at + Vector3.down * 0.9f;
+        NeonFX.Play("SummonCircle", floor, aoeRadius * 2f, new Color(1f, 0.28f, 0.1f), hitDelay, ground: true, spin: 60f);   // stand in this and get flattened
+        NeonFX.Play("PurpleWave", floor, aoeRadius * 2.3f, new Color(1f, 0.6f, 0.2f), 0.8f, ground: true, delay: hitDelay - 0.05f);
+        NeonFX.Play("SmokeCloud", floor + Vector3.up * 0.4f, aoeRadius * 1.3f, new Color(0.65f, 0.58f, 0.5f, 0.85f), delay: hitDelay);
+        NeonFX.Play("SparkCloud", floor + Vector3.up * 0.6f, aoeRadius, new Color(1f, 0.7f, 0.3f), delay: hitDelay);
+        StartCoroutine(SoundLater("gen_explosion", at, 0.9f, 0.55f, hitDelay));
+    }
+
+    [ClientRpc]
+    private void GrabClientRpc(Vector3 spot)
+    {
+        if (anim == null) return;
+        FaceTowards(spot);
+        anim.Play(CreatureAnimator.Clip.Grab, 0.12f);
+        Vector3 floor = spot + Vector3.down * 0.9f;
+        NeonFX.Play("SummonCircle", floor, grabRadius * 2f, new Color(1f, 0.8f, 0.1f), grabDelay, ground: true, spin: -200f);
+        NeonFX.Play("Scratch", spot, 2.4f, new Color(1f, 0.75f, 0.35f), delay: grabDelay - 0.05f);
+        NeonFX.Play("SparkCloud", spot, 2f, new Color(1f, 0.7f, 0.3f), delay: grabDelay);
+        StartCoroutine(SoundLater("gen_shockwave", spot, 0.7f, 0.7f, grabDelay));
+    }
+
+    [ClientRpc]
+    private void OverdriveClientRpc()
+    {
+        if (anim != null) anim.Play(CreatureAnimator.Clip.Roar, 0.15f);
+        NeonFX.Play("NovaBurst", transform.position + Vector3.up, 7f, new Color(1f, 0.35f, 0.1f));
+        Sfx.At("gen_shockwave", transform.position, 1f, 0.4f);
+        Sfx.At("gen_explosion", transform.position, 0.6f, 0.4f);
+    }
+
+    IEnumerator SoundLater(string clip, Vector3 at, float volume, float pitch, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        if (isAlive.Value) Sfx.At(clip, at, volume, pitch);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -346,6 +591,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
             CampRewardClientRpc((int)killer.Team, killer.OwnerClientId, killer.isBot, teamWideBuff, atk, def, buffDuration, neon, monsterName);
         }
 
+        if (extractionCharge && killer != null) CathedralObjectiveBuffs.GrantExtractionCharge(killer);
         if (announce) BossBannerClientRpc(2, killer != null ? (int)killer.Team : -1);
         try { Slain?.Invoke(this, killer); } catch (System.Exception e) { Debug.LogException(e); }
         StartCoroutine(RespawnCamp());
@@ -389,7 +635,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
         else if (animate)
         {
             anim.Play(CreatureAnimator.Clip.Death, 0.1f);
-            StartCoroutine(HideAfter(3.5f));
+            StartCoroutine(HideAfter(Heavy ? 6f : 3.5f));
         }
         else anim.gameObject.SetActive(false);
     }
@@ -436,6 +682,7 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     private void TurnClientRpc(Vector3 towards)
     {
         if (anim == null) return;
+        if (Heavy) { FaceTowards(towards); return; }
         var turn = anim.transform.parent != null && anim.transform.parent != transform ? anim.transform.parent : anim.transform;
         Vector3 look = towards - turn.position; look.y = 0f;
         if (look.sqrMagnitude > 0.01f) turn.rotation = Quaternion.LookRotation(look.normalized);
@@ -456,12 +703,12 @@ public class JungleCamp : NetworkBehaviour, ITargetable
     {
         if (kind == 0)
         {
-            StrikeSurgeFX.Banner($"{monsterName} STIRS", "He wakes by The Channel in 30 seconds", 4f, BossAmber);
+            StrikeSurgeFX.Banner($"{monsterName} STIRS", $"He wakes {pitPlace} in 30 seconds", 4f, BossAmber);
             Sfx.UI("gen_shockwave", 0.6f, 0.6f);
         }
         else if (kind == 1)
         {
-            StrikeSurgeFX.Banner($"{monsterName} HAS WOKEN", "Kill him together: the whole team gets ATK + DEF", 4.5f, BossAmber);
+            StrikeSurgeFX.Banner($"{monsterName} HAS WOKEN", wakeLine, 4.5f, BossAmber);
             Sfx.UI("gen_explosion", 0.8f, 0.6f);
             Sfx.UI("gen_shockwave", 0.9f, 0.5f);
         }
