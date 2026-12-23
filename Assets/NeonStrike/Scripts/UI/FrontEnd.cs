@@ -365,7 +365,7 @@ public partial class FrontEnd : MonoBehaviour
             $"• {HeroCount()} operatives ready, more on the way\n" +
             $"• {MatchFormat()} vs bots on The Strip\n" +
             "• Play a friend anywhere with a code\n" +
-            "• Corruption stages + Black Market\n\n" +
+            "• NEW: the STORE, with four skins\n\n" +
             "<color=#FF2D78><b>NEXT</b></color>\n" +
             "• New operatives as they're finished\n• Ability VFX\n• Ranked", 26, new Color(1, 1, 1, 0.8f), false);
         body.alignment = TextAlignmentOptions.TopLeft;

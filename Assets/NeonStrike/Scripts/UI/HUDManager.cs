@@ -317,7 +317,11 @@ public class HUDManager : MonoBehaviour
         if (portraitImg != null && portraitFor != localHero.heroDisplayName)
         {
             portraitFor = localHero.heroDisplayName;
-            var sp = MinimapUI.HeroPortrait(portraitFor);
+            // Wearing a store skin? Show that. (localHero is the skin's prefab, so its name says so.)
+            var skin = NeonStore.Find(NeonStore.EquippedSkin(portraitFor));
+            var skinTex = skin != null && localHero.name.Contains("_skin_" + skin.id) ? Resources.Load<Texture2D>(skin.ArtPath) : null;
+            var sp = skinTex != null ? Sprite.Create(skinTex, new Rect(0, 0, skinTex.width, skinTex.height), new Vector2(0.5f, 0.5f), 100f)
+                                     : MinimapUI.HeroPortrait(portraitFor);
             portraitImg.sprite = sp; portraitImg.enabled = sp != null;
         }
         if (levelText != null && localHero.level.Value != shownLevel)

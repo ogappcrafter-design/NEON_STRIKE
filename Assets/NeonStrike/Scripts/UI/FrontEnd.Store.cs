@@ -70,6 +70,8 @@ public partial class FrontEnd
             Img(artRt, art != null ? art : whiteSprite, art != null ? Color.white : new Color(c.r * 0.2f, c.g * 0.2f, c.b * 0.25f, 1)).raycastTarget = false;
             var lip = R("Lip", artRt, new Vector2(0, 0), new Vector2(1, 0.35f), Vector2.zero, Vector2.zero);
             Img(lip, gradSprite, new Color(0.02f, 0.02f, 0.06f, 1f)).raycastTarget = false;
+            var cap = Img(R("Cap", artRt, new Vector2(0, 0.84f), new Vector2(1, 1), Vector2.zero, Vector2.zero), gradSprite, new Color(0.02f, 0.02f, 0.06f, 0.95f));
+            cap.raycastTarget = false; cap.rectTransform.localRotation = Quaternion.Euler(0, 0, 180);     // dark behind the tier label
         }
         else
         {

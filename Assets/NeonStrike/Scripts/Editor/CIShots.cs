@@ -35,6 +35,7 @@ public static class CIShots
     static float playStart = -1f, stepAt;
     static int step;
     static bool legalShot;
+    static readonly List<UnityEngine.UI.RectMask2D> unmasked = new List<UnityEngine.UI.RectMask2D>();
     static string pending;                    // shot being prepared (canvases switched, camera on the texture)
     static float pendingAt;
     static RenderTexture rt;
@@ -105,7 +106,7 @@ public static class CIShots
                     SetField(fe, "browseOnly", false);
                     SetEnum(fe, "mode", "Bots");
                     GoPage(fe, "Heroes"); Next(t, 3f); break;
-                case 6: Prepare("04_heroes", t); Next(t, 2f); break;
+                case 6: GridNote(); Prepare("04_heroes", t); Next(t, 2f); break;
                 case 7:
                     if (fe != null) Invoke(fe, "LockIn");
                     Next(t, 12f); break;
@@ -205,6 +206,21 @@ public static class CIShots
         catch (Exception ex) { Note("BAR NOTE FAILED: " + ex.Message); }
     }
 
+    /// <summary>Hero select, as the player has it (before the picture switches canvases): are the cards there and drawn?</summary>
+    static void GridNote()
+    {
+        var g = UnityEngine.Object.FindObjectOfType<HeroGridLayout>(true);
+        if (g == null) { Note("HERO GRID: missing"); return; }
+        int cards = 0, drawn = 0;
+        foreach (Transform c in g.transform)
+        {
+            cards++;
+            var art = c.Find("Art"); var cr = art != null ? art.GetComponent<CanvasRenderer>() : null;
+            if (cr != null && !cr.cull && c.gameObject.activeInHierarchy && ((RectTransform)c).rect.width > 50f) drawn++;
+        }
+        Note($"HERO GRID: {cards} cards, {drawn} drawn on screen (expect all)");
+    }
+
     /// <summary>Every store skin side by side, mid-step with the arms down, to see that the rig bends cleanly.</summary>
     static void SkinShot()
     {
@@ -278,7 +294,7 @@ public static class CIShots
         // Scroll views clip with RectMask2D: re-register them so they clip in the switched canvases (the hero grid
         // came out empty without this)
         foreach (var m in UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.RectMask2D>())
-            if (m.enabled) { m.enabled = false; m.enabled = true; }
+            if (m.enabled) { m.enabled = false; unmasked.Add(m); }   // off for the picture: they kept culling in the old canvas space
         pending = name; pendingAt = t + delay;
     }
 
@@ -303,6 +319,8 @@ public static class CIShots
         {
             foreach (var cv in switched) if (cv != null) { cv.renderMode = RenderMode.ScreenSpaceOverlay; cv.worldCamera = null; }
             foreach (var c in targeted) if (c != null) c.targetTexture = null;
+            foreach (var m in unmasked) if (m != null) m.enabled = true;
+            unmasked.Clear();
             switched.Clear(); targeted.Clear();
         }
     }
