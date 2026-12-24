@@ -277,7 +277,7 @@ public static class CISmoke
                 var h = po != null ? po.GetComponent<BaseHero>() : null;
                 var boss = camps.FirstOrDefault(c => c.teamWideBuff && !c.announce && c.isAlive.Value) ?? camps.FirstOrDefault(c => c.isAlive.Value);
                 // RUBBLE (mid-game boss): asleep until 8:00; wake him now so the next phase can check him and kill him
-                rubble = camps.FirstOrDefault(c => c.announce);
+                rubble = camps.FirstOrDefault(c => c.monsterName == "RUBBLE");
                 if (rubble != null)
                 {
                     Note($"RUBBLE ASLEEP: alive={rubble.isAlive.Value} hp={rubble.campHP.Value}/{rubble.campMaxHP.Value} (expect alive=False before 8:00)");

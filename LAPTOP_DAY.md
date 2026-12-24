@@ -37,7 +37,7 @@ file (`.aab`) itself, with the Android tools Unity Hub installs for you.
 
 9. Top menu **NEON STRIKE ▸ Build Everything**. Wait for the progress bar (a few minutes).
    It generates the heroes, the map, the HUD, the menus, and sets the Google Play settings:
-   package **com.floatskyward.neonstrike**, target **Android 16 (API level 36)**, IL2CPP, ARM64, landscape.
+   package **com.floatskyward.wewhoremain**, target **Android 16 (API level 36)**, IL2CPP, ARM64, landscape.
 10. If Unity pops up **"Android SDK is outdated / Update Android SDK"**, click **Update**. Play needs API 36.
 11. Press **▶ Play** (top center) to test in the editor. Drag the joystick with the mouse.
 
@@ -47,7 +47,7 @@ Google Play only accepts builds signed with **your** key. The cloud test builds 
 
 12. **Edit ▸ Project Settings ▸ Player** ▸ Android tab (the robot icon) ▸ **Publishing Settings** ▸
     **Keystore Manager** ▸ **Keystore... ▸ Create New ▸ Anywhere**.
-13. Save it **outside the project folder**, for example `Documents\keys\neonstrike-upload.keystore`.
+13. Save it **outside the project folder**, for example `Documents\keys\wewhoremain-upload.keystore`.
     *The repo is public now: a key inside the project folder is one slip away from the internet.*
 14. Pick a keystore password. Then **Add Key**: alias `upload`, its own password, your name.
     Click **Add Key**. When Unity asks to use it as the project keystore, click **Yes**.
@@ -58,8 +58,8 @@ Google Play only accepts builds signed with **your** key. The cloud test builds 
 ## Phase 6: Build the Play Store file
 
 17. **File ▸ Build Settings ▸ Android**. If it isn't the active platform, click **Switch Platform**.
-18. Tick **Build App Bundle (Google Play)**. Click **Build**. Save it as `NeonStrike.aab` (anywhere).
-19. You get two files: `NeonStrike.aab` (the game) and `NeonStrike-…-symbols.zip` (crash reports
+18. Tick **Build App Bundle (Google Play)**. Click **Build**. Save it as `WeWhoRemain.aab` (anywhere).
+19. You get two files: `WeWhoRemain.aab` (the game) and `WeWhoRemain-…-symbols.zip` (crash reports
     you can actually read; the Play Console asks for it).
 20. **Every upload after the first:** Project Settings ▸ Player ▸ Other Settings ▸ **Bundle Version Code**,
     raise it by 1. Play rejects a number it has seen before.
@@ -69,9 +69,9 @@ Google Play only accepts builds signed with **your** key. The cloud test builds 
 
 ## Phase 7: Google Play internal testing
 
-21. play.google.com/console ▸ **Create app** ▸ name **Neon Strike**, **Game**, **Free**. Accept the declarations.
+21. play.google.com/console ▸ **Create app** ▸ name **We Who Remain**, **Game**, **Free**. Accept the declarations.
 22. **Testing ▸ Internal testing ▸ Create new release.** When it asks about app signing, let Google manage it
-    (the default). Upload `NeonStrike.aab`, add a release note, then **Next ▸ Save and publish**.
+    (the default). Upload `WeWhoRemain.aab`, add a release note, then **Next ▸ Save and publish**.
 23. **Testers** tab: make an email list with your own Gmail (plus anyone you trust). Copy the
     **opt-in link**, open it on your phone, then install from the Play Store page it opens.
 24. Upload the symbols: **App bundle explorer** ▸ your version ▸ **Downloads** ▸ **Native debug symbols** ▸ upload the `symbols.zip`.

@@ -53,7 +53,7 @@ Or just tell Claude "secrets are in" and Claude will kick off a fresh build.
    scratch. Later builds are faster because the project cache is saved.
 2. When the run has a green check, scroll to the bottom of the run page to
    **Artifacts** and tap **NeonStrike-APK**. It downloads as a `.zip`.
-3. Open the zip in your Files app and tap `NeonStrike.apk`.
+3. Open the zip in your Files app and tap `WeWhoRemain.apk`.
 4. Android will ask to allow installs from this source. Allow it, then
    **Install**.
 5. Open **Neon Strike** > pick a hero > **SOLO VS BOTS**.
