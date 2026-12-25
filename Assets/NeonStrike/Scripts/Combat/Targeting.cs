@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Combat/Targeting.cs
-// Neon Strike — one targeting language for everything that can be hit.
+// We Who Remain — one targeting language for everything that can be hit.
 //
 // Heroes, minions, Structural Nodes, the Nexus, jungle camps and the Cathedral
 // Signal all implement ITargetable, so basic attacks, tower shots, minion AI and

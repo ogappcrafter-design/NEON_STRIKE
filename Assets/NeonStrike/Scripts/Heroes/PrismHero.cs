@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Angels/PrismHero.cs
-// Neon Strike — PRISM ("She Refracts The Darkness")
+// We Who Remain — PRISM ("She Refracts The Darkness")
 // Lane: ANGELS
 // Role: Mage / Support
 // Age: Late 20s

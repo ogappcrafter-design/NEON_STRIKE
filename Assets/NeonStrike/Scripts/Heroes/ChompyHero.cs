@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/CutieMenaces/ChompyHero.cs
-// Neon Strike — CHOMPY | Bruiser / Disruptor
+// We Who Remain — CHOMPY | Bruiser / Disruptor
 // Faction: THE LOST | Corruption: Stage 2 (Superhuman jaw strength)
 // "An 18-year-old who has declared a two-block radius of The Strip
 // their personal territory. Don't ask about the teeth."

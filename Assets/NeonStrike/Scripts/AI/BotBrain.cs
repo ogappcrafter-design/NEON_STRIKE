@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/AI/BotBrain.cs
-// Neon Strike — simple server-side hero bot. Good enough to test every hero solo
+// We Who Remain — simple server-side hero bot. Good enough to test every hero solo
 // and to fill empty slots. Not meant to be smart; meant to be honest:
 // it pushes its lane, fights what it sees, uses its kit, and runs home when low.
 

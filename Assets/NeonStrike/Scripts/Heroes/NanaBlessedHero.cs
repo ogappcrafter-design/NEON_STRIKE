@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Wildcards/NanaBlessedHero.cs
-// Neon Strike — NANA BLESSED ("Seventy Years Of Not Taking Anyone's Nonsense")
+// We Who Remain — NANA BLESSED ("Seventy Years Of Not Taking Anyone's Nonsense")
 // Lane: WILDCARDS
 // Role: Support / Controller
 // Age: 72

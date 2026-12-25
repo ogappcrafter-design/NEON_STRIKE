@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/HeroGridLayout.cs
-// Neon Strike — lays out the hero select cards as an even, centred grid.
+// We Who Remain — lays out the hero select cards as an even, centred grid.
 //
 // Picks the column count that makes the cards as big as possible while every hero still fits on
 // screen (no scrolling), keeps each portrait at its 3:4 shape, centres a short last row, and never

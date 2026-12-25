@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Temptresses/WidowEightHero.cs
-// Neon Strike — WIDOW EIGHT ("The Beautiful Catastrophe")
+// We Who Remain — WIDOW EIGHT ("The Beautiful Catastrophe")
 // Lane: TEMPTRESSES
 // Role: Assassin / Controller
 // Faction: THE FRACTURED

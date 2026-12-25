@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Temptresses/GriefMeter.cs
-// Neon Strike — GRIEF METER
+// We Who Remain — GRIEF METER
 // Baddie Bratty's central mechanic. Standalone component per tech architecture spec.
 //
 // Grief builds when Bratty:

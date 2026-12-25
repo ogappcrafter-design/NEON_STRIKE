@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/EndScreen.cs
-// Neon Strike — VICTORY / DEFEAT when a nexus falls, with a button back to the main menu.
+// We Who Remain — VICTORY / DEFEAT when a nexus falls, with a button back to the main menu.
 // GameManager.EndGameClientRpc calls Show() on every player.
 
 using System.Collections;

@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Audio/HeroSfx.cs
-// Neon Strike — every hero's sounds: basic attack, Q/W/E/R, getting hurt, dying, healing,
+// We Who Remain — every hero's sounds: basic attack, Q/W/E/R, getting hurt, dying, healing,
 // being stunned or rooted, and your own level-ups.
 //
 // It listens to things every client already gets (the cast/attack ClientRpc and the synced HP,

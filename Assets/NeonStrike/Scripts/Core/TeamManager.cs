@@ -1,5 +1,5 @@
 // Assets/Scripts/Core/TeamManager.cs
-// Neon Strike — Team Manager
+// We Who Remain — Team Manager
 // Handles Architecture (Team A) vs The Strip (Team B) assignment,
 // spawn points, and team-wide buffs / surge mechanics.
 

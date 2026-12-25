@@ -1,4 +1,4 @@
-# NEON STRIKE: Laptop Day Guide
+# WE WHO REMAIN: Laptop Day Guide
 
 From "I just got a computer" to "my game is in Google Play internal testing", step by step.
 Plan on about 2–3 hours. Most of that is downloads and Unity's first import.
@@ -35,7 +35,7 @@ file (`.aab`) itself, with the Android tools Unity Hub installs for you.
 
 ## Phase 4: Build the game
 
-9. Top menu **NEON STRIKE ▸ Build Everything**. Wait for the progress bar (a few minutes).
+9. Top menu **WE WHO REMAIN ▸ Build Everything**. Wait for the progress bar (a few minutes).
    It generates the heroes, the map, the HUD, the menus, and sets the Google Play settings:
    package **com.floatskyward.wewhoremain**, target **Android 16 (API level 36)**, IL2CPP, ARM64, landscape.
 10. If Unity pops up **"Android SDK is outdated / Update Android SDK"**, click **Update**. Play needs API 36.
@@ -104,7 +104,7 @@ The cloud APK and the Unity editor never charge: BUY unlocks for free there, and
 
 ## When Claude pushes an update
 
-GitHub Desktop ▸ **Fetch origin ▸ Pull**. Back in Unity: **NEON STRIKE ▸ Build Everything**, raise
+GitHub Desktop ▸ **Fetch origin ▸ Pull**. Back in Unity: **WE WHO REMAIN ▸ Build Everything**, raise
 the Bundle Version Code by 1, re-type the keystore passwords, then **Build**.
 
 ## Already checked in the cloud build (Dec 21)

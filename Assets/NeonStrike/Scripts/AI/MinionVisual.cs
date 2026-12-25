@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/AI/MinionVisual.cs
-// Neon Strike — how a minion moves on screen (every player, host included).
+// We Who Remain — how a minion moves on screen (every player, host included).
 //
 // The minion's root is moved by the server and synced by NetworkTransform; this only animates
 // the child "Rig" that holds the model, so it never fights the network.

@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/ScreenEffects.cs
-// Neon Strike — full-screen feedback for the LOCAL player (blind, damage flash, corruption tint).
+// We Who Remain — full-screen feedback for the LOCAL player (blind, damage flash, corruption tint).
 // Put this on a full-screen UI Image (raycastTarget off) at the top of the HUD canvas.
 
 using UnityEngine;

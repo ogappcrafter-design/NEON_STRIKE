@@ -1,5 +1,5 @@
 // Assets/Scripts/Core/RespawnSystem.cs
-// Neon Strike — Respawn System
+// We Who Remain — Respawn System
 // Heroes respawn at their team fountain after a timer that scales with game time.
 // Surge mechanic reduces respawn timers for the losing team.
 

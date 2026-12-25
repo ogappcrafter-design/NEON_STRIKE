@@ -34,12 +34,12 @@ public static class UiFontBuilder
             if (body  != null) SaveMaterial(body,  "Body_Edge",  glow: false);
             if (bold  != null) SaveMaterial(bold,  "BodyBold_Edge", glow: false);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[NEON STRIKE] UI fonts baked: title={title != null} body={body != null} bold={bold != null}");
+            Debug.Log($"[WE WHO REMAIN] UI fonts baked: title={title != null} body={body != null} bold={bold != null}");
         }
         catch (System.Exception e)
         {
             // Never block a build over typography: the game falls back to the default face
-            Debug.LogWarning("[NEON STRIKE] UI font bake failed, using default font: " + e);
+            Debug.LogWarning("[WE WHO REMAIN] UI font bake failed, using default font: " + e);
         }
     }
 
@@ -48,16 +48,16 @@ public static class UiFontBuilder
         string src = $"{FontDir}/{file}";
         var font = AssetDatabase.LoadAssetAtPath<Font>(src);
         if (font == null) { AssetDatabase.ImportAsset(src); font = AssetDatabase.LoadAssetAtPath<Font>(src); }
-        if (font == null) { Debug.LogWarning("[NEON STRIKE] Missing font " + src); return null; }
+        if (font == null) { Debug.LogWarning("[WE WHO REMAIN] Missing font " + src); return null; }
 
         string path = $"{OutDir}/{name}.asset";
         if (File.Exists(path)) AssetDatabase.DeleteAsset(path);
 
         var fa = TMP_FontAsset.CreateFontAsset(font, samplePt, padding, GlyphRenderMode.SDFAA, atlas, atlas, AtlasPopulationMode.Dynamic, false);
-        if (fa == null) { Debug.LogWarning("[NEON STRIKE] Could not create font asset for " + file); return null; }
+        if (fa == null) { Debug.LogWarning("[WE WHO REMAIN] Could not create font asset for " + file); return null; }
         fa.name = name;
         fa.TryAddCharacters(Chars, out string missing);
-        if (!string.IsNullOrEmpty(missing)) Debug.Log($"[NEON STRIKE] {name}: no glyphs for '{missing}' (falls back)");
+        if (!string.IsNullOrEmpty(missing)) Debug.Log($"[WE WHO REMAIN] {name}: no glyphs for '{missing}' (falls back)");
         fa.atlasPopulationMode = AtlasPopulationMode.Static;   // everything is baked; no source font needed on the phone
 
         AssetDatabase.CreateAsset(fa, path);
@@ -72,7 +72,7 @@ public static class UiFontBuilder
     static void SaveMaterial(TMP_FontAsset fa, string name, bool glow)
     {
         var shader = Shader.Find("TextMeshPro/Distance Field");
-        if (shader == null) { Debug.LogWarning("[NEON STRIKE] TMP Distance Field shader missing"); return; }
+        if (shader == null) { Debug.LogWarning("[WE WHO REMAIN] TMP Distance Field shader missing"); return; }
         string path = $"{OutDir}/{name}.mat";
         if (File.Exists(path)) AssetDatabase.DeleteAsset(path);
 

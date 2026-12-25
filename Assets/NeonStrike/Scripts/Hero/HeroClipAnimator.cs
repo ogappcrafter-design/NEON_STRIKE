@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Hero/HeroClipAnimator.cs
-// Neon Strike — plays a rigged hero's own animation clips (Kayla's exported rigs, e.g. Nana's 12 clips).
+// We Who Remain — plays a rigged hero's own animation clips (Kayla's exported rigs, e.g. Nana's 12 clips).
 //
 // Runs on every client from what it can already see: how fast the hero moves, the cast/attack visuals the server
 // sends (BaseHero.VisualAction), HP going down, death and respawn. Nothing here touches gameplay.

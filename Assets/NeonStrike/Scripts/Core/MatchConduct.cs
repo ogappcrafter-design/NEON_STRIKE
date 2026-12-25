@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Core/MatchConduct.cs
-// Neon Strike — this phone's side of match conduct. Added to the HUD when a match starts.
+// We Who Remain — this phone's side of match conduct. Added to the HUD when a match starts.
 //   • Arms the leave penalty once a counted match is really underway (see LeaverPenalty).
 //   • AFK: no touch for 2:00 → "ARE YOU STILL THERE?"; 3:00 → removed from the match + lockout.
 //     Only counts while the game is on screen: switching apps (a call, a text) resets the timer.

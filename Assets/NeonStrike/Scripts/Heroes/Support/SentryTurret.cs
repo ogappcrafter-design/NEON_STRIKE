@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/CutieMenaces/SentryTurret.cs
-// Neon Strike — SENTRY TURRET
+// We Who Remain — SENTRY TURRET
 // Widget-only structure. Deployed via Q — DEPLOY SENTRY.
 // Autonomous targeting — finds nearest enemy in range and fires.
 // Networked health so enemies can destroy it.

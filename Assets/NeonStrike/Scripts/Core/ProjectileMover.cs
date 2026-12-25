@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Core/ProjectileMover.cs
-// Neon Strike — generic network projectile (server-simulated, NetworkTransform syncs it)
+// We Who Remain — generic network projectile (server-simulated, NetworkTransform syncs it)
 //
 // FIXES: hits use teams (not "different owner"), credit the shooting hero for
 // kills, can damage minions/structures/camps, optional homing, and never double-hit.

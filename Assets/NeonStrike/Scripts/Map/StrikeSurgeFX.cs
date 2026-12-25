@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Map/StrikeSurgeFX.cs
-// Neon Strike — what every player sees and hears of THE STRIKE SURGE (map design doc, Dynamic Map Events).
+// We Who Remain — what every player sees and hears of THE STRIKE SURGE (map design doc, Dynamic Map Events).
 //
 // Every 7 minutes from 7:00 The Channel surges for 45 s: double damage, and it floods wider. This makes it a moment:
 //   from 1:00 out   a countdown chip under the clock

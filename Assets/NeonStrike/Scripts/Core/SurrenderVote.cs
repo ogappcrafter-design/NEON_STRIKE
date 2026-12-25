@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Core/SurrenderVote.cs
-// Neon Strike — League-style team surrender vote. Lives on the GameManager object.
+// We Who Remain — League-style team surrender vote. Lives on the GameManager object.
 //
 // Rules:
 //   • Can't be called before 5:00 of game time (Kayla's rule).

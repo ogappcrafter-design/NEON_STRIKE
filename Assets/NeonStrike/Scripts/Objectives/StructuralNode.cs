@@ -1,5 +1,5 @@
 // Assets/Scripts/Objectives/StructuralNode.cs
-// Neon Strike — Structural Node
+// We Who Remain — Structural Node
 // Replaces standard towers. Each destroyed node releases STRIKE energy,
 // empowers allied minions, and increases lane corruption.
 // Lane chain: Tier1 → Tier2 → Inhibitor → Nexus becomes vulnerable.

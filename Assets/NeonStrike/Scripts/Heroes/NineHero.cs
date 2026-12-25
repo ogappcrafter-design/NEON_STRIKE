@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Babies/NineHero.cs
-// Neon Strike — NINE | Skirmisher / Trickster
+// We Who Remain — NINE | Skirmisher / Trickster
 // Faction: THE LOST | Corruption: Stage 2 (Probability manipulation)
 // "Father's youngest child; survivor guilt from the brother who died saving him."
 // He doesn't remember his real name.

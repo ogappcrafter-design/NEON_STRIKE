@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Temptresses/OracleHero.cs
-// Neon Strike — ORACLE | Controller / Mage
+// We Who Remain — ORACLE | Controller / Mage
 // Faction: THE SYNDICATE | Corruption: Stage 3 (Ancestral interface)
 // "A power broker with silver eyes and unknown true allegiances."
 //
@@ -81,7 +81,7 @@ UpdateFilingSystem();
 // PASSIVE — SHE ALREADY KNOWS
 //
 // THE GHOST PROJECTION SYSTEM:
-// The most important passive in Neon Strike.
+// The most important passive in We Who Remain.
 // This has never been done in a MOBA.
 //
 // Oracle's ancestral interface continuously processes enemy movement data.

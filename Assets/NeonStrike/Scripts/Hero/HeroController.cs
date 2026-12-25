@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Hero/HeroController.cs
-// Neon Strike — Hero Controller (CANONICAL — replaces HeroController.cs / _Updated / _Fixed)
+// We Who Remain — Hero Controller (CANONICAL — replaces HeroController.cs / _Updated / _Fixed)
 //
 // Owner side: reads the virtual joystick and ability buttons, sends input to the server.
 // Server side: drives BaseHero.ServerTick (movement, regen) every frame.

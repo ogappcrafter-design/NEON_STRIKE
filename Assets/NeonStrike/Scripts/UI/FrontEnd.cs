@@ -1,6 +1,6 @@
 // Assets/NeonStrike/Scripts/UI/FrontEnd.cs
 // ─────────────────────────────────────────────────────────────────────────────
-//  NEON STRIKE FRONT END
+//  WE WHO REMAIN FRONT END
 //  Copyright page (a few seconds, tap to skip)
 //    → Title (animated key art, pulsing ENTER THE SYSTEM)
 //    → Main menu (client: PLAY · OPERATIVES · ARSENAL · STORE · EVENTS, WHO ARE YOU? fit test,
@@ -26,7 +26,7 @@ using UnityEngine.UI;
 
 public partial class FrontEnd : MonoBehaviour
 {
-    [Header("Hooked up by NEON STRIKE ▸ Build Everything")]
+    [Header("Hooked up by WE WHO REMAIN ▸ Build Everything")]
     public GameObject hudRoot;
     public ushort port = 7777;
 

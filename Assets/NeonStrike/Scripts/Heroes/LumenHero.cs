@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Angels/LumenHero.cs
-// Neon Strike — LUMEN | Healer / Tank Hybrid
+// We Who Remain — LUMEN | Healer / Tank Hybrid
 // Faction: THE REMNANTS | Corruption: Stage 1 (Metabolizing STRIKE uniquely)
 // "A gentle giant who lost his family and decided to keep everyone else's alive."
 //

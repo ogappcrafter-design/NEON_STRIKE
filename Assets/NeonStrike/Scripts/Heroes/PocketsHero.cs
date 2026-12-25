@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/CutieMenaces/PocketsHero.cs
-// Neon Strike — POCKETS ("The Gremlin of Grid 9")
+// We Who Remain — POCKETS ("The Gremlin of Grid 9")
 // Lane: CUTIE MENACES
 // Role: Assassin / Trapper
 // Age: 17

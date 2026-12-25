@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Core/UnitLayers.cs
-// Neon Strike — physics layers for units.
+// We Who Remain — physics layers for units.
 //
 // Heroes walk straight through minions, like League (Kayla, Dec 19: minions were shoving her into a tower).
 // Heroes sit on layer 8 and minions on layer 9, and those two layers never collide, so a hero's controller is

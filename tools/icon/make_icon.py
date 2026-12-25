@@ -1,4 +1,4 @@
-"""NEON STRIKE app icon (Kayla, Dec 21): white background, big dark-blue "STRIKE" in jagged lightning-bolt
+"""WE WHO REMAIN app icon (Kayla, Dec 21): white background, big dark-blue "STRIKE" in jagged lightning-bolt
 lettering with a neon-green border, inside a 3D rounded frame that runs dark blue into dark purple.
 
 Letters are drawn here as polygons (original lettering, no font): zigzag strokes, every terminal cut to a point,

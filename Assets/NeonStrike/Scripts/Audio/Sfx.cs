@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Audio/Sfx.cs
-// Neon Strike — one-shot sound effects.
+// We Who Remain — one-shot sound effects.
 //
 // Clips live in Resources/Audio/Sfx/<name>.ogg and are found by file name, so adding a sound is
 // just dropping a file in that folder with the name from the sound sheet. A name with no file yet

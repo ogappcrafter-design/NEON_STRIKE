@@ -1,5 +1,5 @@
 // Assets/Scripts/Map/CathedralSignalObjective_BuffFix.cs
-// Neon Strike — Cathedral Signal Objective (Buff Fix)
+// We Who Remain — Cathedral Signal Objective (Buff Fix)
 // CHANGE: Grant methods now call BuffManager so the buff actually applies.
 //
 // INSTRUCTIONS: Find GrantCathedralEmpowerment() in your existing

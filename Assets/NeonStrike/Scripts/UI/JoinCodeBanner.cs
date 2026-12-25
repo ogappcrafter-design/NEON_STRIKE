@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/JoinCodeBanner.cs
-// Neon Strike — the host's join code, shown on top of the match until the friend arrives.
+// We Who Remain — the host's join code, shown on top of the match until the friend arrives.
 // Tap it to copy the code. Built in code, like the rest of the UI.
 
 using TMPro;

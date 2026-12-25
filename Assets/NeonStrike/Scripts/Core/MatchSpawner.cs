@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Core/MatchSpawner.cs
-// Neon Strike — hero select → spawn, and bot fill.
+// We Who Remain — hero select → spawn, and bot fill.
 //
 // Flow:
 //   1. FrontEnd stores the hero you picked (SelectedHeroIndex) and starts Host/Client.

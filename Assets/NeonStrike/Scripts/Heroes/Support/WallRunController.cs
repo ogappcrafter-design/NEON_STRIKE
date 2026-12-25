@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Wildcards/WallRunController.cs
-// Neon Strike — WALL RUN CONTROLLER
+// We Who Remain — WALL RUN CONTROLLER
 // Lullaby-only component. Per tech architecture spec.
 //
 // Implements GRAVITY OPTIONAL passive:

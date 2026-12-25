@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Babies/PrenatalStrikeSystem.cs
-// Neon Strike — PRENATAL STRIKE SYSTEM
+// We Who Remain — PRENATAL STRIKE SYSTEM
 // Static-only component. Per tech architecture spec.
 //
 // Static's prenatal STRIKE exposure means corruption never behaved

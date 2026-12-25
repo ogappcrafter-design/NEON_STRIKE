@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Core/Fountain.cs
-// Neon Strike — each team's fountain, where its heroes spawn and respawn.
+// We Who Remain — each team's fountain, where its heroes spawn and respawn.
 //
 // Like League: stand on your own fountain and you heal fast (full HP and MP in about 8 seconds).
 // Enemies who walk onto it get shredded, so diving the spawn is never worth it.

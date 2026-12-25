@@ -1,4 +1,4 @@
-# Skinned GLB -> NEON STRIKE rig bundle (.rig.bytes) in Unity space, read by Editor/RiggedHero.cs.
+# Skinned GLB -> WE WHO REMAIN rig bundle (.rig.bytes) in Unity space, read by Editor/RiggedHero.cs.
 # Unity is left-handed: x is mirrored (positions/normals x -> -x, quaternions (x,y,z,w) -> (x,-y,-z,w),
 # matrices S*M*S, triangle winding flipped) and UV v -> 1 - v. Every clip is resampled at 30 fps (LINEAR and
 # STEP samplers both handled here, so Unity just gets dense linear keys).

@@ -1,10 +1,10 @@
 // Assets/Scripts/Hero/CorruptionUpgrade.cs
-// Neon Strike — ScriptableObject defining per-stage ability upgrades
+// We Who Remain — ScriptableObject defining per-stage ability upgrades
 // Attach arrays of these to each hero to drive Corruption Upgrade system
 
 using UnityEngine;
 
-[CreateAssetMenu(fileName = "NewCorruptionUpgrade", menuName = "NEON STRIKE/Corruption Upgrade")]
+[CreateAssetMenu(fileName = "NewCorruptionUpgrade", menuName = "WE WHO REMAIN/Corruption Upgrade")]
 public class CorruptionUpgrade : ScriptableObject
 {
     [Header("Identity")]

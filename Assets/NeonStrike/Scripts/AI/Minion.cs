@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/AI/Minion.cs
-// Neon Strike — lane minion (replaces MinionAI.cs and TowerAI.cs)
+// We Who Remain — lane minion (replaces MinionAI.cs and TowerAI.cs)
 //
 // • Belongs to a team and marches its lane's waypoints toward the enemy base.
 // • Priority: enemy minions → enemy heroes → Structural Nodes → Nexus.

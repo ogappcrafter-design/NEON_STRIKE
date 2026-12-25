@@ -1,4 +1,4 @@
-"""Kayla's spell-impact and sci-fi laser packs -> NEON STRIKE clips (mono 44.1 kHz Ogg, trimmed, faded, level-matched)."""
+"""Kayla's spell-impact and sci-fi laser packs -> WE WHO REMAIN clips (mono 44.1 kHz Ogg, trimmed, faded, level-matched)."""
 import subprocess, sys, os
 import numpy as np
 from fractions import Fraction

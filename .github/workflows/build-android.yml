@@ -82,7 +82,7 @@ jobs:
         uses: buildalon/unity-action@v4
         with:
           build-target: Android
-          log-name: NeonStrike-Android
+          log-name: WeWhoRemain-Android
           args: >-
             -quit -batchmode -nographics
             -executeMethod CIBuild.BuildAndroid
@@ -95,7 +95,7 @@ jobs:
         uses: buildalon/unity-action@v4
         with:
           build-target: Android
-          log-name: NeonStrike-Smoke
+          log-name: WeWhoRemain-Smoke
           args: >-
             -batchmode -nographics
             -executeMethod CISmoke.Run
@@ -154,7 +154,7 @@ jobs:
         continue-on-error: true   # artifact storage can fill up; the release above is the real download
         uses: actions/upload-artifact@v4
         with:
-          name: NeonStrike-APK
+          name: WeWhoRemain-APK
           path: build/Android/*.apk
           retention-days: 3
 
@@ -167,6 +167,6 @@ jobs:
           path: |
             ${{ github.workspace }}/Logs/**
             ${{ runner.temp }}/**/*.log
-            ~/**/*NeonStrike-Android*.log
+            ~/**/*WeWhoRemain-Android*.log
           if-no-files-found: ignore
           retention-days: 3

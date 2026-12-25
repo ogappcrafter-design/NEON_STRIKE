@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/DarkMysteries/NaughtHero.cs
-// Neon Strike — NAUGHT | Assassin / Controller
+// We Who Remain — NAUGHT | Assassin / Controller
 // Faction: THE FRACTURED | Corruption: Stage 3 (Temporal micro-stutters)
 // "Searching for his pre-STRIKE self; uniquely able to perceive NON."
 // The space between seconds. He lives in it.

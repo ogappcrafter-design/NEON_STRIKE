@@ -1,5 +1,5 @@
 // Assets/Scripts/Core/NeonCurrency.cs
-// Neon Strike — Neon Currency System
+// We Who Remain — Neon Currency System
 // "Neon" replaces gold. Every Neon acquisition is lore-significant STRIKE energy.
 // Handles passive income, surge bonus for losing teams, and spending.
 

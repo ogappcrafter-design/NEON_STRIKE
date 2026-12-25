@@ -1,5 +1,5 @@
 // Assets/Scripts/UI/HUDManager_Updated.cs
-// Neon Strike — HUD Manager (Updated)
+// We Who Remain — HUD Manager (Updated)
 // Displays: HP bar, MP bar, Neon currency, Corruption stage,
 // Corruption Debt bar, respawn timer, game clock, ability cooldowns.
 // Uses TextMeshPro instead of legacy UI.Text.

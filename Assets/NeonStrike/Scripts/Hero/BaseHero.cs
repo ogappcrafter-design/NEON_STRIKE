@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Hero/BaseHero.cs
-// Neon Strike — Base Hero (CANONICAL — replaces BaseHero.cs, BaseHero_Updated.cs, BaseHero_Patch.cs)
+// We Who Remain — Base Hero (CANONICAL — replaces BaseHero.cs, BaseHero_Updated.cs, BaseHero_Patch.cs)
 //
 // Every hero inherits from this. It owns:
 //   • Networked HP / MP (server writes, everyone reads)

@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/MatchMenu.cs
-// Neon Strike — in-match menu (the small ≡ button right of the clock).
+// We Who Remain — in-match menu (the small ≡ button right of the clock).
 //   RESUME · SURRENDER (team vote, from 5:00) · and, tucked in the bottom corner, "leave match".
 //   Leaving takes two deliberate steps: tap "leave match", read the lockout warning, then HOLD to leave.
 // Also shows the surrender vote card to everyone on your team while a vote is running.

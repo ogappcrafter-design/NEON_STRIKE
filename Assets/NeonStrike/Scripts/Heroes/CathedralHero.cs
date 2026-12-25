@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Corrupted/CathedralHero.cs
-// Neon Strike — CATHEDRAL | Juggernaut / Boss Tier
+// We Who Remain — CATHEDRAL | Juggernaut / Boss Tier
 // Faction: THE CATHEDRAL | Corruption: Stage 5 (Architectural silhouette)
 // "The only Stage 5 with remaining communication ability.
 // Occasionally leaves child's drawings."

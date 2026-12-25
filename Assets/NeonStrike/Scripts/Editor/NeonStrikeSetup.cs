@@ -1,7 +1,7 @@
 // Assets/NeonStrike/Scripts/Editor/NeonStrikeSetup.cs
-// Neon Strike — ONE-CLICK PROJECT BUILDER
+// We Who Remain — ONE-CLICK PROJECT BUILDER
 //
-//   Menu:  NEON STRIKE ▸ Build Everything
+//   Menu:  WE WHO REMAIN ▸ Build Everything
 //
 // Creates, from nothing:
 //   • 50 hero prefabs (greybox capsules, one color each) with every component wired
@@ -54,14 +54,14 @@ public static partial class NeonStrikeSetup
     static readonly Vector3 StripNexus = new Vector3(-50, 0, -50);
     static readonly Vector3 ArchNexus  = new Vector3( 50, 0,  50);
 
-    [MenuItem("NEON STRIKE/Build Everything", priority = 0)]
+    [MenuItem("WE WHO REMAIN/Build Everything", priority = 0)]
     public static void BuildEverything()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         try
         {
             int heroCount = BuildAll();
-            EditorUtility.DisplayDialog("NEON STRIKE",
+            EditorUtility.DisplayDialog("WE WHO REMAIN",
                 $"Built {heroCount} heroes, minions, The Strip, HUD and managers.\n\n" +
                 "Press PLAY, pick a hero, tap SOLO VS BOTS.\n\n" +
                 "If text is invisible: Window ▸ TextMeshPro ▸ Import TMP Essential Resources, then run this again.", "Let's go");
@@ -70,7 +70,7 @@ public static partial class NeonStrikeSetup
         {
             EditorUtility.ClearProgressBar();
             Debug.LogException(e);
-            EditorUtility.DisplayDialog("NEON STRIKE — build failed", e.Message + "\n\nFull details are in the Console.", "OK");
+            EditorUtility.DisplayDialog("WE WHO REMAIN — build failed", e.Message + "\n\nFull details are in the Console.", "OK");
         }
     }
 
@@ -101,8 +101,8 @@ public static partial class NeonStrikeSetup
 
     static void Step(string what, float p)
     {
-        if (Application.isBatchMode) Debug.Log("[NEON STRIKE] " + what);
-        else EditorUtility.DisplayProgressBar("NEON STRIKE", what, p);
+        if (Application.isBatchMode) Debug.Log("[WE WHO REMAIN] " + what);
+        else EditorUtility.DisplayProgressBar("WE WHO REMAIN", what, p);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -180,7 +180,7 @@ public static partial class NeonStrikeSetup
         for (int i = 0; i < types.Count; i++)
         {
             Type t = types[i];
-            EditorUtility.DisplayProgressBar("NEON STRIKE", $"Hero {i + 1}/{types.Count}: {t.Name}", 0.10f + 0.35f * i / types.Count);
+            EditorUtility.DisplayProgressBar("WE WHO REMAIN", $"Hero {i + 1}/{types.Count}: {t.Name}", 0.10f + 0.35f * i / types.Count);
 
             prefabs.Add(MakeHeroPrefab(t, mats, null));
         }
@@ -198,11 +198,11 @@ public static partial class NeonStrikeSetup
         {
             if (item.kind != NeonStore.Kind.Skin) continue;
             int hero = heroes.FindIndex(h => h.GetComponent<BaseHero>().heroDisplayName == item.hero);
-            if (hero < 0) { Debug.LogWarning($"[NEON STRIKE] Skin {item.id}: {item.hero} isn't in this build"); continue; }
+            if (hero < 0) { Debug.LogWarning($"[WE WHO REMAIN] Skin {item.id}: {item.hero} isn't in this build"); continue; }
             var prefab = MakeHeroPrefab(heroes[hero].GetComponent<BaseHero>().GetType(), mats, item);
             if (prefab != null) list.Add(new MatchSpawner.SkinPrefab { id = item.id, heroIndex = hero, prefab = prefab });
         }
-        Debug.Log($"[NEON STRIKE] Built {list.Count} skins: {string.Join(", ", list.Select(s => s.id))}");
+        Debug.Log($"[WE WHO REMAIN] Built {list.Count} skins: {string.Join(", ", list.Select(s => s.id))}");
         return list;
     }
 
@@ -249,7 +249,7 @@ public static partial class NeonStrikeSetup
             string dir = $"{SkinDir}/{skin.id}";
             if (!AutoRigger.TryFindModelIn(dir, out var skinMesh, out var skinTex, out var skinHints) ||
                 !AutoRigger.Attach(go, skinMesh, skinTex, heroMat, dir + "/_Generated", skinHints))
-            { Debug.LogWarning($"[NEON STRIKE] Skin {skin.id}: no usable model in {dir}"); UnityEngine.Object.DestroyImmediate(go); return null; }
+            { Debug.LogWarning($"[WE WHO REMAIN] Skin {skin.id}: no usable model in {dir}"); UnityEngine.Object.DestroyImmediate(go); return null; }
         }
         else if (RiggedHero.TryAttach(go, heroMat)) { }
         else if (AutoRigger.TryFindModel(go.name, out var heroMesh, out var heroTex, out var rigHints))
@@ -398,7 +398,7 @@ public static partial class NeonStrikeSetup
                  ?? takes.FirstOrDefault(t => t.takeName.EndsWith(pick.take))
                  ?? takes.FirstOrDefault(t => t.takeName.Contains(pick.take))
                  ?? takes.FirstOrDefault(t => t.takeName.EndsWith(pick.take.Split('|').Last()));   // rig prefix dropped
-            if (c == null) { Debug.LogWarning($"[NeonStrike] {path}: no animation take '{pick.take}'"); continue; }
+            if (c == null) { Debug.LogWarning($"[WE WHO REMAIN] {path}: no animation take '{pick.take}'"); continue; }
             c.name = pick.name;
             c.wrapMode = pick.wrap;
             c.loopTime = pick.wrap == WrapMode.Loop;
@@ -460,14 +460,14 @@ public static partial class NeonStrikeSetup
         // Size: height metres tall, feet on the floor, centred on the root
         if (!ModelMeasure.WorldBounds(go, out Bounds b) || b.size.y < 0.0001f)
         {
-            Debug.LogWarning($"[NeonStrike] {modelPath}: couldn't measure the model, using it as imported");
+            Debug.LogWarning($"[WE WHO REMAIN] {modelPath}: couldn't measure the model, using it as imported");
             return go;
         }
         float k = height / b.size.y;
         go.transform.localScale = Vector3.one * k;
         ModelMeasure.WorldBounds(go, out b);
         go.transform.position -= new Vector3(b.center.x, b.min.y, b.center.z);
-        Debug.Log($"[NeonStrike] minion {go.name}: {b.size.y:0.00} m tall after scale {k:0.####}, {anim.GetClipCount()} clips");
+        Debug.Log($"[WE WHO REMAIN] minion {go.name}: {b.size.y:0.00} m tall after scale {k:0.####}, {anim.GetClipCount()} clips");
         return go;
     }
 
@@ -497,7 +497,7 @@ public static partial class NeonStrikeSetup
         string path = $"{MatDir}/{(strip ? "MinionStrip" : "MinionArchitecture")}.mat";
         AssetDatabase.DeleteAsset(path);
         var shader = Shader.Find("NeonStrike/MinionTeam");
-        if (shader == null) { Debug.LogWarning("[NeonStrike] MinionTeam shader missing, using Standard"); shader = Shader.Find("Standard"); }
+        if (shader == null) { Debug.LogWarning("[WE WHO REMAIN] MinionTeam shader missing, using Standard"); shader = Shader.Find("Standard"); }
         var mat = new Material(shader) { name = strip ? "MinionStrip" : "MinionArchitecture", enableInstancing = true };
         mat.SetColor("_TeamColor", strip ? MinionTeamStrip : MinionTeamArch);
         mat.SetFloat("_Brightness", 1.45f);   // they read almost black from the camera (Kayla, Dec 19)
@@ -1209,7 +1209,7 @@ public static partial class NeonStrikeSetup
     static void CityBlocks(Transform world, Texture paint)
     {
         var d = CityBlocksData();
-        if (d?.look == null || d.walk == null || paint == null) { Debug.LogWarning("NeonStrike: no Art/Map/CityBlocks.json (or no painting), the city blocks stay flat"); return; }
+        if (d?.look == null || d.walk == null || paint == null) { Debug.LogWarning("WE WHO REMAIN: no Art/Map/CityBlocks.json (or no painting), the city blocks stay flat"); return; }
         var root = new GameObject("CITY BLOCKS (raised sidewalks)").transform;
         root.SetParent(world);
 
@@ -1252,7 +1252,7 @@ public static partial class NeonStrikeSetup
     static void ArchPlateau(Transform world, Texture paint, Material greybox)
     {
         var d = ArchPlateauData();
-        if (d?.look == null || d.walk == null) { Debug.LogWarning("NeonStrike: no Art/Map/ArchPlateau.json, the Arch base stays flat"); return; }
+        if (d?.look == null || d.walk == null) { Debug.LogWarning("WE WHO REMAIN: no Art/Map/ArchPlateau.json, the Arch base stays flat"); return; }
         var root = new GameObject("ARCHITECTURE PLATEAU").transform;
         root.SetParent(world);
 
@@ -1516,7 +1516,7 @@ public static partial class NeonStrikeSetup
         LaneWall(lanes, mid, 7f,  +1, 0, m, keepClear, channelPath, exits);
         LaneWall(lanes, mid, 7f,  -1, 2, m, keepClear, channelPath, exits);
         LaneWall(lanes, bot, 10f, -1, 0, m, keepClear, channelPath, exits);
-        Debug.Log($"[NEON STRIKE] Lane walls: {exitTrimmed} pieces left out to keep the base exits open, {riverTrimmed} left out of the river");
+        Debug.Log($"[WE WHO REMAIN] Lane walls: {exitTrimmed} pieces left out to keep the base exits open, {riverTrimmed} left out of the river");
         exitTrimmed = 0; riverTrimmed = 0;
     }
 

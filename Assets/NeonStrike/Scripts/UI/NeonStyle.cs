@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// The NEON STRIKE look in one place: glass panels, glowing rims, glass orbs,
+/// The WE WHO REMAIN look in one place: glass panels, glowing rims, glass orbs,
 /// and word-art text (chunky display font, dark outline, drop shadow, neon glow).
 /// Panels follow Kayla's sci-fi UI kit (Ultra-Knight): sharp cut corners (top-left small, bottom-right big),
 /// a hairline light across the top and bright corner brackets. Those shapes are generated here at full

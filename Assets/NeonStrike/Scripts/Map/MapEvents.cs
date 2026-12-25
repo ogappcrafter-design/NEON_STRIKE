@@ -1,5 +1,5 @@
 // Assets/Scripts/Map/MapEvents.cs
-// Neon Strike — Dynamic Map Events
+// We Who Remain — Dynamic Map Events
 // Handles: Corporate Lockdown, Neon Blackout, Cathedral Migration
 // per the Map Design Document v1.0
 

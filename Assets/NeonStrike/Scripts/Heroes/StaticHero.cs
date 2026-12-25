@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Babies/StaticHero.cs
-// Neon Strike — STATIC ("Too Smart For A World This Stupid")
+// We Who Remain — STATIC ("Too Smart For A World This Stupid")
 // Lane: THE BABIES
 // Role: Mage / Support
 // Age: 14

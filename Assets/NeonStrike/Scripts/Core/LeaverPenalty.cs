@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Core/LeaverPenalty.cs
-// Neon Strike — leaving a match early locks you out of matchmaking (Kayla's rule):
+// We Who Remain — leaving a match early locks you out of matchmaking (Kayla's rule):
 //   1st leave = 5 minutes, 2nd = 10 minutes, 3rd and every one after = 20 minutes.
 //
 // Counts as leaving: QUIT MATCH, being removed for AFK, or closing the app mid-match

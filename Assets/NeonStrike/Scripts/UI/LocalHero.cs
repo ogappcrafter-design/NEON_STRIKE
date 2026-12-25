@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/TouchControls.cs
-// Neon Strike — mobile MOBA buttons that talk to YOUR hero (found at runtime).
+// We Who Remain — mobile MOBA buttons that talk to YOUR hero (found at runtime).
 //
 // AbilityButton: TAP = quick-cast (auto-aims nearest enemy hero).
 //                DRAG = aim; release to cast where you aimed. Drag back to center to cancel.
