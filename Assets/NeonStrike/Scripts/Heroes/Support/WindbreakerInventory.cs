@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/CutieMenaces/WindbreakerInventory.cs
-// Neon Strike — WINDBREAKER INVENTORY
+// We Who Remain — WINDBREAKER INVENTORY
 // Pockets-only component.
 //
 // Her Windbreaker is a secondary item slot unique to her kit.

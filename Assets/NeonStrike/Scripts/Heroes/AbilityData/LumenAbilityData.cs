@@ -1,9 +1,9 @@
 // Assets/Scripts/Heroes/Angels/LumenAbilityData.cs
-// Neon Strike — LUMEN | ScriptableObject Data Container
+// We Who Remain — LUMEN | ScriptableObject Data Container
 //
 // HOW TO USE:
 // 1. Right-click in Project window
-// 2. Create > NeonStrike > Heroes > LumenAbilityData
+// 2. Create > WE WHO REMAIN > Heroes > LumenAbilityData
 // 3. Assign to LumenHero.data in the Inspector
 //
 // BALANCE NOTE: Lumen is the hardest support to kill and the hardest
@@ -12,7 +12,7 @@
 using UnityEngine;
 [CreateAssetMenu(
 fileName = "LumenAbilityData",
-menuName = "NeonStrike/Heroes/LumenAbilityData")]
+menuName = "WE WHO REMAIN/Heroes/LumenAbilityData")]
 public class LumenAbilityData : ScriptableObject
 {
 // ─── Base Stats ──────────────────────────────────────────────────────────

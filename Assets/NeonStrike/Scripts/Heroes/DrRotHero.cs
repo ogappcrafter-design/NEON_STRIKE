@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/MadScientists/DrRotHero.cs
-// Neon Strike — DR. ROT ("Progress At Any Cost")
+// We Who Remain — DR. ROT ("Progress At Any Cost")
 // Lane: MAD SCIENTISTS
 // Role: Mage / Poisoner
 // Age: 60s

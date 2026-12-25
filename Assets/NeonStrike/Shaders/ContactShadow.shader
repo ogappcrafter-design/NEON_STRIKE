@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Shaders/ContactShadow.shader
-// Neon Strike — the soft shadow on the street along the foot of every raised curb.
+// We Who Remain — the soft shadow on the street along the foot of every raised curb.
 //
 // Multiplies whatever is under it by its vertex colour (0.55 at the curb, fading to 1 = no change), so it darkens
 // the painted street without hiding it. No depth write, pulled slightly towards the camera so it never flickers

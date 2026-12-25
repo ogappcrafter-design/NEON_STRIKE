@@ -1,7 +1,7 @@
 // Assets/Scripts/Hero/CorruptionSystem.cs
-// Neon Strike — STRIKE Corruption Stage System
+// We Who Remain — STRIKE Corruption Stage System
 // Implements all five corruption stages, Corruption Debt, and The Break
-// per the Neon Strike Systems Design Document v1.0
+// per the We Who Remain Systems Design Document v1.0
 
 using UnityEngine;
 using UnityEngine.Events;

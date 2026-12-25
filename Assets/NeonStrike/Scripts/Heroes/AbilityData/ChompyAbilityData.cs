@@ -1,15 +1,15 @@
 // Assets/Scripts/Heroes/CutieMenaces/ChompyAbilityData.cs
-// Neon Strike — CHOMPY | ScriptableObject Data Container
+// We Who Remain — CHOMPY | ScriptableObject Data Container
 //
 // HOW TO USE:
 // 1. Right-click in Project window
-// 2. Create > NeonStrike > Heroes > ChompyAbilityData
+// 2. Create > WE WHO REMAIN > Heroes > ChompyAbilityData
 // 3. Assign the created asset to ChompyHero.data in the Inspector
 // 4. All values tunable without touching code.
 using UnityEngine;
 [CreateAssetMenu(
 fileName = "ChompyAbilityData",
-menuName = "NeonStrike/Heroes/ChompyAbilityData")]
+menuName = "WE WHO REMAIN/Heroes/ChompyAbilityData")]
 public class ChompyAbilityData : ScriptableObject
 {
 // ─── Base Stats ──────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/HeroKits.cs
-// Neon Strike — what each hero does, in player words, for the hero select kit popup.
+// We Who Remain — what each hero does, in player words, for the hero select kit popup.
 // Written from each hero's script (the numbers and cooldowns are the ones the game uses).
 // Keyed like FrontEnd.Norm: upper case, letters and digits only ("DR. ROT" → "DRROT").
 // When a new hero gets a 3D model, add their entry here so their popup isn't blank.

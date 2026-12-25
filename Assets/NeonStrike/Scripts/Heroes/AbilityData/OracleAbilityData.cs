@@ -1,9 +1,9 @@
 // Assets/Scripts/Heroes/Temptresses/OracleAbilityData.cs
-// Neon Strike — ORACLE | ScriptableObject Data Container
+// We Who Remain — ORACLE | ScriptableObject Data Container
 //
 // HOW TO USE:
 // 1. Right-click in Project window
-// 2. Create > NeonStrike > Heroes > OracleAbilityData
+// 2. Create > WE WHO REMAIN > Heroes > OracleAbilityData
 // 3. Assign to OracleHero.data in the Inspector
 //
 // BALANCE NOTE: Oracle's power comes entirely from her prediction system.
@@ -14,7 +14,7 @@
 using UnityEngine;
 [CreateAssetMenu(
 fileName = "OracleAbilityData",
-menuName = "NeonStrike/Heroes/OracleAbilityData")]
+menuName = "WE WHO REMAIN/Heroes/OracleAbilityData")]
 public class OracleAbilityData : ScriptableObject
 {
 // ─── Base Stats ──────────────────────────────────────────────────────────

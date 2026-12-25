@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/WorldBars.cs
-// Neon Strike — health bars over every hero, minion, tower, nexus and jungle camp.
+// We Who Remain — health bars over every hero, minion, tower, nexus and jungle camp.
 //
 // One screen-space canvas draws them all (cheap on phones). Each unit registers itself when it spawns
 // (BaseHero, Minion, StructuralNode, NexusCore, JungleCamp). Colours read at a glance:

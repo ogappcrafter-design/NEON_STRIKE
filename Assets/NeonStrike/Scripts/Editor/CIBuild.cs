@@ -5,7 +5,7 @@
 //  GitHub Actions (GameCI) opens this project with no screen, calls
 //  CIBuild.BuildAndroid, and gets a phone-installable APK back.
 //  You never need to call this yourself; on a laptop just use
-//  NEON STRIKE ▸ Build Everything and press Play.
+//  WE WHO REMAIN ▸ Build Everything and press Play.
 // ─────────────────────────────────────────────────────────────────────────────
 using System;
 using System.IO;
@@ -24,7 +24,7 @@ public static class CIBuild
             ImportTmpEssentials();
 
             int heroes = NeonStrikeSetup.BuildAll();
-            Debug.Log($"[NEON STRIKE] Generated {heroes} hero prefabs, scene and HUD.");
+            Debug.Log($"[WE WHO REMAIN] Generated {heroes} hero prefabs, scene and HUD.");
 
             // Test build: plain APK you can install straight onto a phone.
             // (Play Store builds stay .aab, which Build Everything sets on a laptop.)
@@ -47,7 +47,7 @@ public static class CIBuild
             });
 
             var s = report.summary;
-            Debug.Log($"[NEON STRIKE] Build {s.result}: {s.totalErrors} errors, {s.totalSize / (1024 * 1024)} MB, {s.totalTime}");
+            Debug.Log($"[WE WHO REMAIN] Build {s.result}: {s.totalErrors} errors, {s.totalSize / (1024 * 1024)} MB, {s.totalTime}");
             EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
         }
         catch (Exception e)
@@ -66,17 +66,17 @@ public static class CIBuild
     {
         if (AssetDatabase.IsValidFolder("Assets/TextMesh Pro"))
         {
-            Debug.Log("[NEON STRIKE] TMP Essentials already present.");
+            Debug.Log("[WE WHO REMAIN] TMP Essentials already present.");
             return;
         }
         var info = UnityEditor.PackageManager.PackageInfo.FindForAssetPath("Packages/com.unity.textmeshpro");
-        if (info == null) { Debug.LogError("[NEON STRIKE] TextMeshPro package not found."); return; }
+        if (info == null) { Debug.LogError("[WE WHO REMAIN] TextMeshPro package not found."); return; }
         string pkg = Path.Combine(info.resolvedPath, "Package Resources", "TMP Essential Resources.unitypackage");
-        if (!File.Exists(pkg)) { Debug.LogError("[NEON STRIKE] Missing " + pkg); return; }
+        if (!File.Exists(pkg)) { Debug.LogError("[WE WHO REMAIN] Missing " + pkg); return; }
 
         int written = ExtractUnityPackage(pkg, Directory.GetCurrentDirectory());
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        Debug.Log($"[NEON STRIKE] Unpacked TMP Essentials ({written} assets). Present: {AssetDatabase.IsValidFolder("Assets/TextMesh Pro")}");
+        Debug.Log($"[WE WHO REMAIN] Unpacked TMP Essentials ({written} assets). Present: {AssetDatabase.IsValidFolder("Assets/TextMesh Pro")}");
     }
 
     /// <summary>Unpacks a .unitypackage: entries are &lt;guid&gt;/pathname, &lt;guid&gt;/asset, &lt;guid&gt;/asset.meta.</summary>

@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Shaders/MinionTeam.shader
-// Neon Strike — lane minions in their team's colour.
+// We Who Remain — lane minions in their team's colour.
 //
 // Works for textured models (the Architecture knight) and vertex-coloured ones (the Strip demon):
 //   _UseVertexColor 1 multiplies in the mesh's vertex colours.

@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/MadScientists/SpliceHero.cs
-// Neon Strike — SPLICE | Assassin / Engineer
+// We Who Remain — SPLICE | Assassin / Engineer
 // Faction: THE ARCHITECTURE (Double Agent) | Corruption: Stage 2 (Modified cybernetics)
 // "Hired to fix STRIKE, she found what they lost and kept it for her own endgame."
 //

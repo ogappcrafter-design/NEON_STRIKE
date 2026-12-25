@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/DarkMysteries/VoidHero.cs
-// Neon Strike — VOID | Assassin / Duelist
+// We Who Remain — VOID | Assassin / Duelist
 // Faction: THE SYNDICATE | Corruption: Stage 4 (Unknown physics)
 // "A triple agent whose true loyalty is the central mystery of his file."
 //

@@ -153,7 +153,7 @@ CLIPS = [('Idle', 2.4, clip_idle), ('Walk', 1.0, lambda t: clip_walk(t)), ('Run'
          ('Attack', 0.7, clip_attack), ('Cast', 1.0, clip_cast)]
 
 # ── write GLB ──
-BIN = bytearray(); gl = {'asset': {'version': '2.0', 'generator': 'NeonStrike autorig_glb.py'}, 'scene': 0, 'scenes': [{'nodes': [0]}],
+BIN = bytearray(); gl = {'asset': {'version': '2.0', 'generator': 'WeWhoRemain autorig_glb.py'}, 'scene': 0, 'scenes': [{'nodes': [0]}],
                          'nodes': [], 'meshes': [], 'skins': [], 'accessors': [], 'bufferViews': [], 'buffers': [], 'animations': [],
                          'materials': [], 'textures': [], 'images': [], 'samplers': [{'magFilter': 9729, 'minFilter': 9987}]}
 def view(data, target=None):

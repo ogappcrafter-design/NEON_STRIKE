@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Editor/MapDecor.cs
-// Neon Strike — map dressing (Dec 20, from Kayla's asset drop)
+// We Who Remain — map dressing (Dec 20, from Kayla's asset drop)
 //
 //   • Street lamps on the outer side of the two outer lanes (cyan where the painting is blue, violet where it's
 //     pink), beacons at the base entrances and the NW corner
@@ -13,7 +13,7 @@
 //
 // Every in-map spot is checked before anything is placed: off the lanes, off the river, clear of camps, zones and
 // bases, and not touching any wall or block. A blocked spot is nudged up to 3 m; if nothing fits it's skipped.
-// The build log lists what was placed, moved or skipped ("[NEON STRIKE] Decor").
+// The build log lists what was placed, moved or skipped ("[WE WHO REMAIN] Decor").
 
 #if UNITY_EDITOR
 using System.Collections.Generic;
@@ -147,7 +147,7 @@ public static partial class NeonStrikeSetup
                 hideAfterBake.Add(solid.GetComponent<Renderer>());
             }
         }
-        Debug.Log($"[NEON STRIKE] Decor: placed {placed}/{DecorSpots.Length} (moved {moved}, skipped {skipped}){log}");
+        Debug.Log($"[WE WHO REMAIN] Decor: placed {placed}/{DecorSpots.Length} (moved {moved}, skipped {skipped}){log}");
     }
 
     static Vector3 PropSize(Decor d)
@@ -212,7 +212,7 @@ public static partial class NeonStrikeSetup
             var r = go.GetComponent<MeshRenderer>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
         }
-        Debug.Log($"[NEON STRIKE] Skyline: {n}/{SkylineSpots.Length} buildings");
+        Debug.Log($"[WE WHO REMAIN] Skyline: {n}/{SkylineSpots.Length} buildings");
     }
 }
 #endif

@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Audio/MusicManager.cs
-// Neon Strike — adaptive 3-state score (PEACEFUL / COMBAT / CATHEDRAL ACTIVE).
+// We Who Remain — adaptive 3-state score (PEACEFUL / COMBAT / CATHEDRAL ACTIVE).
 //
 // Export your stems at the SAME tempo and key (e.g. "Fallen City Protocol": 129 BPM, E minor),
 // same length, loopable. All three play in sync; only their volumes change, and only on a

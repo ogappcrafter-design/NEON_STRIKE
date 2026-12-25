@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Core/NeonStore.cs
-// Neon Strike — the STORE: what's for sale, what you own, what you're wearing.
+// We Who Remain — the STORE: what's for sale, what you own, what you're wearing.
 //
 // Everything here is cosmetic: skins and profile icons, never power.
 //

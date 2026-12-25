@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Hero/StatusEffectSystem.cs
-// Neon Strike — Status Effect System (CANONICAL)
+// We Who Remain — Status Effect System (CANONICAL)
 //
 // FIXES vs. previous versions:
 //   • Overlapping CC no longer cancels early. Every effect tracks an expiry time;

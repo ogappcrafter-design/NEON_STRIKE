@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Systems/ItemDatabase.cs
-// Neon Strike — Black Market item catalog
+// We Who Remain — Black Market item catalog
 //
 // Put ONE ItemDatabase in the match scene (the setup tool does this for you).
 // If its list is empty it fills itself with the starter catalog below, so the

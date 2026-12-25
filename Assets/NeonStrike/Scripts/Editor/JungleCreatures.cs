@@ -62,7 +62,7 @@ public static class JungleCreatures
         if (!Defs.TryGetValue(creature, out var d)) return false;
         string dir = $"{Root}/{creature}";
         string main = $"{dir}/{creature}.fbx";
-        if (!File.Exists(main)) { Debug.LogWarning($"[NEON STRIKE] Creature missing: {main}"); return false; }
+        if (!File.Exists(main)) { Debug.LogWarning($"[WE WHO REMAIN] Creature missing: {main}"); return false; }
 
         try
         {
@@ -157,7 +157,7 @@ public static class JungleCreatures
             if (d.height > 0f && b.size.y > 0.01f) model.transform.localScale = Vector3.one * (d.height / b.size.y);
             else if (longest > 0.01f) model.transform.localScale = Vector3.one * (d.size / longest);
             b = Bounds(model);
-            Debug.Log($"[NEON STRIKE] Jungle: {creature} sized {b.size.x:0.0} x {b.size.y:0.0} x {b.size.z:0.0} m");
+            Debug.Log($"[WE WHO REMAIN] Jungle: {creature} sized {b.size.x:0.0} x {b.size.y:0.0} x {b.size.z:0.0} m");
             // Feet on the floor (the camp object sits 1 m up)
             model.transform.position += Vector3.up * (camp.transform.position.y - 1f - b.min.y);
 
@@ -186,12 +186,12 @@ public static class JungleCreatures
             if (d.flinchGap > 0f) ca2.flinchGap = d.flinchGap;
             if (d.attackSeconds > 0f) ca2.maxAttackSeconds = d.attackSeconds;
 
-            Debug.Log($"[NEON STRIKE] Jungle: {creature} placed in {camp.name} (clips {clips.Count(c => c != null)}/{names.Count(n => !string.IsNullOrEmpty(n))})");
+            Debug.Log($"[WE WHO REMAIN] Jungle: {creature} placed in {camp.name} (clips {clips.Count(c => c != null)}/{names.Count(n => !string.IsNullOrEmpty(n))})");
             return true;
         }
         catch (System.Exception e)
         {
-            Debug.LogWarning($"[NEON STRIKE] Jungle creature {creature} failed: {e}");
+            Debug.LogWarning($"[WE WHO REMAIN] Jungle creature {creature} failed: {e}");
             return false;
         }
     }
@@ -254,7 +254,7 @@ public static class JungleCreatures
         AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(copy, path);
         var saved = AssetDatabase.LoadAssetAtPath<AnimationClip>(path) ?? copy;
-        Debug.Log($"[NEON STRIKE] Jungle: {creature} {src.name}: kept {kept} curves, dropped {dropped} constant armature curves, " +
+        Debug.Log($"[WE WHO REMAIN] Jungle: {creature} {src.name}: kept {kept} curves, dropped {dropped} constant armature curves, " +
                   $"re-rooted under '{prefix}', {srcPaths.Count - unmatched}/{srcPaths.Count} bone paths match the model");
         return saved;
     }

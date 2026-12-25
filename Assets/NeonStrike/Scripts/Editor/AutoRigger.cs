@@ -4,7 +4,7 @@
 //
 //  Drop an AI-generated model (OBJ/FBX, T-pose, facing the camera) plus its
 //  texture into  Assets/NeonStrike/Models/Heroes/<HeroName>/  and run
-//  NEON STRIKE ▸ Build Everything. This finds the joints from the body's
+//  WE WHO REMAIN ▸ Build Everything. This finds the joints from the body's
 //  proportions, builds a 17-bone skeleton, paints skin weights, and swaps the
 //  hero's capsule for the skinned model driven by ProceduralRigAnimator.
 //  No Mixamo, no Blender. When a properly rigged model arrives later, it can

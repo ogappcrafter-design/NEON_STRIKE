@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Wildcards/LullabyHero.cs
-// Neon Strike — LULLABY ("The Street Performer At The End Of Everything")
+// We Who Remain — LULLABY ("The Street Performer At The End Of Everything")
 // Lane: WILDCARDS
 // Role: Trickster / Skirmisher
 // Age: 30s

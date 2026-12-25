@@ -1,5 +1,5 @@
 // Assets/Scripts/Objectives/NexusCore.cs
-// Neon Strike — Nexus Core
+// We Who Remain — Nexus Core
 // Team A: THE MAINFRAME (cold blue server core)
 // Team B: THE SIGNAL TOWER (neon graffiti broadcast antenna)
 // Win condition: destroy the enemy Nexus Core via Full Product Realization.

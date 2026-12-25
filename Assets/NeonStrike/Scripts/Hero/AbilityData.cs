@@ -1,7 +1,7 @@
 // Assets/Scripts/Hero/AbilityData.cs
 using UnityEngine;
 
-[CreateAssetMenu(fileName = "NewAbility", menuName = "NEON STRIKE/Ability Data")]
+[CreateAssetMenu(fileName = "NewAbility", menuName = "WE WHO REMAIN/Ability Data")]
 public class AbilityData : ScriptableObject
 {
     public string abilityName = "Ability";

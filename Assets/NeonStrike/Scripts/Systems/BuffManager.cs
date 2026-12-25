@@ -1,5 +1,5 @@
 // Assets/Scripts/Systems/BuffManager.cs
-// Neon Strike — Buff Manager
+// We Who Remain — Buff Manager
 // Makes every buff in the game actually apply to character stats.
 // All objectives (Cathedral Signal, Lullaby, Kuro, Jungle camps, etc.)
 // call AddBuff() on this component. HeroController + ability damage

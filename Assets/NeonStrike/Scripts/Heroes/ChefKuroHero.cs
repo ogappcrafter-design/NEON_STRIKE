@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Wildcards/ChefKuroHero.cs
-// Neon Strike — CHEF KURO ("The Last Good Meal In The Strip")
+// We Who Remain — CHEF KURO ("The Last Good Meal In The Strip")
 // Lane: WILDCARDS
 // Role: Skirmisher / Duelist
 // Age: 58

@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Temptresses/BaddieBrattyHero.cs
-// Neon Strike — BADDIE BRATTY ("For You, Baby. All Of It.")
+// We Who Remain — BADDIE BRATTY ("For You, Baby. All Of It.")
 // Lane: TEMPTRESSES
 // Role: Artillery / Chaos Mage
 // Faction: THE LOST

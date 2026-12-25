@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Angels/SundayHero.cs
-// Neon Strike — SUNDAY ("Grace Under Absolute Pressure")
+// We Who Remain — SUNDAY ("Grace Under Absolute Pressure")
 // Lane: ANGELS
 // Role: Primary Healer / Support
 // Faction: THE REMNANTS

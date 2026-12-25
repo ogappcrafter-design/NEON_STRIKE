@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/AI/MinionSpawner.cs
-// Neon Strike — sends minion waves down Top (The Elevated), Mid (Grid 9) and Bot (The Strip Floor).
+// We Who Remain — sends minion waves down Top (The Elevated), Mid (Grid 9) and Bot (The Strip Floor).
 //
 // One spawner per team. Waypoints run FROM this team's base TO the enemy base.
 // First wave at 0:30, then every 30s: 2 melee in front, 1 ranged behind, and every 3rd wave a Siege minion.

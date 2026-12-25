@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Shaders/Flipbook.shader
-// Neon Strike — plays one of Kayla's effects (Resources/FX/<Name>/sheet.png) on a single quad, on the GPU.
+// We Who Remain — plays one of Kayla's effects (Resources/FX/<Name>/sheet.png) on a single quad, on the GPU.
 //
 // The sheet is a grid of frames read left-to-right, top-to-bottom; frame = (time since _Start) × _Fps, so the
 // CPU never touches it after spawning. _Loop 0 holds the last frame (NeonFX removes it right after).

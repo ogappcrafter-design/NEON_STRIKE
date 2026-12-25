@@ -1,5 +1,5 @@
 // Assets/Scripts/Core/GameManager_Updated.cs
-// Neon Strike — Game Manager (Updated)
+// We Who Remain — Game Manager (Updated)
 // Handles: win conditions, game timer, Strike Surge events, spawn logic.
 // Replace original GameManager.cs with this file.
 

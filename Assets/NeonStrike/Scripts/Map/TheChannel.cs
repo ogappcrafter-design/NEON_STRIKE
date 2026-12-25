@@ -1,5 +1,5 @@
 // Assets/Scripts/Map/TheChannel.cs
-// Neon Strike — The Channel
+// We Who Remain — The Channel
 // The river between jungles is not water — it is liquid STRIKE.
 // Clean characters take 30 dmg/sec and are slowed 20%.
 // Stage 1+ characters are immune and move at full speed.

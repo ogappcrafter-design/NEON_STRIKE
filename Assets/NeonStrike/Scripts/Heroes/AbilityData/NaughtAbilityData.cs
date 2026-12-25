@@ -1,14 +1,14 @@
 // Assets/Scripts/Heroes/DarkMysteries/NaughtAbilityData.cs
-// Neon Strike — NAUGHT | ScriptableObject Data Container
+// We Who Remain — NAUGHT | ScriptableObject Data Container
 //
 // HOW TO USE:
 // 1. Right-click in Project window
-// 2. Create > NeonStrike > Heroes > NaughtAbilityData
+// 2. Create > WE WHO REMAIN > Heroes > NaughtAbilityData
 // 3. Assign the created asset to NaughtHero.data in the Inspector
 using UnityEngine;
 [CreateAssetMenu(
 fileName = "NaughtAbilityData",
-menuName = "NeonStrike/Heroes/NaughtAbilityData")]
+menuName = "WE WHO REMAIN/Heroes/NaughtAbilityData")]
 public class NaughtAbilityData : ScriptableObject
 {
 // ─── Base Stats ──────────────────────────────────────────────────────────

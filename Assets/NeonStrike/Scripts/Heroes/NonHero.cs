@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/Wildcards/NonHero.cs
-// Neon Strike — NON | Unknown (Shifts every match)
+// We Who Remain — NON | Unknown (Shifts every match)
 // Faction: UNKNOWN | Corruption: Unknown (Readings vary)
 // "Present at every major STRIKE event; the central mystery of the entire game world."
 //

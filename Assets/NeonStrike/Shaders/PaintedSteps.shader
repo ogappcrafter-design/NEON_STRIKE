@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Shaders/PaintedSteps.shader
-// Neon Strike — the raised nexus plazas and their steps.
+// We Who Remain — the raised nexus plazas and their steps.
 //
 // Unlit like the painted map floor (Unlit/Texture), so the plaza top matches the ground around it exactly.
 // Vertex colour does the shading that a lit shader would: darker risers, a soft shadow in the corner at the

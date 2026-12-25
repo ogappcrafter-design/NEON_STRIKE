@@ -1,9 +1,9 @@
 // Assets/Scripts/Heroes/DarkMysteries/VoidAbilityData.cs
-// Neon Strike — VOID | ScriptableObject Data Container
+// We Who Remain — VOID | ScriptableObject Data Container
 //
 // HOW TO USE:
 // 1. Right-click in Project window
-// 2. Create > NeonStrike > Heroes > VoidAbilityData
+// 2. Create > WE WHO REMAIN > Heroes > VoidAbilityData
 // 3. Assign to VoidHero.data in the Inspector
 //
 // BALANCE NOTE: Void has three different power profiles.
@@ -15,7 +15,7 @@
 using UnityEngine;
 [CreateAssetMenu(
 fileName = "VoidAbilityData",
-menuName = "NeonStrike/Heroes/VoidAbilityData")]
+menuName = "WE WHO REMAIN/Heroes/VoidAbilityData")]
 public class VoidAbilityData : ScriptableObject
 {
 // ─── Base Stats ──────────────────────────────────────────────────────────

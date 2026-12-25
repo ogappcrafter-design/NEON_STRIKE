@@ -1,5 +1,5 @@
 // Assets/Scripts/Shop/ShopManager.cs
-// Neon Strike — Shop Manager
+// We Who Remain — Shop Manager
 // Handles purchase validation, inventory management, item application.
 // Two shops per team: ACQUISITION (Architecture) / THE MARKET (Strip).
 // Functionally identical. Aesthetically different. Both feel like back-alley deals.

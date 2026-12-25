@@ -1,5 +1,5 @@
 // Assets/Scripts/Objectives/CathedralSignalObjective.cs
-// Neon Strike — The Cathedral Signal (Central Objective)
+// We Who Remain — The Cathedral Signal (Central Objective)
 // Dragon/Baron equivalent. Stage 5 entity anchored at map center.
 // First spawn: 5:00. Respawn: 6 min.
 // Upgrades to FULL CATHEDRAL at 20:00.

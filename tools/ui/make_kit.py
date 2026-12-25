@@ -1,4 +1,4 @@
-"""Kayla's sci-fi UI kit (Ultra-Knight, free for commercial use) -> tintable white sprites for NeonStrike.
+"""Kayla's sci-fi UI kit (Ultra-Knight, free for commercial use) -> tintable white sprites for We Who Remain.
 Colour comes from Image.color in game, so each piece is turned into brightness (max channel), normalised."""
 import sys, os
 from PIL import Image

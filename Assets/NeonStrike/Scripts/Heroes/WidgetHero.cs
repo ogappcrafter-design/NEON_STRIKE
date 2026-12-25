@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/CutieMenaces/WidgetHero.cs
-// Neon Strike — WIDGET ("Smallest Engineer in the Strip")
+// We Who Remain — WIDGET ("Smallest Engineer in the Strip")
 // Lane: CUTIE MENACES
 // Role: Builder / Support
 // Age: 20

@@ -1,9 +1,9 @@
 // Assets/Scripts/Heroes/Babies/NineAbilityData.cs
-// Neon Strike — NINE | ScriptableObject Data Container
+// We Who Remain — NINE | ScriptableObject Data Container
 //
 // HOW TO USE:
 // 1. Right-click in Project window
-// 2. Create > NeonStrike > Heroes > NineAbilityData
+// 2. Create > WE WHO REMAIN > Heroes > NineAbilityData
 // 3. Assign to NineHero.data in the Inspector
 //
 // BALANCE NOTE: Nine's power floor is low and his power ceiling is high.
@@ -14,7 +14,7 @@
 using UnityEngine;
 [CreateAssetMenu(
 fileName = "NineAbilityData",
-menuName = "NeonStrike/Heroes/NineAbilityData")]
+menuName = "WE WHO REMAIN/Heroes/NineAbilityData")]
 public class NineAbilityData : ScriptableObject
 {
 // ─── Base Stats ──────────────────────────────────────────────────────────

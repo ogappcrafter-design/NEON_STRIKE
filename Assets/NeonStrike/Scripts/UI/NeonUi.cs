@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/NeonUi.cs
-// Neon Strike — tiny builder for code-made panels (match menu, votes, warnings), so they all
+// We Who Remain — tiny builder for code-made panels (match menu, votes, warnings), so they all
 // look like the rest of the game: glass slabs, neon rims, word-art titles, press bounce and zaps.
 
 using System;

@@ -1,5 +1,5 @@
 // Assets/Scripts/Objectives/JungleCamp.cs
-// Neon Strike — Jungle Camp
+// We Who Remain — Jungle Camp
 // One jungle monster per camp, on both jungle sides: The Maintenance Level
 // (Architecture) and The Dead Zone (Strip).
 //

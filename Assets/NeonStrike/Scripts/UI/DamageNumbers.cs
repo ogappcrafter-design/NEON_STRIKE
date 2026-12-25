@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/DamageNumbers.cs
-// Neon Strike — floating damage and heal numbers.
+// We Who Remain — floating damage and heal numbers.
 //
 // Like League, you only see the numbers that matter to you:
 //   • damage YOU deal (white for basic attacks, orange for physical abilities,

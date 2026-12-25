@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/Core/NeonRelay.cs
-// Neon Strike — play a friend over the internet with a join code (Unity Relay).
+// We Who Remain — play a friend over the internet with a join code (Unity Relay).
 //
 // Host:  HostAsync() reserves a Relay slot, points the UnityTransport at it and returns a short code
 //        (like "K7QX2M") to send to the friend. Then call NetworkManager.StartHost().

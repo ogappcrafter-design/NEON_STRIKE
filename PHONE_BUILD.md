@@ -1,4 +1,4 @@
-# NEON STRIKE: Build It From Your Phone
+# WE WHO REMAIN: Build It From Your Phone
 
 GitHub's servers install Unity, generate the whole game (heroes, The Strip map,
 HUD, bots), and hand you an APK you can install on your phone. No laptop needed.
@@ -52,11 +52,11 @@ Or just tell Claude "secrets are in" and Claude will kick off a fresh build.
 1. The first build takes **45 to 90 minutes**, because GitHub installs Unity from
    scratch. Later builds are faster because the project cache is saved.
 2. When the run has a green check, scroll to the bottom of the run page to
-   **Artifacts** and tap **NeonStrike-APK**. It downloads as a `.zip`.
+   **Artifacts** and tap **WeWhoRemain-APK**. It downloads as a `.zip`.
 3. Open the zip in your Files app and tap `WeWhoRemain.apk`.
 4. Android will ask to allow installs from this source. Allow it, then
    **Install**.
-5. Open **Neon Strike** > pick a hero > **SOLO VS BOTS**.
+5. Open **We Who Remain** > pick a hero > **SOLO VS BOTS**.
 
 ## What you'll see
 

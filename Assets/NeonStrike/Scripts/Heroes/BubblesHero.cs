@@ -1,5 +1,5 @@
 // Assets/Scripts/Heroes/CutieMenaces/BubblesHero.cs
-// Neon Strike — BUBBLES | Skirmisher / Speedster
+// We Who Remain — BUBBLES | Skirmisher / Speedster
 // Faction: THE LOST / THE REMNANTS | Corruption: Stage 2 (Hyper-speed)
 // "A 22-year-old skater who documented proof of the Architecture's
 // deliberate STRIKE release. The footage is hidden in four locations."

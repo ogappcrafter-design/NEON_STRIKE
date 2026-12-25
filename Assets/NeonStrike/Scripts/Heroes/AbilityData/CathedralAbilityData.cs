@@ -1,9 +1,9 @@
 // Assets/Scripts/Heroes/Corrupted/CathedralAbilityData.cs
-// Neon Strike — CATHEDRAL | ScriptableObject Data Container
+// We Who Remain — CATHEDRAL | ScriptableObject Data Container
 //
 // HOW TO USE:
 // 1. Right-click in Project window
-// 2. Create > NeonStrike > Heroes > CathedralAbilityData
+// 2. Create > WE WHO REMAIN > Heroes > CathedralAbilityData
 // 3. Assign the created asset to CathedralHero.data in the Inspector
 //
 // BALANCE NOTE: Cathedral is intentionally the most powerful character
@@ -12,7 +12,7 @@
 using UnityEngine;
 [CreateAssetMenu(
 fileName = "CathedralAbilityData",
-menuName = "NeonStrike/Heroes/CathedralAbilityData")]
+menuName = "WE WHO REMAIN/Heroes/CathedralAbilityData")]
 public class CathedralAbilityData : ScriptableObject
 {
 // ─── Base Stats ──────────────────────────────────────────────────────────

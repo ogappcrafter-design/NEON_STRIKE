@@ -1,15 +1,15 @@
 // Assets/Scripts/Heroes/CutieMenaces/BubblesAbilityData.cs
-// Neon Strike — BUBBLES | ScriptableObject Data Container
+// We Who Remain — BUBBLES | ScriptableObject Data Container
 //
 // HOW TO USE:
 // 1. Right-click in Project window
-// 2. Create > NeonStrike > Heroes > BubblesAbilityData
+// 2. Create > WE WHO REMAIN > Heroes > BubblesAbilityData
 // 3. Assign the created asset to BubblesHero.data in the Inspector
 // 4. All ability values are now tunable without touching code.
 using UnityEngine;
 [CreateAssetMenu(
 fileName = "BubblesAbilityData",
-menuName = "NeonStrike/Heroes/BubblesAbilityData")]
+menuName = "WE WHO REMAIN/Heroes/BubblesAbilityData")]
 public class BubblesAbilityData : ScriptableObject
 {
 // ─── Base Stats ──────────────────────────────────────────────────────────

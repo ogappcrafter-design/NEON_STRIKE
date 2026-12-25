@@ -1,4 +1,4 @@
-NEON STRIKE app icon (Dec 21): white background, dark-blue "STRIKE" in original jagged lightning-bolt lettering
+WE WHO REMAIN app icon (Dec 21): white background, dark-blue "STRIKE" in original jagged lightning-bolt lettering
 (the I is a bolt) with a neon-green border, inside a 3D rounded frame running dark blue into dark purple.
 
   pip install numpy cairocffi pillow shapely

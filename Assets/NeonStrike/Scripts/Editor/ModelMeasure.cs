@@ -1,6 +1,6 @@
 #if UNITY_EDITOR
 // Assets/NeonStrike/Scripts/Editor/ModelMeasure.cs
-// Neon Strike — how big is this model, really?
+// We Who Remain — how big is this model, really?
 //
 // A skinned model's Renderer.bounds is empty or wrong until it has been drawn, and the cloud build never
 // draws anything (batch mode). Guessing from the mesh's raw size got the Architecture knight minion

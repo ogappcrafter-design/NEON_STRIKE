@@ -1,4 +1,4 @@
-"""Turn a model (glb / fbx / one object of a .blend) into a NEON STRIKE map prop slot (Models/Map/<Slot>/).
+"""Turn a model (glb / fbx / one object of a .blend) into a WE WHO REMAIN map prop slot (Models/Map/<Slot>/).
 
 usage: python3 -I blend2prop.py SRC OUTDIR SLOT [options]
   --object NAME        .blend / multi-object files: only these objects (comma list)
@@ -353,7 +353,7 @@ for tri in mesh.loop_triangles:
 with open(f"{a.outdir}/{slot}.mtl", "w") as fh:
     fh.write(f"newmtl {slot}\nKd 1 1 1\nmap_Kd {slot}.{tex_ext}\n")
 with open(f"{a.outdir}/{slot}.obj", "w") as fh:
-    fh.write(f'# NEON STRIKE prop "{slot}" (metres, Y up, origin = footprint centre on the floor)\n')
+    fh.write(f'# WE WHO REMAIN prop "{slot}" (metres, Y up, origin = footprint centre on the floor)\n')
     fh.write(f"mtllib {slot}.mtl\no {slot}\nusemtl {slot}\n")
     for v in verts:
         fh.write(f"v {v[0]:.4f} {v[1]:.4f} {v[2]:.4f}\n")

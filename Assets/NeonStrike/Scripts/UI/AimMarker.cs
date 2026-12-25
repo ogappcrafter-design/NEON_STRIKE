@@ -1,5 +1,5 @@
 // Assets/NeonStrike/Scripts/UI/AimMarker.cs
-// Neon Strike — where a dragged ability will land, drawn on the floor while you aim.
+// We Who Remain — where a dragged ability will land, drawn on the floor while you aim.
 //
 // Dragging an ability button already aimed it, but nothing showed where it would go, so it felt random
 // (Kayla, Dec 19). While you drag: a faint circle for the ability's reach round your hero, a line out to the
